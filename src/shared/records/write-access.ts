@@ -6,7 +6,7 @@
 import { settingsRead } from "#db/settings/read.ts";
 import { isBuilderEnabled } from "#shared/config.ts";
 import { isDemoMode } from "#shared/demo/mode.ts";
-import { withoutKeys } from "#shared/fp-records.ts";
+import { withoutKeys } from "#shared/fp/records.ts";
 import {
   type ClosedFields,
   closedFields,

@@ -7,6 +7,8 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { recordFacts } from "#test/blackbox/record-pages.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
 import {
   addItem,
   errorOf,
@@ -16,10 +18,8 @@ import {
   PATH,
   type StockRoom,
   stockRoom,
-} from "#test/blackbox/stock/items.ts";
-import { addLocation, inTurn } from "#test/blackbox/stock/locations.ts";
-import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
+} from "./items.ts";
+import { addLocation, inTurn } from "./locations.ts";
 
 const ON_HAND_QUERY = "quantity=on_hand";
 

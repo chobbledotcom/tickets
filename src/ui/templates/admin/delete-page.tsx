@@ -15,8 +15,8 @@ import type {
   AdminPathParams,
   AdminRecordDestinationId,
 } from "#shared/admin-surface/ids.ts";
-import { adminPath } from "#shared/admin-surface.ts";
-import { bindFirst } from "#shared/fp-bind.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
+import { bindFirst } from "#shared/fp/bind.ts";
 import type { RecordSurface } from "#shared/rest/record-contract.ts";
 import {
   type ConfirmPageProps,

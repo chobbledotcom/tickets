@@ -20,7 +20,6 @@ import {
   createQuestion,
 } from "#test/shared/db/questions/helpers.ts";
 import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { readStoredLineAnswers } from "#test-utils/db-helpers/line-answers.ts";
@@ -28,6 +27,7 @@ import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { seedListingLevelQuestion } from "#test-utils/db-helpers/question-seeds.ts";
 import { testLineAnswer } from "#test-utils/factories-questions.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
+import { withTestSession } from "#test-utils/session.ts";
 import type { Attendee } from "#types";
 
 const storedRows = (attendeeId: number) =>
@@ -266,7 +266,9 @@ describeWithEnv("db > attendee answers > line answers", { db: true }, () => {
     expect(original?.free_text_index).toBe(original?.text_index);
     expect(
       (
-        await readTestPart(bookedAnswersPart(attendee.id, getTestPrivateKey))
+        await withTestSession(() =>
+          readTestPart(bookedAnswersPart(attendee.id)),
+        )
       ).map(({ questionId }) => questionId),
     ).toEqual([note.id]);
   });

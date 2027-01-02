@@ -10,6 +10,9 @@ import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import type { StockLocationTransition } from "#shared/stock/commands.ts";
 import { activityLog, boxText, followed } from "#test/blackbox/settings.ts";
+import { activityMessages } from "#test-utils/activity-log.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { writeBeforeTransaction } from "#test-utils/db-helpers/stub-transaction.ts";
 import {
   addLocation,
   answersOf,
@@ -28,10 +31,7 @@ import {
   shownAfterEach,
   type Wanted,
   warehouseWith,
-} from "#test/blackbox/stock/locations.ts";
-import { activityMessages } from "#test-utils/activity-log.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { writeBeforeTransaction } from "#test-utils/db-helpers/stub-transaction.ts";
+} from "./locations.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 const BIN: readonly Wanted[] = [["bin", "B1"]];

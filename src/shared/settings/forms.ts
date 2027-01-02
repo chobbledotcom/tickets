@@ -7,7 +7,7 @@ import {
   type Field,
   requireChoiceOptions,
 } from "#shared/forms/field.ts";
-import { ownNameOf } from "#shared/fp-records.ts";
+import { ownNameOf } from "#shared/fp/records.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { CHOBBLE_TICKETS_COPY } from "#shared/promotion.ts";
 import { configurableTableLayouts } from "#shared/tables/configurable.ts";

@@ -13,27 +13,27 @@ import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { contactHash, getVisits } from "#db/contact-preferences.ts";
 import { t } from "#i18n";
-import type { ContactChannel } from "#shared/contact-channel.ts";
+import type { ContactChannel } from "#shared/contact/channel.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { somebodyBooksThroughTheSite } from "#test/specs/support/booking-setup.ts";
-import {
-  opensAdminPageAt,
-  organiserSendsAndIsTold,
-  wordsOnPageFrom,
-} from "#test/specs/support/browser.ts";
 import {
   checkboxValueOffered,
   choicesOffered,
   tickedCheckboxes,
 } from "#test/specs/support/form-controls/reading.ts";
-import { takeDownFromActions } from "#test/specs/support/form-controls.ts";
-import { listingPage } from "#test/specs/support/listings.ts";
+import { extractFormEntries } from "#test-utils/test-browser/forms.ts";
+import { somebodyBooksThroughTheSite } from "./booking-setup.ts";
+import {
+  opensAdminPageAt,
+  organiserSendsAndIsTold,
+  wordsOnPageFrom,
+} from "./browser.ts";
+import { takeDownFromActions } from "./form-controls.ts";
+import { listingPage } from "./listings.ts";
 import type {
   ActOnOneThing,
   AsksAboutOneThing,
   TicketsWorld,
-} from "#test/specs/support/world.ts";
-import { extractFormEntries } from "#test-utils/test-browser/forms.ts";
+} from "./world.ts";
 
 /** The listing every scenario here buys a place on. */
 export const POTTERY = "Pottery Class";

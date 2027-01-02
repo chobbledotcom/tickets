@@ -1,9 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import {
-  findSqlTagViolations,
-  findSqlTagViolationsIn,
-} from "#test/scripts/code-quality/sql-tag.ts";
+import { findSqlTagViolations, findSqlTagViolationsIn } from "./sql-tag.ts";
 
 const PATH = "shared/db/synthetic.ts";
 const PLAIN_SQL = `${PATH}:1: SQL text sits in a plain string; write it in a sql template`;

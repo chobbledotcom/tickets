@@ -12,7 +12,10 @@ import type { StockLocationTransition } from "#shared/stock/commands.ts";
 import type { StockItemTransition } from "#shared/stock/items.ts";
 import { errorOn, recordForms } from "#test/blackbox/record-pages.ts";
 import { followed } from "#test/blackbox/settings.ts";
-import { placeHold } from "#test/blackbox/stock/holds.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { writeBeforeTransaction } from "#test-utils/db-helpers/stub-transaction.ts";
+import { rawDbClient } from "#test-utils/raw-db.ts";
+import { placeHold } from "./holds.ts";
 import {
   addItem,
   changeItem,
@@ -26,17 +29,14 @@ import {
   moveItem,
   savedItem,
   stockRoom,
-} from "#test/blackbox/stock/items.ts";
+} from "./items.ts";
 import {
   addLocation,
   inTurn,
   moveLocation,
   refusalOf,
   removeLocation,
-} from "#test/blackbox/stock/locations.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { writeBeforeTransaction } from "#test-utils/db-helpers/stub-transaction.ts";
-import { rawDbClient } from "#test-utils/raw-db.ts";
+} from "./locations.ts";
 
 const { save } = recordForms(LIST);
 

@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import type { CheckoutIntent } from "#shared/payments.ts";
+import type { CheckoutIntent } from "#payment/index.ts";
 import {
   bookForToken,
   bookListing,

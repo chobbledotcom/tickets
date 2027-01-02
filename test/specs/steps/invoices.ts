@@ -2,7 +2,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import {
   newcomerReading,
   ORGANISER,
@@ -23,7 +23,7 @@ import {
   sendInvoice,
   updateInvoicePreviewText,
 } from "#test/specs/support/invoices.ts";
-import { minorUnits } from "#test/specs/support/money.ts";
+import { minorUnits } from "#test/specs/support/money-reads.ts";
 import {
   requiredWorldValue,
   type TicketsWorld,

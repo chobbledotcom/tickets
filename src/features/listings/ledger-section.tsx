@@ -2,13 +2,13 @@
 import type { ListingMoneyTotals } from "#accounting/listing-money-totals.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
+import { PageBlock } from "#templates/components/page-structure.tsx";
+import type { ListingWithCount } from "#types";
 import {
   MoneySummary,
   type MoneySummaryProps,
   type MoneySummaryRow,
-} from "#templates/admin/money-summary.tsx";
-import { PageBlock } from "#templates/components/page-structure.tsx";
-import type { ListingWithCount } from "#types";
+} from "./money-summary.tsx";
 
 const whenNonZero = (
   value: number,

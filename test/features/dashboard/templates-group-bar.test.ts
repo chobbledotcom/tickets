@@ -7,8 +7,8 @@ import { assert } from "@std/assert";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import { adminListingsPage } from "#features/dashboard/templates.tsx";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
@@ -17,19 +17,20 @@ describe("the listings page group bar", () => {
   beforeAll(setupAdminPageTest);
 
   it("renders one entry per stored group", () => {
-    const html = adminListingsPage(
-      [testListingWithCount({ name: "Active Show" })],
-      OWNER_SESSION,
-      undefined,
-      undefined,
-      undefined,
-      {
-        activeGroupId: null,
-        groups: [
-          { id: 3, name: "Autumn fair" },
-          { id: 5, name: "Weekend" },
-        ],
-      },
+    const html = withOwnerRole(() =>
+      adminListingsPage(
+        [testListingWithCount({ name: "Active Show" })],
+        undefined,
+        undefined,
+        undefined,
+        {
+          activeGroupId: null,
+          groups: [
+            { id: 3, name: "Autumn fair" },
+            { id: 5, name: "Weekend" },
+          ],
+        },
+      ),
     );
     expectIncludesAll(html, [
       "Group: <strong><u>All groups</u></strong>",
@@ -42,13 +43,14 @@ describe("the listings page group bar", () => {
   });
 
   it("marks the chosen group and points the CSV export at it", () => {
-    const html = adminListingsPage(
-      [testListingWithCount({ name: "Active Show" })],
-      OWNER_SESSION,
-      undefined,
-      undefined,
-      undefined,
-      { activeGroupId: 3, groups: [{ id: 3, name: "Autumn fair" }] },
+    const html = withOwnerRole(() =>
+      adminListingsPage(
+        [testListingWithCount({ name: "Active Show" })],
+        undefined,
+        undefined,
+        undefined,
+        { activeGroupId: 3, groups: [{ id: 3, name: "Autumn fair" }] },
+      ),
     );
     expectIncludesAll(html, [
       '<a href="/admin/listings">All groups</a>',
@@ -58,9 +60,8 @@ describe("the listings page group bar", () => {
   });
 
   it("renders no group bar when the site stores no groups", () => {
-    const html = adminListingsPage(
-      [testListingWithCount({ name: "Active Show" })],
-      OWNER_SESSION,
+    const html = withOwnerRole(() =>
+      adminListingsPage([testListingWithCount({ name: "Active Show" })]),
     );
     assert(!html.includes("All groups"));
   });

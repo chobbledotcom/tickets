@@ -31,8 +31,8 @@ import {
   sqlName,
 } from "#db/sql.ts";
 import { groupToMap, sumByKey, sumOf } from "#fp";
-import { countsPerDate } from "#shared/capacity-rules.ts";
-import { mapMapValues } from "#shared/fp-records.ts";
+import { countsPerDate } from "#shared/capacity/rules.ts";
+import { mapMapValues } from "#shared/fp/records.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 
 /** One listing's or one group's cart demand. `perDay` holds the dated demand

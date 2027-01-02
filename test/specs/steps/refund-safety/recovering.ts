@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import { scenarioBrowser } from "#test/specs/support/browser.ts";
 import { makeRefundLedgerUnavailable } from "#test/specs/support/refund-safety/faults.ts";
 import {

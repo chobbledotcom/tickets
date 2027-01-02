@@ -49,7 +49,7 @@ import { cssUsesBunnyFonts } from "#features/public/bunny-fonts.ts";
 import {
   type ListingDefaults,
   serializeListingDefaults,
-} from "#shared/listing-defaults.ts";
+} from "#shared/listings/defaults.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import { appleWallet } from "#shared/wallets/apple-wallet-settings.ts";
 import { googleWallet } from "#shared/wallets/google-wallet-settings.ts";

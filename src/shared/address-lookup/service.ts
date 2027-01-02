@@ -16,7 +16,7 @@ import {
 } from "#db/address-cache.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
-import { ErrorCode, logError } from "#shared/logger.ts";
+import { ErrorCode, logError } from "#shared/logger/index.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { ADDRESS_LOOKUP_PROVIDERS } from "./providers.ts";
 import type { AddressLookupProvider, AddressMatch } from "./types.ts";

@@ -10,9 +10,10 @@ import { logActivity } from "#db/activity-log.ts";
 import { settings } from "#db/settings.ts";
 import { deleteUser } from "#db/users.ts";
 import { t } from "#i18n";
-import { getActiveEmailConfig } from "#shared/email.ts";
+import { getActiveEmailConfig } from "#shared/email/index.ts";
 import { errorMessage } from "#shared/error-message.ts";
-import { ErrorCode, logError } from "#shared/logger.ts";
+import { ErrorCode, logError } from "#shared/logger/index.ts";
+import { requireRequestSession } from "#shared/session/context.ts";
 import {
   createActivatedSuperuser,
   generateSuperuserPassword,
@@ -49,7 +50,7 @@ const rollbackSuperuser = async (
  * Handle POST /admin/settings/superuser - owner only
  */
 export const handleSuperuserPost = settingsPageRoute("account")(
-  async (form, errorPage, session) => {
+  async (form, errorPage) => {
     const superuser = await getSuperuserState();
     if (!superuser.available) {
       return errorPage("Superuser is not available", "settings-superuser");
@@ -83,6 +84,7 @@ export const handleSuperuserPost = settingsPageRoute("account")(
       );
     }
 
+    const session = requireRequestSession();
     if (!session.wrappedDataKey) {
       return errorPage(
         "Cannot enable superuser: session lacks data key",

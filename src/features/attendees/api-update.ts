@@ -18,9 +18,9 @@ import {
 import { readWhenPresent } from "#db/fill-together.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
-import { ADMIN_API } from "#features/auth.ts";
-import { jsonResponse } from "#features/response.ts";
-import type { RouteHandlerFn } from "#features/router.ts";
+import { ADMIN_API } from "#features/auth/index.ts";
+import { jsonResponse } from "#features/http/response.ts";
+import type { RouteHandlerFn } from "#features/http/router.ts";
 import { nowIso } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { answerParsed, apiEntityGate } from "#shared/rest/crud-parsers.ts";

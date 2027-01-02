@@ -5,6 +5,7 @@ import type { ListingAggregateRecalculation } from "#db/listings/aggregates.ts";
 import { MoneySummaryBlock } from "#features/listings/ledger-section.tsx";
 import { sumOf } from "#fp";
 import { t } from "#i18n";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import {
   AggregateMismatchRow,
@@ -16,7 +17,6 @@ import {
   getCheckedInStats,
   sumQuantity,
 } from "#templates/admin/detail-rows.tsx";
-import { HiddenDetailRow } from "#templates/admin/hidden-row.tsx";
 import {
   availablePublicUrl,
   PublicUrlRows,
@@ -33,7 +33,13 @@ import {
   toLinkedItemOptions,
 } from "#templates/components/linked-items.tsx";
 import { PageRegions } from "#templates/components/page-structure.tsx";
-import { type Group, hasTicketQuantity, type ListingWithCount } from "#types";
+import {
+  type Group,
+  hasTicketQuantity,
+  isOwnerRole,
+  type ListingWithCount,
+} from "#types";
+import { HiddenDetailRow } from "./hidden-row.tsx";
 
 const totalAttendeeCount = sumOf(
   (listing: ListingWithCount) => listing.attendeeCount,
@@ -100,10 +106,9 @@ const GroupAttendeesRow = ({
 const publicUrlRowsProps = (
   group: Group,
   shareable: boolean,
-  allowedDomain: string,
 ): PublicUrlRowsProps =>
   shareable
-    ? availablePublicUrl(group.id, group.slug, allowedDomain)
+    ? availablePublicUrl(group.id, group.slug)
     : { kind: "unavailable", message: t("groups.detail.share_unavailable") };
 
 /** The Overview tab's details, money summary, listings, and membership form. */
@@ -112,9 +117,7 @@ export const GroupOverviewPanel = ({
   listings,
   ungroupedListings,
   attendees,
-  allowedDomain,
   hasPaidListing,
-  ledgerHref,
   money,
   shareable,
   questionData,
@@ -123,13 +126,14 @@ export const GroupOverviewPanel = ({
   listings: ListingWithCount[];
   ungroupedListings: GroupListingCandidate[];
   attendees: CheckInLine[];
-  allowedDomain: string;
   hasPaidListing: boolean;
-  ledgerHref?: string | undefined;
   money: ListingMoneyTotals;
   shareable: boolean;
   questionData?: AttendeeQuestionData;
 }): JSX.Element => {
+  const ledgerHref = isOwnerRole(currentAdminSurface().adminLevel)
+    ? `/admin/ledger?group=${group.id}`
+    : undefined;
   const totalCount = totalAttendeeCount(listings);
   const net = money.netBalance - money.servicingCosts;
   const showMoney = hasPaidListing || money.transferCount > 0;
@@ -150,9 +154,7 @@ export const GroupOverviewPanel = ({
           <tr>
             <th colspan="2">{group.name}</th>
           </tr>
-          <PublicUrlRows
-            {...publicUrlRowsProps(group, shareable, allowedDomain)}
-          />
+          <PublicUrlRows {...publicUrlRowsProps(group, shareable)} />
           {group.hidden && <HiddenDetailRow />}
           <GroupAttendeesRow attendeeCount={totalCount} group={group} />
           <GroupAggregateMismatchRow

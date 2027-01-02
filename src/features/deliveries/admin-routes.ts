@@ -26,20 +26,19 @@ import {
   DELIVERY_FORM,
   deliveryPage,
   withAuth,
-} from "#features/auth.ts";
+} from "#features/auth/index.ts";
+import { adminRedirect } from "#features/http/response.ts";
 import {
   type AgentRunLeg,
   readUserRunSheet,
   setLegDone,
 } from "#features/logistics/run-sheet-db.ts";
-import { adminRedirect } from "#features/response.ts";
 import { byId, requiredMapValue, unique, uniqueBy } from "#fp";
 import { t } from "#i18n";
-import { addDays } from "#shared/dates.ts";
-import { getFlash } from "#shared/flash-context.ts";
+import { addDays } from "#shared/dates/index.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import { todayDateInTz } from "#shared/timezone.ts";
+import { requireRequestSession } from "#shared/session/context.ts";
+import { todayDateInTz } from "#shared/timezone/index.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import { selectableDates } from "#templates/date-picker.tsx";
 import { type Attendee, isStaffRole } from "#types";
@@ -125,10 +124,7 @@ const editTemplateHref = (session: AuthSession): string | null =>
     ? "/admin/logistics/run-sheet"
     : null;
 
-const loadLegLookups = async (
-  legs: AgentRunLeg[],
-  privateKey: CryptoKey,
-): Promise<LegLookups> => {
+const loadLegLookups = async (legs: AgentRunLeg[]): Promise<LegLookups> => {
   const attendeeIds = unique(legs.map((leg) => leg.attendeeId));
   const parts = {
     agentNameById: namesByIdsPart(
@@ -145,14 +141,14 @@ const loadLegLookups = async (
   const { rawAttendees, listingNameById, agentNameById } =
     await runWithPrimaryReads(() => readPage(parts));
   const people = uniqueBy((attendee: Attendee) => attendee.id)(rawAttendees);
-  const attendeeById = byId(await decryptAttendees(people, privateKey, false));
+  const attendeeById = byId(await decryptAttendees(people, false));
   return { agentNameById, attendeeById, listingNameById };
 };
 
 /** Handle GET /admin/deliveries. The date scope is the module header's agent
  * pin for agents and the calendar picker for staff. */
-const handleDeliveriesGet = deliveryPage(async (session, request) => {
-  const flash = getFlash();
+const handleDeliveriesGet = deliveryPage(async (request) => {
+  const session = requireRequestSession();
   const staff = isStaffRole(session.adminLevel);
   const today = todayDateInTz(settingsRead.timezone);
   // Only staff can open a different date. An agent's date and month params
@@ -175,17 +171,13 @@ const handleDeliveriesGet = deliveryPage(async (session, request) => {
       [],
       {
         editTemplateHref: editTemplateHref(session),
-        error: flash.error,
         noAgents,
-        success: flash.success,
       },
-      session,
       null,
     );
   }
 
-  const privateKey = await requireRequestPrivateKey();
-  const lookups = legs.length ? await loadLegLookups(legs, privateKey) : null;
+  const lookups = legs.length ? await loadLegLookups(legs) : null;
   const groups: DeliveryDayGroup[] = runDates.map((date) => ({
     bookings: lookups ? bookingsForDate(legs, date, lookups) : [],
     date,
@@ -193,7 +185,6 @@ const handleDeliveriesGet = deliveryPage(async (session, request) => {
   const days = await renderRunSheetDays(groups, {
     bodyTemplate: settingsRead.logisticsRunSheetBody,
     headingTemplate: settingsRead.logisticsRunSheetHeading,
-    phonePrefix: settingsRead.phonePrefix,
     today,
   });
   const dateNav = dates
@@ -203,11 +194,8 @@ const handleDeliveriesGet = deliveryPage(async (session, request) => {
     days,
     {
       editTemplateHref: editTemplateHref(session),
-      error: flash.error,
       noAgents: false,
-      success: flash.success,
     },
-    session,
     dateNav,
   );
 });
@@ -225,7 +213,8 @@ const markDateAllowed = (session: AuthSession, date: string): boolean => {
 /** Handle POST /admin/deliveries/mark — toggle a leg done, scoped to the
  * agent's own logistics agents and to the run-sheet day it was shown on. */
 const handleDeliveriesMark = (request: Request): Promise<Response> =>
-  withAuth(request, DELIVERY_FORM, async (session, form) => {
+  withAuth(request, DELIVERY_FORM, async (form) => {
+    const session = requireRequestSession();
     const attendeeId = form.getOptionalInt("attendeeId");
     const listingId = form.getOptionalInt("listingId");
     const kind = form.getString("kind");

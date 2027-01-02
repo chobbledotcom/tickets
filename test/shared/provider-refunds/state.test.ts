@@ -3,6 +3,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { paymentReferenceIndex } from "#db/payment-reference-store.ts";
 import { loadRefundAuthorityByReference } from "#db/provider-refund-authority.ts";
+import { requestProviderRefund } from "#shared/provider-refunds/index.ts";
 import {
   answerProviderConflict,
   completeRefundFromEvidence,
@@ -10,7 +11,6 @@ import {
   REFUND_OBSERVATION_DELAY_MS,
   requireCurrentRefund,
 } from "#shared/provider-refunds/state.ts";
-import { requestProviderRefund } from "#shared/provider-refunds.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   chargeMoney,

@@ -20,7 +20,7 @@ import { tables } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { buildCreateUserStatement } from "#db/users.ts";
 import { insertInto } from "#db/write.ts";
-import { registerCacheReset } from "#shared/cache-registry.ts";
+import { registerCacheReset } from "#shared/cache/registry.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import { bumpSettingsVersion } from "./cache.ts";
 import { getRawCached } from "./cache-state.ts";

@@ -1,0 +1,68 @@
+// effects: pure
+/**
+ * Per-request flash message context via AsyncLocalStorage.
+ * Populated automatically by middleware from the flash cookie.
+ * Consumed by templates via getFlash() — no manual reading needed in handlers.
+ */
+
+import {
+  currentRequestStore,
+  patchRequestSlot,
+  requestSlotAction,
+  storeSlot,
+} from "#shared/request/context.ts";
+import type { FlashFields } from "./fields.ts";
+
+/** Flash message shape — fields are only present when a message exists */
+export type Flash = FlashFields & {
+  result?: string | undefined;
+};
+
+/**
+ * Internal store shape: the flash message plus two render-coordination fields.
+ * The `formId` field names the form a redirect targeted (`?form=`), so a
+ * matching CsrfForm renders the flash inline. The `consumed` flag is set once
+ * any component renders it, so the Layout backstop does not render it twice.
+ */
+export type FlashStore = Flash & { formId?: string; consumed?: boolean };
+
+const FLASH_SLOT = storeSlot("flash", () => ({}));
+const patchFlash = patchRequestSlot(FLASH_SLOT);
+
+export const getFlashFormId = (): string | undefined =>
+  currentRequestStore()?.flash?.formId;
+
+/** Mark the flash as rendered, so the Layout backstop will not render it again. */
+export const consumeFlash = requestSlotAction(FLASH_SLOT, { consumed: true });
+
+/** Whether the flash has already been rendered this request. */
+export const flashConsumed = (): boolean =>
+  currentRequestStore()?.flash?.consumed === true;
+
+/** Set the flash context for the current request (called by middleware).
+ *  Throws outside a request scope: a silent drop hides the buyer's
+ *  message. */
+export const setFlashContext = (flash: Flash): void => {
+  const updated = patchFlash({
+    error: flash.error,
+    info: flash.info,
+    result: flash.result,
+    success: flash.success,
+    warning: flash.warning,
+  });
+  if (!updated) {
+    throw new Error("setFlashContext ran outside a request scope");
+  }
+};
+
+/** Get the current flash message (for use in templates/handlers) */
+export const getFlash = (): Flash => {
+  const store = currentRequestStore()?.flash;
+  return {
+    error: store?.error,
+    info: store?.info,
+    result: store?.result,
+    success: store?.success,
+    warning: store?.warning,
+  };
+};

@@ -8,6 +8,7 @@ import {
 } from "#features/listings/api-body.ts";
 import { paramFault, type Refusal } from "#shared/param-faults.ts";
 import { requireSuccess } from "#shared/result.ts";
+import { withOwnerRole } from "#test-utils/admin-page-test.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -110,24 +111,29 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
 
     for (const { body, error, label } of createRefusals) {
       it(label, async () => {
-        expect(await bodyToCreateInput(body)).toEqual({ error, ok: false });
+        expect(await withOwnerRole(() => bodyToCreateInput(body))).toEqual({
+          error,
+          ok: false,
+        });
       });
     }
 
     it("handles all field types correctly", async () => {
       const value = requireSuccess(
-        await bodyToCreateInput({
-          active: false,
-          bookable_alone: true,
-          bookable_days: ["Monday"],
-          closes_at: "2026-06-14T23:59:00Z",
-          date: "2026-06-15T10:00:00Z",
-          day_prices: { 1: 0, 2: 1200 },
-          duration_days: 3,
-          max_attendees: 10,
-          max_price: 5000,
-          name: "Test",
-        }),
+        await withOwnerRole(() =>
+          bodyToCreateInput({
+            active: false,
+            bookable_alone: true,
+            bookable_days: ["Monday"],
+            closes_at: "2026-06-14T23:59:00Z",
+            date: "2026-06-15T10:00:00Z",
+            day_prices: { 1: 0, 2: 1200 },
+            duration_days: 3,
+            max_attendees: 10,
+            max_price: 5000,
+            name: "Test",
+          }),
+        ),
       );
 
       expect(value.active).toBe(false);
@@ -174,8 +180,10 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       ];
       const camel = (key: string) =>
         key.replace(/_(\w)/g, (_, letter: string) => letter.toUpperCase());
-      const result = await bodyToCreateInput(
-        Object.fromEntries(rows.map(([key, sent]) => [key, sent])),
+      const result = await withOwnerRole(() =>
+        bodyToCreateInput(
+          Object.fromEntries(rows.map(([key, sent]) => [key, sent])),
+        ),
       );
 
       expect(result.ok).toBe(true);
@@ -202,8 +210,10 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
     it("accepts the stored blank frequency while subscriptions are on", () =>
       withSetting(featureSetting("subscriptions"), async () => {
         const value = requireSuccess(
-          await bodyToCreateInput(
-            listingBody("Ordinary", { recurring_interval: "" }),
+          await withOwnerRole(() =>
+            bodyToCreateInput(
+              listingBody("Ordinary", { recurring_interval: "" }),
+            ),
           ),
         );
         expect(value.recurringInterval).toBe("");
@@ -211,7 +221,9 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
 
     it("defaults max_price to zero", async () => {
       const value = requireSuccess(
-        await bodyToCreateInput(listingBody("No Maximum Price", {})),
+        await withOwnerRole(() =>
+          bodyToCreateInput(listingBody("No Maximum Price", {})),
+        ),
       );
       expect(value.maxPrice).toBe(0);
     });
@@ -227,7 +239,9 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       for (const [sent, expected] of cases) {
         const body = listingBody("Inheriting", {});
         if (sent !== undefined) body.use_defaults = sent;
-        const value = requireSuccess(await bodyToCreateInput(body));
+        const value = requireSuccess(
+          await withOwnerRole(() => bodyToCreateInput(body)),
+        );
         expect(value.useDefaults).toBe(expected);
       }
     });
@@ -239,26 +253,30 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       // capacity whose neighbours JavaScript cannot tell apart.
       for (const maxAttendees of [0, 1e100]) {
         expect(
-          await bodyToUpdateInput(
-            { max_attendees: maxAttendees },
-            testListingWithCount({ maxAttendees: 10 }),
+          await withOwnerRole(() =>
+            bodyToUpdateInput(
+              { max_attendees: maxAttendees },
+              testListingWithCount({ maxAttendees: 10 }),
+            ),
           ),
         ).toEqual({ error: "max_attendees has an invalid value", ok: false });
       }
     });
 
     it("uses supplied prices, a zero maximum price included, and groups", async () => {
-      const result = await bodyToUpdateInput(
-        {
-          day_prices: { 2: 2_000 },
-          group_ids: [7],
-          max_price: 0,
-        },
-        testListingWithCount({
-          dayPrices: { 1: 1_000 },
-          maxAttendees: 10,
-          maxPrice: 4_000,
-        }),
+      const result = await withOwnerRole(() =>
+        bodyToUpdateInput(
+          {
+            day_prices: { 2: 2_000 },
+            group_ids: [7],
+            max_price: 0,
+          },
+          testListingWithCount({
+            dayPrices: { 1: 1_000 },
+            maxAttendees: 10,
+            maxPrice: 4_000,
+          }),
+        ),
       );
 
       expect(result.ok).toBe(true);
@@ -270,9 +288,11 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
     });
 
     it("takes a supplied name, trimmed", async () => {
-      const result = await bodyToUpdateInput(
-        { name: " Renamed " },
-        testListingWithCount({ maxAttendees: 10, name: "Old" }),
+      const result = await withOwnerRole(() =>
+        bodyToUpdateInput(
+          { name: " Renamed " },
+          testListingWithCount({ maxAttendees: 10, name: "Old" }),
+        ),
       );
       expect(result.ok && result.value.name).toBe("Renamed");
     });
@@ -283,7 +303,11 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
         name: "Has Groups",
         slug: "has-groups",
       });
-      expect(await bodyToUpdateInput({ group_ids: ["5"] }, existing)).toEqual({
+      expect(
+        await withOwnerRole(() =>
+          bodyToUpdateInput({ group_ids: ["5"] }, existing),
+        ),
+      ).toEqual({
         error: "group_ids must contain only positive integer ids",
         ok: false,
       });
@@ -306,7 +330,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
         unitPrice: 100,
         webhookUrl: "https://old.com/hook",
       });
-      const result = await bodyToUpdateInput({}, existing);
+      const result = await withOwnerRole(() => bodyToUpdateInput({}, existing));
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value.name).toBe("Existing");
@@ -343,7 +367,9 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       expect(resolved.hidden).toBe(true);
       // …but an update that doesn't touch hidden keeps the listing's stored
       // false, so clearing the default later still restores its own value.
-      const result = await bodyToUpdateInput({ name: "Renamed" }, resolved);
+      const result = await withOwnerRole(() =>
+        bodyToUpdateInput({ name: "Renamed" }, resolved),
+      );
       expect(result.ok).toBe(true);
       if (result.ok) expect(result.value.hidden).toBe(false);
     });
@@ -356,10 +382,12 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
         useDefaults: true,
       });
       // Omitted → the flag is preserved (an unrelated PUT can't un-inherit it).
-      const kept = await bodyToUpdateInput({}, existing);
+      const kept = await withOwnerRole(() => bodyToUpdateInput({}, existing));
       expect(kept).toMatchObject({ ok: true, value: { useDefaults: true } });
       // Explicit false → turned off.
-      const off = await bodyToUpdateInput({ use_defaults: false }, existing);
+      const off = await withOwnerRole(() =>
+        bodyToUpdateInput({ use_defaults: false }, existing),
+      );
       expect(off).toMatchObject({ ok: true, value: { useDefaults: false } });
     });
 
@@ -371,7 +399,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
         slug: "no-closes",
       });
 
-      const result = await bodyToUpdateInput({}, existing);
+      const result = await withOwnerRole(() => bodyToUpdateInput({}, existing));
       expect(result.ok && Object.hasOwn(result.value, "closesAt")).toBe(false);
     });
   });
@@ -410,13 +438,15 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       using _builder = withEnv({ CAN_BUILD_SITES: "true" });
       const plan = { assign_built_site: true, initial_site_months: 6 };
       const created = requireSuccess(
-        await bodyToCreateInput({
-          max_attendees: 10,
-          months_per_unit: 3,
-          name: "Plan",
-          purchase_only: true,
-          ...plan,
-        }),
+        await withOwnerRole(() =>
+          bodyToCreateInput({
+            max_attendees: 10,
+            months_per_unit: 3,
+            name: "Plan",
+            purchase_only: true,
+            ...plan,
+          }),
+        ),
       );
       expect([
         created.assignBuiltSite,

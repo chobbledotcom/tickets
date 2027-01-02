@@ -12,7 +12,6 @@ import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { getRefundCandidates } from "#features/refunds/candidates.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   bookAttendee,
@@ -34,6 +33,7 @@ import {
   taggedPaymentReference,
 } from "#test-utils/processed-payments.ts";
 import { getCompleteRefundCandidates } from "#test-utils/refund-candidates.ts";
+import { withTestSession } from "#test-utils/session.ts";
 import type { Attendee } from "#types";
 
 /** An attendee whose one charge the provider has already returned, so nothing
@@ -71,7 +71,7 @@ const holdRow = async (
 };
 
 const candidateIds = async (attendees: Attendee[]): Promise<number[]> =>
-  (await getCompleteRefundCandidates(attendees, await getTestPrivateKey())).map(
+  (await getCompleteRefundCandidates(attendees)).map(
     (candidate) => candidate.attendee.id,
   );
 
@@ -166,7 +166,7 @@ describeWithEnv("admin refunds > who a run picks up", { db: true }, () => {
     );
 
     expect(
-      await getRefundCandidates([attendee], await getTestPrivateKey()),
+      await withTestSession(() => getRefundCandidates([attendee])),
     ).toEqual({ kind: "provider_unknown" });
   });
 });

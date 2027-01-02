@@ -5,32 +5,6 @@ import type { App } from "#test/blackbox/driver.ts";
 import { tableRows } from "#test/blackbox/record-pages.ts";
 import { addBooking } from "#test/blackbox/seed.ts";
 import { followed } from "#test/blackbox/settings.ts";
-import {
-  checkOut,
-  directCheckout,
-  returnUnit,
-} from "#test/blackbox/stock/handover.ts";
-import {
-  addBulkItem,
-  addItem,
-  addRetiredItem,
-  itemBody,
-  link,
-  stockRoom,
-} from "#test/blackbox/stock/items.ts";
-import { inTurn } from "#test/blackbox/stock/locations.ts";
-import { addPool, linkPoolListing } from "#test/blackbox/stock/pools.ts";
-import {
-  checkLink,
-  offerRows,
-  packingRows,
-  pressStock,
-  RESULTS,
-  reserve,
-  results,
-  skus,
-  stockBooking,
-} from "#test/blackbox/stock/reservations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   findLinkByText,
@@ -41,6 +15,28 @@ import {
   selectedEntries,
   selectForm,
 } from "#test-utils/test-browser/pressing.ts";
+import { checkOut, directCheckout, returnUnit } from "./handover.ts";
+import {
+  addBulkItem,
+  addItem,
+  addRetiredItem,
+  itemBody,
+  link,
+  stockRoom,
+} from "./items.ts";
+import { inTurn } from "./locations.ts";
+import { addPool, linkPoolListing } from "./pools.ts";
+import {
+  checkLink,
+  offerRows,
+  packingRows,
+  pressStock,
+  RESULTS,
+  reserve,
+  results,
+  skus,
+  stockBooking,
+} from "./reservations.ts";
 
 const search = (app: App, panel: Element, sku: string) => {
   const form = selectForm(panel, "Search", ["sku"]);

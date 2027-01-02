@@ -9,33 +9,48 @@ src/
   features/
     admin/
     api/
+    app/
+    auth/
+    http/
     public/
     tickets/
     wallet/
-    ...                    # HTTP routing and route handlers grouped by feature
+    ...                    # routes, db, forms/fields, and templates per feature
 
   shared/                  # reusable/server-side modules
-    db/
-    rest/
-    jsx/
+    accounting/
+    admin/
+    booking/
     crypto/
-    columns/
-    merge/
-    wallets/
+    db/
+    email/
+    forms/
+    jsx/
+    logger/
+    payment/
+    response/
+    rest/
+    settings/
     ...
 
   ui/                      # presentation layer
     client/                # browser-side scripts
     static/                # static assets (+ generated bundles)
-    templates/             # TSX templates (public/admin/email)
+    templates/             # shared chrome and reusable components (admin/public/components/fields/email/attendee-table)
 
   docs/                    # API/doc endpoint content
-  test-utils/              # shared test helpers/factories/mocks
   index.ts                 # local/server bootstrap
   edge.ts                  # Bunny edge bootstrap
   fp.ts                    # functional primitives
   static.d.ts              # static module declarations
 ```
+
+## `test/` layout
+
+- `test/features/<feature>/` mirrors `src/features/<feature>/`.
+- `test/shared/<domain>/` mirrors `src/shared/<domain>/`.
+- `test/blackbox/` tests the app over its public HTTP surface.
+- `test/test-utils/` holds shared test helpers, factories, and mocks.
 
 ## Admin routes and paths
 
@@ -68,6 +83,7 @@ stays separate from the lazy public handlers.
 - `#templates/*` resolves to `src/ui/templates/*`.
 - `#static/*` resolves to `src/ui/static/*`.
 - `#jsx/*` resolves to `src/shared/jsx/*`.
+- Files in the same cohesive `src/` or `test/` subfolder import siblings with `./`. `deno task check:imports` enforces this rule.
 
 ## Build/tooling conventions
 
@@ -78,9 +94,17 @@ stays separate from the lazy public handlers.
 
 ## Contributor guidance
 
-- Put new route handlers in the relevant `src/features/*` module.
-- Migrated features put their fields, database module, record declaration, form, templates, and routes together under `src/features/<feature>/`, starting with `src/features/holidays/`.
+- Put every feature's routes, database module, record declaration, form or fields, and templates together under `src/features/<feature>/`.
+- Put feature tests under `test/features/<feature>/`.
+- Keep only shared chrome and reusable components in `src/ui/templates/`.
 - Put shared server/domain logic in `src/shared`.
 - Put browser scripts in `src/ui/client`.
-- Put templates in `src/ui/templates`.
 - Put static assets in `src/ui/static`.
+
+## Adding a new feature
+
+- Put the feature modules under `src/features/<feature>/`. Copy the layout of `src/features/holidays/` or `src/features/modifiers/`.
+- Register admin routes in `src/features/admin/area-loaders.ts`. Add admin paths, nav items, and audience rules in `src/shared/admin-surface/areas.ts`.
+- If the feature adds admin API endpoints, mount them in `src/features/admin/api-mount.ts` and add examples in `src/shared/admin-api-example/`.
+- If operators use the feature, add or update its section in `src/features/guide/`.
+- Add tests under `test/features/<feature>/` or black-box tests under `test/blackbox/`.

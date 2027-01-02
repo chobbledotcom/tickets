@@ -1,17 +1,21 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it } from "@std/testing/bdd";
+import { afterEach, beforeAll, describe, it } from "@std/testing/bdd";
 import {
   BookingStatusBadges,
   InactiveNote,
 } from "#features/attendees/detail.tsx";
 import { attendeeSummaryRows } from "#features/attendees/page.tsx";
 import type { InvoiceSummary } from "#features/invoices/db.ts";
+import {
+  resetEffectiveDomain,
+  setEffectiveDomainForTest,
+} from "#shared/config.ts";
 import { renderSection } from "#templates/admin/entity-pages.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { setupTestEncryptionKey } from "#test-utils/env.ts";
 import { testAttendee } from "#test-utils/factories.ts";
-import { testWithSetting } from "#test-utils/settings.ts";
+import { testWithSetting, withSetting } from "#test-utils/settings.ts";
 
 const ALLOWED_DOMAIN = "tickets.example.com";
 
@@ -24,16 +28,14 @@ const presentInvoice: InvoiceSummary = {
 
 const renderDetail = (
   attendee = testAttendee(),
-  phonePrefix = "44",
   hasRealLine = true,
   invoices: readonly InvoiceSummary[] = [],
 ): string => {
+  setEffectiveDomainForTest(ALLOWED_DOMAIN);
   const { customerRows, orderRows } = attendeeSummaryRows({
-    allowedDomain: ALLOWED_DOMAIN,
     attendee,
     hasRealLine,
     invoices,
-    phonePrefix,
   });
   return String(
     renderSection({
@@ -45,6 +47,10 @@ const renderDetail = (
 
 beforeAll(() => {
   setupTestEncryptionKey();
+});
+
+afterEach(() => {
+  resetEffectiveDomain();
 });
 
 describe("attendee summary section", () => {
@@ -76,7 +82,6 @@ describe("attendee summary section", () => {
     // that fails on click — show the same "No quantity" indicator as the table.
     const html = renderDetail(
       testAttendee({ ticket_token: "tok-ghost" }),
-      "44",
       false,
     );
     assert(!html.includes("/t/tok-ghost"));
@@ -103,8 +108,10 @@ describe("attendee summary section", () => {
     ]);
   });
 
-  it("normalises the phone with the given dialling code", () => {
-    const html = renderDetail(testAttendee({ phone: "0234 567 8900" }), "1");
+  it("normalises the phone with the configured dialling code", async () => {
+    const html = await withSetting({ phone_prefix: "+1" }, () =>
+      renderDetail(testAttendee({ phone: "0234 567 8900" })),
+    );
     expectIncludesAll(html, [
       'href="tel:+12345678900"',
       "https://wa.me/12345678900",
@@ -132,7 +139,7 @@ describe("attendee summary section", () => {
   });
 
   it("links the attendee's invoice and names its status and date", () => {
-    const html = renderDetail(testAttendee(), "44", true, [presentInvoice]);
+    const html = renderDetail(testAttendee(), true, [presentInvoice]);
     expectIncludesAll(html, [
       '<th scope="row">Invoice</th>',
       'href="/admin/invoices/12"',

@@ -2,13 +2,13 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import { createdId } from "#test/blackbox/seed.ts";
-import { addItem, itemBody, stockRoom } from "#test/blackbox/stock/items.ts";
 import {
   expectUploadCleanedOnConcurrentDelete,
   imageUploadBody,
 } from "#test-utils/admin-images.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withCdnRejecting, withExpectedError } from "#test-utils/mocks.ts";
+import { addItem, itemBody, stockRoom } from "./items.ts";
 
 const attachmentRecord = async (target: "items" | "locations") => {
   const { api, app, bin } = await stockRoom();

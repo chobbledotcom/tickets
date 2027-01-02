@@ -7,7 +7,7 @@ import { execute, queryOne } from "#db/client.ts";
 import { paymentReferenceIndex } from "#db/payment-reference-store.ts";
 import { sql } from "#db/sql.ts";
 import { processPaymentSession } from "#features/api/payment-processing/index.ts";
-import { stripeApi } from "#shared/stripe.ts";
+import { stripeApi } from "#shared/stripe/index.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";

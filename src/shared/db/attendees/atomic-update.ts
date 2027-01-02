@@ -36,7 +36,7 @@ import {
   CANCELLABLE_STATUSES,
   isCancellable,
 } from "#payment/subscription-machine-spec.ts";
-import type { AttendeeUpdateFailureReason } from "#shared/attendee-failures.ts";
+import type { AttendeeUpdateFailureReason } from "#shared/attendees/failures.ts";
 import { objectMetadata } from "#shared/object-tag.ts";
 import type { StoredBooking } from "./booking-review.ts";
 import {

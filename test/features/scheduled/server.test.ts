@@ -3,7 +3,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
-import { initSentry } from "#shared/sentry.ts";
+import { initSentry } from "#shared/sentry/index.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { serveFromBunny } from "#test-utils/entry.ts";
 import { withEnv } from "#test-utils/env.ts";

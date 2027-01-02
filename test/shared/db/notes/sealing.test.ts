@@ -9,6 +9,7 @@ import { openNote, openNotes, sealNote } from "#db/notes/sealing.ts";
 import type { SystemNoteRow } from "#db/notes/types.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { withTestSession } from "#test-utils/session.ts";
 
 const row = <Type extends "owner" | "system">(
   type: Type,
@@ -55,7 +56,7 @@ describeWithEnv("db > notes > sealing", { db: true }, () => {
         row("owner", await sealNote("owner", "from the operator"), 2),
       ];
 
-      const opened = await openNotes(sealed, await getTestPrivateKey());
+      const opened = await withTestSession(() => openNotes(sealed));
 
       expect(opened.map((note) => note.note)).toEqual([
         "from the app",
@@ -66,7 +67,7 @@ describeWithEnv("db > notes > sealing", { db: true }, () => {
     it("keeps everything about the note except its sealed text", async () => {
       const sealed = row("system", await sealNote("system", "kept"), 12);
 
-      const opened = await openNote(sealed, await getTestPrivateKey());
+      const opened = await withTestSession(() => openNote(sealed));
 
       expect(opened).toEqual({
         created: sealed.created,
@@ -84,7 +85,7 @@ describeWithEnv("db > notes > sealing", { db: true }, () => {
         ),
       );
 
-      const opened = await openNotes(sealed, await getTestPrivateKey());
+      const opened = await withTestSession(() => openNotes(sealed));
 
       expect(opened.map((note) => note.note)).toEqual([
         "first",
@@ -94,7 +95,7 @@ describeWithEnv("db > notes > sealing", { db: true }, () => {
     });
 
     it("opens nothing when given nothing", async () => {
-      expect(await openNotes([], await getTestPrivateKey())).toEqual([]);
+      expect(await openNotes([])).toEqual([]);
     });
   });
 });

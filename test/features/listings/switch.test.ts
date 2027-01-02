@@ -14,12 +14,13 @@ import {
   wouldBeStartDates,
 } from "#features/listings/switch.ts";
 import { t } from "#i18n";
-import { getBookableStartDates } from "#shared/dates.ts";
+import { getBookableStartDates } from "#shared/dates/index.ts";
 import {
   inputFor,
   storedInputFor,
-} from "#test/shared/listings-actions/helpers.ts";
+} from "#test/shared/listings/actions/helpers.ts";
 import { optionChosen } from "#test/specs/support/form-controls/reading.ts";
+import { withOwnerRole } from "#test-utils/admin-page-test.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
@@ -91,7 +92,7 @@ const planSwitch = (
   planListingTypeSwitch(
     listing,
     switchForm(listing, extra),
-    listingFormView("owner"),
+    withOwnerRole(() => listingFormView()),
   );
 
 /** The plan for a save that names its day: the confirmed pick's step. */

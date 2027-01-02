@@ -47,13 +47,13 @@ import type {
   TargetMap,
 } from "#features/site-pages/types.ts";
 import { filter, map, pipe, unique } from "#fp";
-import { isStandaloneBookable } from "#shared/listing-visibility.ts";
+import { isStandaloneBookable } from "#shared/listings/visibility.ts";
 import {
   effectivePublicListingsMode,
   type PublicListingsMode,
-} from "#shared/public-listings-mode.ts";
-import { isQualifyingTierListing } from "#shared/renewal-tier.ts";
-import { getIframeMode } from "#shared/request-context.ts";
+} from "#shared/public/listings-mode.ts";
+import { isQualifyingTierListing } from "#shared/renewal/tier.ts";
+import { getIframeMode } from "#shared/request/context.ts";
 import {
   navFlags,
   type PublicListingsNav,
@@ -61,7 +61,7 @@ import {
 } from "#templates/public/shared.tsx";
 import type { Category, SitePageItem, SitePageItemType } from "#types";
 import { loadCatalog, selectedCatalog } from "./group-liveness.ts";
-import type { TicketSharedContext } from "./types.ts";
+import type { GalleryTarget } from "./types.ts";
 
 /** The distinct item ids of one leaf type among the loaded edges. */
 const leafIds = (
@@ -153,9 +153,7 @@ export const publicNavModel = async (
 /** The nav key for a booking page's header entity: the group on a group page,
  * the sole listing on a single-listing page. Null — a multi-item combo —
  * keeps the fixed-page fast path: a combo highlights nothing. */
-export const bookingNavKey = (
-  target: TicketSharedContext["galleryTarget"],
-): TargetKey | null =>
+export const bookingNavKey = (target: GalleryTarget): TargetKey | null =>
   target === null
     ? null
     : sitePageItemTargets.key(sitePageItemTargets.of(target.type)(target.id));

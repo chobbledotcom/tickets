@@ -41,7 +41,7 @@ import {
   filterByAttributes,
 } from "#features/attributes/filter.ts";
 import { compact, fieldById, groupToMap, mapById, requiredMapValue } from "#fp";
-import { idSet } from "#shared/fp-records.ts";
+import { idSet } from "#shared/fp/records.ts";
 import type { HydratedRows } from "#shared/rest/crud-api-types.ts";
 import {
   type LocationCapacity,
@@ -64,7 +64,7 @@ import {
 } from "#shared/stock/kit-rollup.ts";
 import { STOCK_ITEM_ON_HAND_STATUSES } from "#shared/stock/machines.ts";
 import { wireLocationCapacity } from "#shared/stock/wire.ts";
-import { todayDateInTz } from "#shared/timezone.ts";
+import { todayDateInTz } from "#shared/timezone/index.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 import {
   allKitLinksQuery,

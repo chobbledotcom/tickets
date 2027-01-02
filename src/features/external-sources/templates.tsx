@@ -6,12 +6,9 @@
 
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
-import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
+import { currentSurfaceAllows } from "#shared/admin-surface/context.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
-import {
-  adminDestinationAllowed,
-  adminRecordPath,
-} from "#shared/admin-surface.ts";
+import { adminRecordPath } from "#shared/admin-surface/index.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { dataPageRenderer } from "#templates/admin/admin-page-spec.tsx";
@@ -47,17 +44,11 @@ const RECORD_TARGETS: Record<
 };
 /* jscpd:ignore-end */
 
-const recordLink = (
-  { link }: ExternalLinkMatch,
-  surface: AdminSurfaceContext,
-): Child => {
+/** The record a link names, opening its own admin page when the active surface allows it. */
+const recordLink = (link: ExternalSourceLink): Child => {
   const { destination, label } = RECORD_TARGETS[link.linkType];
   const text = `${label} ${link.linkId}`;
-  return adminDestinationAllowed(
-    destination,
-    surface.adminLevel,
-    surface.mode,
-  ) ? (
+  return currentSurfaceAllows(destination) ? (
     <a href={adminRecordPath(destination, link.linkId)}>{text}</a>
   ) : (
     text
@@ -75,8 +66,10 @@ const addressCell = ({ link, source }: ExternalLinkMatch): Child => {
   );
 };
 
-const linkColumns: TableColumn<ExternalLinkMatch, AdminSurfaceContext>[] = [
-  translatedTableColumn("features.external_sources.record", recordLink),
+const linkColumns: TableColumn<ExternalLinkMatch>[] = [
+  translatedTableColumn("features.external_sources.record", ({ link }) =>
+    recordLink(link),
+  ),
   translatedTableColumn(
     "features.external_sources.external_id",
     ({ link }) => link.externalId ?? t("features.external_sources.not_named"),
@@ -91,10 +84,7 @@ const linkColumns: TableColumn<ExternalLinkMatch, AdminSurfaceContext>[] = [
 const linkTable = defineTable(linkColumns);
 
 /** One source: what it stores, and the rows that name it. */
-const sourceSection = (
-  { links, source }: ExternalSourceEntry,
-  surface: AdminSurfaceContext,
-): Child => (
+const sourceSection = ({ links, source }: ExternalSourceEntry): Child => (
   <section>
     <h2>{source.name}</h2>
     <p>
@@ -110,7 +100,6 @@ const sourceSection = (
       renderTable(
         linkTable,
         links.map((link) => ({ link, source })),
-        { context: surface },
       )
     )}
   </section>
@@ -119,12 +108,12 @@ const sourceSection = (
 export const adminExternalSourcesPage = dataPageRenderer(
   "externalSources",
   "features.external_sources.name",
-  (entries: readonly ExternalSourceEntry[], surface) => (
+  (entries: readonly ExternalSourceEntry[]) => (
     <div class="prose">
       {entries.length === 0 ? (
         <p>{t("features.external_sources.empty")}</p>
       ) : (
-        entries.map((entry) => sourceSection(entry, surface))
+        entries.map(sourceSection)
       )}
     </div>
   ),

@@ -6,29 +6,30 @@ import {
   adminDuplicateListingPage,
   adminListingNewPage,
 } from "#features/listings/form-pages.tsx";
-import {
-  editPanelHtml,
-  registerListingTemplateHooks,
-} from "#test/features/listings/templates/helpers.ts";
-import { OWNER_SESSION } from "#test-utils/admin-page-test.ts";
+import { withOwnerRole } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll, inputNamed } from "#test-utils/assertions.ts";
 import { testGroup, testListingWithCount } from "#test-utils/factories.ts";
+import { editPanelHtml, registerListingTemplateHooks } from "./helpers.ts";
 
 /** The new-listing form opened from one picker card. */
-const newPageFor = (templateId: string): string =>
-  adminListingNewPage([], OWNER_SESSION, { templateId });
+const newPage = (
+  groups: Parameters<typeof adminListingNewPage>[0],
+  options?: Parameters<typeof adminListingNewPage>[1],
+): string => withOwnerRole(() => adminListingNewPage(groups, options));
+
+const newPageFor = (templateId: string): string => newPage([], { templateId });
 
 describe("adminListingNewPage Advanced section", () => {
   registerListingTemplateHooks();
 
   it("renders collapsed by default", () => {
-    const html = adminListingNewPage([], OWNER_SESSION);
+    const html = newPage([]);
     assertStringIncludes(html, '<details class="listing-advanced">');
     assert(!html.includes('<details class="listing-advanced" open>'));
   });
 
   it("opens when re-rendered with an error", () => {
-    const html = adminListingNewPage([], OWNER_SESSION, {
+    const html = newPage([], {
       error: "Something went wrong",
     });
     assertStringIncludes(html, '<details class="listing-advanced" open>');
@@ -39,7 +40,7 @@ describe("adminListingNewPage", () => {
   registerListingTemplateHooks();
 
   it("renders create listing form fields", () => {
-    const html = adminListingNewPage([], OWNER_SESSION);
+    const html = newPage([]);
     expectIncludesAll(html, [
       "Add Listing",
       'name="name"',
@@ -53,14 +54,14 @@ describe("adminListingNewPage", () => {
   });
 
   it("renders breadcrumb back link", () => {
-    const html = adminListingNewPage([], OWNER_SESSION);
+    const html = newPage([]);
     expectIncludesAll(html, ['href="/admin/"', "Listings"]);
   });
 
   it("places the video guide link beside the title", () => {
     const href =
       "https://assets.example.com/static/guides/abc/create-a-listing/index.html";
-    const html = adminListingNewPage([], OWNER_SESSION, {
+    const html = newPage([], {
       guideVideoUrl: href,
     });
 
@@ -74,13 +75,11 @@ describe("adminListingNewPage", () => {
       'aria-label="Watch guide video"',
       'href="/icons.svg#video"',
     ]);
-    assert(
-      !adminListingNewPage([], OWNER_SESSION).includes("data-guide-video"),
-    );
+    assert(!newPage([]).includes("data-guide-video"));
   });
 
   it("keeps the general guide title on the physical product video", () => {
-    const html = adminListingNewPage([], OWNER_SESSION, {
+    const html = newPage([], {
       guideVideoUrl: "https://assets.example.com/guides/physical.mp4",
     });
 
@@ -91,7 +90,7 @@ describe("adminListingNewPage", () => {
   });
 
   it("draws each count box at the value its column takes by default", () => {
-    const html = adminListingNewPage([], OWNER_SESSION);
+    const html = newPage([]);
     for (const [name, value] of [
       ["durationDays", "1"],
       ["maximumDaysAfter", "90"],
@@ -108,12 +107,12 @@ describe("adminListingNewPage", () => {
 
   it("renders group checkboxes when groups exist", () => {
     const groups = [testGroup({ id: 2, name: "My Group" })];
-    const html = adminListingNewPage(groups, OWNER_SESSION);
+    const html = newPage(groups);
     expectIncludesAll(html, ['name="groupIds"', 'value="2"', "My Group"]);
   });
 
   it("renders error when provided", () => {
-    const html = adminListingNewPage([], OWNER_SESSION, {
+    const html = newPage([], {
       error: "Something went wrong",
     });
     assertStringIncludes(html, "Something went wrong");
@@ -179,10 +178,11 @@ describe("adminListingNewPage", () => {
   });
 
   it("uses the inferred vocabulary on a duplicate form", () => {
-    const html = adminDuplicateListingPage(
-      testListingWithCount({ purchaseOnly: true }),
-      [],
-      OWNER_SESSION,
+    const html = withOwnerRole(() =>
+      adminDuplicateListingPage(
+        testListingWithCount({ purchaseOnly: true }),
+        [],
+      ),
     );
 
     expectIncludesAll(html, ["Items &amp; Pricing", "Item price"]);
@@ -268,7 +268,7 @@ describe("adminListingNewPage", () => {
 
   it("preserves selected groups on error re-render", () => {
     const groups = [testGroup({ id: 3, name: "Group Three" })];
-    const html = adminListingNewPage(groups, OWNER_SESSION, {
+    const html = newPage(groups, {
       selectedGroupIds: [3],
     });
     expectIncludesAll(html, ['value="3"', "checked"]);
@@ -282,14 +282,14 @@ describe("adminListingNewPage", () => {
   });
 
   it("carries the duplicatedFrom hidden input when the rejected create posted it", () => {
-    const html = adminListingNewPage([], OWNER_SESSION, {
+    const html = newPage([], {
       values: { duplicatedFrom: "42" },
     });
     expectIncludesAll(html, ['name="duplicatedFrom" type="hidden" value="42"']);
   });
 
   it("does not render the duplicatedFrom input when not in submitted values", () => {
-    const html = adminListingNewPage([], OWNER_SESSION, { values: {} });
+    const html = newPage([], { values: {} });
     assert(!html.includes('name="duplicatedFrom"'));
   });
 
@@ -297,11 +297,11 @@ describe("adminListingNewPage", () => {
     settings.setForTest({ listing_defaults: '{"hidden":true}' });
     try {
       for (const templateId of [undefined, "day-pass"] as const) {
-        const ticked = adminListingNewPage([], OWNER_SESSION, {
+        const ticked = newPage([], {
           ...(templateId === undefined ? {} : { templateId }),
           values: { useDefaults: "1" },
         });
-        const unticked = adminListingNewPage([], OWNER_SESSION, {
+        const unticked = newPage([], {
           ...(templateId === undefined ? {} : { templateId }),
           values: {},
         });
@@ -316,7 +316,7 @@ describe("adminListingNewPage", () => {
   it("ticks use-defaults on a template-picked new listing while keeping template seeds", () => {
     settings.setForTest({ listing_defaults: '{"hidden":true}' });
     try {
-      const html = adminListingNewPage([], OWNER_SESSION, {
+      const html = newPage([], {
         templateId: "day-pass",
       });
       assertStringIncludes(inputNamed(html, "useDefaults"), "checked");

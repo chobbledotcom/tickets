@@ -5,11 +5,8 @@ import {
   parseAttendeeForm,
 } from "#features/attendees/form-model.ts";
 import { attendeeBalanceNotice } from "#features/attendees/form-validation.ts";
-import {
-  line,
-  makeForm,
-} from "#test/features/attendees/form-model/fixtures.ts";
 import { bookingRow } from "#test-utils/factories.ts";
+import { line, makeForm } from "./fixtures.ts";
 
 describe("attendee form model > boundaries", () => {
   it("one penny paid locks a line", () => {

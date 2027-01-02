@@ -7,15 +7,10 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
-import {
-  addItem,
-  itemBody,
-  PATH,
-  stockRoom,
-} from "#test/blackbox/stock/items.ts";
-import { addLocation } from "#test/blackbox/stock/locations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { runWrite } from "#test-utils/raw-db.ts";
+import { addItem, itemBody, PATH, stockRoom } from "./items.ts";
+import { addLocation } from "./locations.ts";
 
 type MoveResponse = {
   item: { id: number; location_id: number; revision: number; sku: string };

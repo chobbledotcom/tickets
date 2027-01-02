@@ -27,7 +27,7 @@ import { t } from "#i18n";
 import {
   generateUniqueListingSlug,
   validateListingInput,
-} from "#shared/listings-actions.ts";
+} from "#shared/listings/actions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createGroupWithMember,

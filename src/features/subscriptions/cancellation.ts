@@ -1,7 +1,7 @@
 /** Stop subscription charges for an owner or a failed checkout. */
 
 import { isCancellable } from "#payment/subscription-machine-spec.ts";
-import { stripeApi } from "#shared/stripe.ts";
+import { stripeApi } from "#shared/stripe/index.ts";
 import type { LiveRow } from "./db.ts";
 import { SUBSCRIPTION_NODE_OF, type SubscriptionStart } from "./plan.ts";
 import { readForSubscription, recordObserved } from "./record.ts";

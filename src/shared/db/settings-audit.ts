@@ -16,7 +16,7 @@ import {
   requestSlot,
   storeSlot,
   withRequestSlot,
-} from "#shared/request-context.ts";
+} from "#shared/request/context.ts";
 
 export type AuditState = {
   /** Config keys read via the snapshot/raw cache this request. */

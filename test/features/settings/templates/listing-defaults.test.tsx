@@ -1,19 +1,22 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import { adminListingDefaultsPage } from "#features/settings/listing-defaults.tsx";
-import type { ListingDefaults } from "#shared/listing-defaults.ts";
+import type { ListingDefaults } from "#shared/listings/defaults.ts";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { withRequestContext } from "#test-utils/request-context.ts";
 
 const render = (
   defaults: ListingDefaults = {},
   hasLogistics = true,
   bookNowText = "",
 ): string =>
-  adminListingDefaultsPage(OWNER_SESSION, defaults, hasLogistics, bookNowText);
+  withOwnerRole(() =>
+    adminListingDefaultsPage(defaults, hasLogistics, bookNowText),
+  );
 
 describe("adminListingDefaultsPage", () => {
   beforeAll(setupAdminPageTest);
@@ -62,20 +65,17 @@ describe("adminListingDefaultsPage", () => {
     expectIncludesAll(html, ["No default", 'value="1"', 'value="0"']);
   });
 
-  it("shows an error above the form when one is given", () => {
-    const html = adminListingDefaultsPage(OWNER_SESSION, {}, true, "", "Nope");
+  it("shows an error above the form when one is given", async () => {
+    const html = await withRequestContext(() => render(), {
+      flash: { error: "Nope" },
+    });
     assertStringIncludes(html, "Nope");
   });
 
-  it("shows a success message when one is given", () => {
-    const html = adminListingDefaultsPage(
-      OWNER_SESSION,
-      {},
-      true,
-      "",
-      undefined,
-      "Saved",
-    );
+  it("shows a success message when one is given", async () => {
+    const html = await withRequestContext(() => render(), {
+      flash: { success: "Saved" },
+    });
     assertStringIncludes(html, "Saved");
   });
 });

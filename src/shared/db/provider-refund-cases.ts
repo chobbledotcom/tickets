@@ -7,6 +7,7 @@ import {
 import { type RowsStatement, sql, typedSql } from "#db/sql.ts";
 import { type Money, money } from "#payment/money.ts";
 import type { TaggedPaymentReference } from "#payment/provider-reference.ts";
+import { PAYMENT_PROVIDERS } from "#payment/providers.ts";
 import {
   type RefundOwnerChoices,
   refundOwnerChoices,
@@ -20,8 +21,7 @@ import {
   refundLocalMirror,
   refundStateMirror,
 } from "#payment/refund-authority-state.ts";
-import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
-import { writeProviderRefundCursor } from "#shared/provider-refund-cursor.ts";
+import { writeProviderRefundCursor } from "#shared/provider-refunds/cursor.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { isPositiveSafeInteger } from "#shared/validation/number.ts";
 import { isPaymentProvider, type PaymentProviderType } from "#types";
@@ -167,11 +167,9 @@ export const readProviderRefundCaseState = (
 
 export const loadProviderRefundCaseReference = async (
   row: StoredProviderRefundCase,
-  privateKey: CryptoKey,
 ): Promise<TaggedPaymentReference> => {
   const reference = await loadPaymentReference(
     row.provider_reference,
-    privateKey,
     "payment_charges.provider_reference",
   );
   if (reference.kind !== "tagged") {
@@ -244,14 +242,13 @@ const detailRow = (id: number): Promise<StoredProviderRefundCase | null> =>
 
 export const loadProviderRefundCase = async (
   id: number,
-  privateKey: CryptoKey,
 ): Promise<ProviderRefundCase | null> => {
   if (!isPositiveSafeInteger(id)) return null;
   const row = await detailRow(id);
   if (row === null) return null;
   const summary = providerRefundCaseSummary(row);
   const state = readProviderRefundCaseState(row);
-  const reference = await loadProviderRefundCaseReference(row, privateKey);
+  const reference = await loadProviderRefundCaseReference(row);
   const detail = { ...summary, reference };
   if (state.kind === "needs_owner_choice") {
     return {

@@ -4,12 +4,12 @@
  */
 
 import { assertArrayIncludes } from "@std/assert";
-import { DAY_NAMES } from "#shared/day-names.ts";
+import { DAY_NAMES } from "#shared/dates/day-names.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { tickedCheckboxes } from "#test/specs/support/form-controls/reading.ts";
-import { setBoxOnListing } from "#test/specs/support/listings.ts";
+import { setBoxOnListing } from "./listings.ts";
 
-import type { ChangeOneThing } from "#test/specs/support/world.ts";
+import type { ChangeOneThing } from "./world.ts";
 
 /** The name of the weekday a date falls on, in the words the site uses. */
 export const weekdayOf = (day: string): string =>

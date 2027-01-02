@@ -16,7 +16,7 @@ import {
 import { decrypt, ENCRYPTION_PREFIX } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import { combinePageParts, readPart } from "#db/fill-together.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
 import { mapParallel } from "#fp";
 import { statementFor } from "#shared/ledger/project.ts";
 import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
@@ -83,10 +83,10 @@ export const accountLedgerPart = (
 
 export const handleAccountStatementGet: TypedRouteHandler<"GET /admin/ledger/:type/:ref"> =
   pageTypeRefHtml("/admin/ledger/:type/:ref")(
-    async (_request, session, { type, ref }) => {
+    async (_request, { type, ref }) => {
       const account = accountFromRoute(type, ref);
       if (!account) return null;
       const { lines, names } = await readPart(accountLedgerPart(account));
-      return adminAccountStatementPage(account, lines, names, session);
+      return adminAccountStatementPage(account, lines, names);
     },
   );

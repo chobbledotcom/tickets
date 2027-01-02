@@ -18,7 +18,7 @@ import {
   prepareOrder,
 } from "#features/public/ticket-submit/prepare.ts";
 import type { TicketCtx } from "#features/public/types.ts";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import { testPackagePrices } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import type { Group, ListingWithCount } from "#types";

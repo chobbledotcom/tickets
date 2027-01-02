@@ -1,8 +1,9 @@
 /** Public `/ticket` paths resolve a slug to a listing or group. */
 
 import { hmacHash } from "#crypto/hashing.ts";
-import { getGroupBySlugIndex, groups } from "#db/groups.ts";
-import { getListingWithCountBySlug } from "#db/listings/records.ts";
+import { readPage } from "#db/fill-together.ts";
+import { groups } from "#db/groups.ts";
+import { listingsBySlugIndexesPart } from "#db/listings/records.ts";
 import type { Group, ListingWithCount } from "#types";
 
 type TicketSlugTarget =
@@ -18,9 +19,13 @@ const resolveTicketSlug = async (
   const slugIndex = await hmacHash(slug);
   const cachedGroup = groups.peekByKey(slugIndex);
   if (cachedGroup) return { group: cachedGroup, kind: "group" };
-  const listing = await getListingWithCountBySlug(slug);
+  const { groupRows, listingRows } = await readPage({
+    groupRows: groups.byKeysPart([slugIndex]),
+    listingRows: listingsBySlugIndexesPart([slugIndex]),
+  });
+  const listing = listingRows[0] ?? null;
   if (listing) return { kind: "listing", listing };
-  const group = await getGroupBySlugIndex(slugIndex);
+  const group = groupRows[0] ?? null;
   return group ? { group, kind: "group" } : null;
 };
 

@@ -8,13 +8,13 @@
  */
 
 import type { EntityPage } from "#features/admin/entity-pages.ts";
-import type { IdRouteHandler } from "#features/entity.ts";
+import type { IdRouteHandler } from "#features/http/entity.ts";
 import {
   defineRoutes,
   type RouteHandlerFn,
   type RouteTableFactory,
   type TypedRouteHandler,
-} from "#features/router.ts";
+} from "#features/http/router.ts";
 import {
   ADMIN_SURFACE,
   type AdminDestinationId,
@@ -25,8 +25,8 @@ import {
   type RecordAreaId,
   type RecordAreaPatterns,
   recordAreaPatterns,
-} from "#shared/admin-surface.ts";
-import type { RequestRoute } from "#shared/response-steps.ts";
+} from "#shared/admin-surface/index.ts";
+import type { RequestRoute } from "#shared/response/steps.ts";
 import {
   type RouteParamNames,
   routePathPatternToRegex,

@@ -3,7 +3,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { PAYMENT_REVIEW_RETIREMENT } from "#payment/review.ts";
 import { paymentReviewAtlas } from "#shared/schema-atlas/payment-review.ts";
-import { indexMachine } from "#test/shared/schema-atlas/helpers.ts";
+import { indexMachine } from "./helpers.ts";
 
 const { byId, edgeIds, machine } = indexMachine(paymentReviewAtlas);
 

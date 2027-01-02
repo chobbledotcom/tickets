@@ -20,29 +20,26 @@ import {
   pageRoutes,
   type RouteTable,
 } from "#features/admin/route-tables.ts";
-import {
-  type AuthSession,
-  authPage,
-  type SessionGuard,
-} from "#features/auth.ts";
-import type { IdRouteHandler } from "#features/entity.ts";
+import { authPage, type SessionGuard } from "#features/auth/index.ts";
+import type { IdRouteHandler } from "#features/http/entity.ts";
 import {
   errorRedirect,
   notFoundResponse,
   redirect,
-} from "#features/response.ts";
-import { formGuardAt, pageGuardAt } from "#features/route-gates.ts";
+} from "#features/http/response.ts";
+import { formGuardAt, pageGuardAt } from "#features/http/route-gates.ts";
 import { t } from "#i18n";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
-import { adminDestination, afterSavePath } from "#shared/admin-surface.ts";
-import { getFlash } from "#shared/flash-context.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import {
+  adminDestination,
+  afterSavePath,
+} from "#shared/admin-surface/index.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import type { FormSchema } from "#shared/forms/definition.ts";
 import { checkedValues } from "#shared/forms/validation.ts";
 import { requireValue } from "#shared/required-value.ts";
-import type { ResponseHandler } from "#shared/response-steps.ts";
+import type { ResponseHandler } from "#shared/response/steps.ts";
 import { okResult, type Result } from "#shared/result.ts";
-import type { AdminSession } from "#types";
 import type {
   AdminRecord,
   DeleteVerdict,
@@ -89,7 +86,6 @@ type FormInputConfig<CreateValues, EditValues, Input, Extra = undefined> = {
 /** One record's delete-page render. */
 type RenderDelete<Shape extends RecordShape> = (
   row: FullRowOf<Shape>,
-  session: AdminSession,
   error?: string,
   /** True when the record blocks the delete of this row. */
   blocked?: boolean,
@@ -114,13 +110,9 @@ export type RecordPagesConfig<
   RecordListConfig<Shape> &
   PagePathConfig & {
     renderDelete?: RenderDelete<Shape>;
-    renderNew?: (
-      session: AdminSession,
-      error?: string,
-    ) => string | Promise<string>;
+    renderNew?: () => string | Promise<string>;
     /** Render a rejected create on a page that keeps the submitted values. */
     renderCreateError?: (
-      session: AdminSession,
       form: FormParams,
       message: string,
     ) => Response | Promise<Response>;
@@ -152,14 +144,10 @@ export type RecordPagesConfig<
     /** The choice the delete command reads from the submitted form. */
     deleteInput?: (form: FormParams) => unknown;
     /** Custom 404 response when a delete target does not exist. */
-    deleteOnNotFound?: (
-      id: number,
-      session: AuthSession,
-    ) => Response | Promise<Response>;
+    deleteOnNotFound?: (id: number) => Response | Promise<Response>;
     /** Pre-validation before loading a delete target (for example, self-delete). */
     deletePreValidate?: (
       id: number,
-      session: AuthSession,
     ) => Response | null | Promise<Response | null>;
     /** The page a delete lands on, when it is not the collection list. */
     deleteSuccessPath?: string;
@@ -169,12 +157,12 @@ export type RecordPagesConfig<
 
 /** The gates the six standard routes run, each from the route it guards. */
 type RecordGates = {
-  create: FormGuard<AuthSession>;
-  delete: SessionGuard<AuthSession>;
-  deleteForm: FormGuard<AuthSession>;
-  edit: FormGuard<AuthSession> | null;
-  list: SessionGuard<AuthSession>;
-  new: SessionGuard<AuthSession> | null;
+  create: FormGuard;
+  delete: SessionGuard;
+  deleteForm: FormGuard;
+  edit: FormGuard | null;
+  list: SessionGuard;
+  new: SessionGuard | null;
 };
 
 const recordGates = (
@@ -309,7 +297,7 @@ const deleteHandlersFor = <Shape extends RecordShape>(
 ) => {
   const onePart = requireValue(record.onePart, `${record.list} lacks onePart`);
   const { deleteBlock } = record;
-  return createConfirmedHandlers<FullRowOf<Shape>, AuthSession>({
+  return createConfirmedHandlers<FullRowOf<Shape>>({
     auth: { requireSession: auth.delete, withForm: auth.deleteForm },
     ...(deleteBlock !== undefined
       ? {
@@ -319,15 +307,14 @@ const deleteHandlersFor = <Shape extends RecordShape>(
       : {}),
     ...(config.deleteGuardPart ? { guardPart: config.deleteGuardPart } : {}),
     ...(config.deleteGuardInTx ? { guardInTx: true } : {}),
-    entityPart: (id: number, session: AuthSession) => onePart(id, { session }),
+    entityPart: (id: number) => onePart(id),
     identifier: (row: FullRowOf<Shape>) =>
       config.identifier ? config.identifier(row) : record.nameOf(row),
     identifierLabel: confirmLabelOf(record.nameLabel),
-    onConfirm: async (_row, id, session, form) => {
+    onConfirm: async (_row, id, form) => {
       const verdict = await record.remove(
         id,
         config.deleteInput ? config.deleteInput(form) : undefined,
-        { session },
       );
       const failure = await deleteFailure(
         verdict,
@@ -340,10 +327,9 @@ const deleteHandlersFor = <Shape extends RecordShape>(
     ...(config.deletePreValidate
       ? { preValidate: config.deletePreValidate }
       : {}),
-    render: (row, session, error) =>
+    render: (row, error) =>
       config.renderDelete?.(
         row,
-        session,
         error,
         record.deleteBlock !== undefined && record.deleteBlock(row) !== null,
       ) ?? "",
@@ -381,7 +367,7 @@ export const recordPages = <
   const newGet =
     auth.new === null || renderNew === undefined
       ? null
-      : authPage(auth.new)((session) => renderNew(session, getFlash().error));
+      : authPage(auth.new)(() => renderNew());
 
   /** Parse one submitted form, then run the handler or answer its error. */
   const runParsedForm = async (
@@ -395,13 +381,13 @@ export const recordPages = <
   };
 
   const createSubmit = (request: Request): Promise<Response> =>
-    auth.create(request, (session, form) => {
+    auth.create(request, (form) => {
       const rejectCreate = (message: string): Response | Promise<Response> =>
         config.renderCreateError === undefined
           ? errorRedirect(createErrorPath, message)
-          : config.renderCreateError(session, form, message);
+          : config.renderCreateError(form, message);
       return runParsedForm(form, false, rejectCreate, async (input) => {
-        const verdict = await record.create(input, undefined, { session });
+        const verdict = await record.create(input);
         const refusal = refusalOf(verdict);
         if (refusal !== null) return rejectCreate(refusal);
         return verdict.kind === "written"
@@ -413,23 +399,21 @@ export const recordPages = <
   const rejectEdit = (
     editPath: string,
     id: number,
-    session: AuthSession,
     form: FormParams,
     message: string,
   ): Response | Promise<Response> =>
     config.renderEditError
-      ? config.renderEditError(id, session, form, message)
+      ? config.renderEditError(id, form, message)
       : errorRedirect(editPath.replace(/:[^/]+/, String(id)), message);
 
   const editVerdict = (
     editPath: string,
     verdict: WriteVerdict<FullRowOf<Shape>>,
     id: number,
-    session: AuthSession,
     form: FormParams,
   ): Response | Promise<Response> => {
     if (verdict.kind === "refused") {
-      return rejectEdit(editPath, id, session, form, verdict.message);
+      return rejectEdit(editPath, id, form, verdict.message);
     }
     if (verdict.kind === "not-found") return notFoundResponse();
     return redirect(
@@ -444,22 +428,16 @@ export const recordPages = <
     editPath === null || editAuth === null
       ? null
       : (request, { id }) =>
-          editAuth(request, (session, form) =>
+          editAuth(request, (form) =>
             runParsedForm(
               form,
               true,
-              (message) => rejectEdit(editPath, id, session, form, message),
+              (message) => rejectEdit(editPath, id, form, message),
               async (input) =>
                 editVerdict(
                   editPath,
-                  await record.update(
-                    id,
-                    input,
-                    await config.editPlan?.(form),
-                    { session },
-                  ),
+                  await record.update(id, input, await config.editPlan?.(form)),
                   id,
-                  session,
                   form,
                 ),
             ),

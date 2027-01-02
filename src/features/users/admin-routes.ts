@@ -3,7 +3,7 @@ import {
   entityTabHandler,
   entityTabRoutes,
 } from "#features/admin/route-tables.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
 import { fieldById, requiredMapValue } from "#fp";
 
 /**
@@ -45,27 +45,29 @@ import {
   type TabDef,
 } from "#features/admin/entity-pages.ts";
 import { writeFormTab } from "#features/admin/entity-write-tab.ts";
-import type { AuthSession } from "#features/auth.ts";
-import { entityFormById } from "#features/entity.ts";
+import { entityFormById } from "#features/http/entity.ts";
+import {
+  adminRedirect,
+  htmlResponse,
+  redirect,
+} from "#features/http/response.ts";
+import { formPolicyAt } from "#features/http/route-gates.ts";
+import { getSearchParam } from "#features/http/url.ts";
 import {
   logisticsAgents,
   logisticsAgentsPart,
 } from "#features/logistics/agents-db.ts";
-import { adminRedirect, htmlResponse, redirect } from "#features/response.ts";
-import { formPolicyAt } from "#features/route-gates.ts";
-import { getSearchParam } from "#features/url.ts";
 import { t } from "#i18n";
-import { adminPattern } from "#shared/admin-surface.ts";
-import { createAuthedFormRoute } from "#shared/app-forms.ts";
+import { adminPattern } from "#shared/admin-surface/index.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
-import { getFlash } from "#shared/flash-context.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import { createAuthedFormRoute } from "#shared/forms/app.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { nowMs } from "#shared/now.ts";
 import { defineRecord, type RecordShapeOf } from "#shared/rest/record.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { selectedIdsFromForm } from "#shared/selected-ids.ts";
+import { requireRequestSession } from "#shared/session/context.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
-import { flashProps } from "#templates/admin/admin-page-spec.tsx";
 import {
   getInviteUserForm,
   type InviteUserFormValues,
@@ -95,9 +97,9 @@ const loadAssignableAgents = (): Promise<LogisticsAgent[]> =>
  * owner's session somehow lacks its own key, so editors (which skip this) never
  * pay that check. */
 const wrapInviteDataKey = async (
-  session: AuthSession,
   inviteCode: string,
 ): Promise<WrappedKey | Response> => {
+  const session = requireRequestSession();
   if (!session.wrappedDataKey) {
     return adminRedirect("userNew", {}, t("error.session_lacks_key"), false);
   }
@@ -192,23 +194,16 @@ const allDisplayUsersPart = () =>
 
 /** Render users page with an error message and return an HTML response */
 const usersErrorResponse = async (
-  session: AuthSession,
   error: string,
   status: number,
 ): Promise<Response> =>
   htmlResponse(
-    adminUsersPage(await readPart(allDisplayUsersPart()), session, {
+    adminUsersPage(await readPart(allDisplayUsersPart()), {
       error,
       inviteLink: "",
     }),
     status,
   );
-
-/** Flash notices carried onto the users page. */
-const userPageOpts = (): { error?: string; success?: string } => {
-  const flash = getFlash();
-  return flashProps(flash.error, flash.success);
-};
 
 const assignableAgentsPart = () =>
   whenPart(settingsRead.features.logistics, logisticsAgentsPart, []);
@@ -247,7 +242,7 @@ const userOverviewTab: TabDef<DisplayUser> = overviewTab([
 
 const userActionsTab: TabDef<DisplayUser> = {
   ...deleteActionTab("users.delete.submit", "userDelete"),
-  visible: (user, session) => user.id !== session.userId,
+  visible: (user) => user.id !== requireRequestSession().userId,
 };
 
 /** The owner-only user management and agent-assignment page. */
@@ -288,7 +283,7 @@ const handleUsersPost = createAuthedFormRoute<InviteUserFormValues>({
       getInviteUserForm(settingsRead.features.logistics).validate(form),
   },
   onInvalid: ({ error }) => adminRedirect("userNew", {}, error, false),
-  onValid: async ({ values, form, session }) => {
+  onValid: async ({ values, form }) => {
     const { username, adminLevel } = values;
 
     if (await isUsernameTaken(username)) {
@@ -306,9 +301,7 @@ const handleUsersPost = createAuthedFormRoute<InviteUserFormValues>({
     // password-bound (v2) KEK instead of an admin re-keying them from a
     // stored password hash.
     const inviteWrappedDataKey =
-      adminLevel === "editor"
-        ? null
-        : await wrapInviteDataKey(session, inviteCode);
+      adminLevel === "editor" ? null : await wrapInviteDataKey(inviteCode);
     if (inviteWrappedDataKey instanceof Response) return inviteWrappedDataKey;
 
     const user = await createInvitedUser(
@@ -337,13 +330,13 @@ const handleUsersPost = createAuthedFormRoute<InviteUserFormValues>({
 
 /** Handle POST /admin/users/:id/agents - save an agent user's logistics agents */
 const handleUserAgentsPost: TypedRouteHandler<"POST /admin/users/:id/agents"> =
-  entityFormById("/admin/users/:id/agents", async (id, session, form) => {
+  entityFormById("/admin/users/:id/agents", async (id, form) => {
     const user = await userRecord.load(id);
     if (!user) {
-      return usersErrorResponse(session, t("error.user_not_found"), 404);
+      return usersErrorResponse(t("error.user_not_found"), 404);
     }
     if (user.adminLevel !== "agent") {
-      return usersErrorResponse(session, t("error.not_agent_user"), 400);
+      return usersErrorResponse(t("error.not_agent_user"), 400);
     }
     await saveAgentSelection(user.id, form);
     await logActivity(`Agents updated for user '${user.username}'`);
@@ -367,26 +360,20 @@ const userRecord = defineRecord<RecordShapeOf<DisplayUser, DisplayUser>>()({
 
 /** The user page routes, bound from the user record's declaration. */
 const pages = recordPages(userRecord, {
-  deleteOnNotFound: (_id, session) =>
-    usersErrorResponse(session, t("error.user_not_found"), 404),
-  deletePreValidate: (id, session) =>
-    id === session.userId
-      ? usersErrorResponse(session, t("error.cannot_delete_self"), 400)
+  deleteOnNotFound: () => usersErrorResponse(t("error.user_not_found"), 404),
+  deletePreValidate: (id) =>
+    id === requireRequestSession().userId
+      ? usersErrorResponse(t("error.cannot_delete_self"), 400)
       : null,
   deleteSuccessMessage: t("success.user_deleted"),
   renderDelete: adminUserDeletePage,
-  renderListRequest: (users, session, _success, request) =>
-    adminUsersPage(users, session, {
-      ...userPageOpts(),
+  renderListRequest: (users, request) =>
+    adminUsersPage(users, {
       inviteLink: getSearchParam(request, "invite"),
     }),
-  renderNew: async (session, error) => {
+  renderNew: async () => {
     const agents = await loadAssignableAgents();
-    return adminUserNewPage(
-      session,
-      settingsRead.features.logistics ? agents : null,
-      error,
-    );
+    return adminUserNewPage(settingsRead.features.logistics ? agents : null);
   },
 });
 

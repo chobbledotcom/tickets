@@ -4,22 +4,23 @@ import { afterEach, beforeAll, describe, it } from "@std/testing/bdd";
 import { buildTicketListing } from "#booking/model.ts";
 import { settings } from "#db/settings.ts";
 import { adminLoginPage } from "#features/admin-auth/login-templates.tsx";
+import { ticketPage } from "#features/public/reservations/ticket-page.tsx";
 import { Raw } from "#jsx/jsx-runtime.ts";
+import { ensureAdminSurface } from "#shared/admin-surface/context.ts";
 import {
   CSS_PATH,
   IFRAME_RESIZER_CHILD_JS_PATH,
   JS_PATH,
 } from "#shared/asset-paths.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
-import { consumeFlash, setFlashContext } from "#shared/flash-context.ts";
-import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
-import { detectIframeMode } from "#shared/request-context.ts";
+import { consumeFlash, setFlashContext } from "#shared/flash/context.ts";
+import { getImageProxyUrl } from "#shared/images/proxy-url.ts";
+import { detectIframeMode } from "#shared/request/context.ts";
 import { AdminNav } from "#templates/admin/nav.tsx";
 import { Layout } from "#templates/layout.tsx";
-import { ticketPage } from "#templates/public/reservations/ticket-page.tsx";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -27,16 +28,14 @@ import { withEnv } from "#test-utils/env.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 import { withStorageDisabled, withStorageEnabled } from "#test-utils/mocks.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
-import type { AdminSession } from "#types";
-
-const EDITOR_SESSION: AdminSession = { adminLevel: "editor" };
+import type { AdminLevel } from "#types";
 
 /** Set `RENEWAL_URL`, render `AdminNav`, assert the renewal link is present,
  *  and clean up the env var. Both the read-only and warning-banner describe
  *  blocks repeat this exact sequence. */
 const expectRenewalLink = async (): Promise<void> => {
   using _env = withEnv({ RENEWAL_URL: "https://example.com/renew" });
-  const html = String(AdminNav({ active: "/admin/", session: OWNER_SESSION }));
+  const html = withOwnerRole(() => String(AdminNav({ active: "/admin/" })));
   expectIncludesAll(html, ["Renew now", "https://example.com/renew"]);
 };
 
@@ -250,14 +249,23 @@ describe("adminLoginPage", () => {
     ]);
   });
 
-  it("shows error when provided", () => {
-    const html = adminLoginPage("Invalid password");
+  it("shows error from request flash", async () => {
+    const html = await withRequestContext(() => adminLoginPage(), {
+      flash: { error: "Invalid password" },
+    });
     expectIncludesAll(html, ["Invalid password", 'class="error"']);
   });
 
-  it("escapes error message", () => {
-    const html = adminLoginPage("<script>evil()</script>");
+  it("escapes error message", async () => {
+    const html = await withRequestContext(() => adminLoginPage(), {
+      flash: { error: "<script>evil()</script>" },
+    });
     assertStringIncludes(html, "&lt;script&gt;");
+  });
+
+  it("keeps returnPath in the hidden returnUrl field", () => {
+    const html = adminLoginPage("/admin/users");
+    assertStringIncludes(html, 'value="/admin/users"');
   });
 });
 
@@ -287,18 +295,18 @@ describe("AdminNav image storage gating", () => {
   afterEach(resetLayoutTest);
 
   it("shows Images only when file storage is enabled", () => {
-    const hasImagesLink = (session: AdminSession): boolean =>
-      String(AdminNav({ active: "/admin/", session })).includes(
-        'href="/admin/images"',
-      );
+    const hasImagesLink = (adminLevel: AdminLevel): boolean =>
+      ensureAdminSurface(adminLevel, () =>
+        String(AdminNav({ active: "/admin/" })),
+      ).includes('href="/admin/images"');
 
     withStorageEnabled(() => {
-      expect(hasImagesLink(OWNER_SESSION)).toBe(true);
-      expect(hasImagesLink(EDITOR_SESSION)).toBe(true);
+      expect(hasImagesLink("owner")).toBe(true);
+      expect(hasImagesLink("editor")).toBe(true);
     });
     withStorageDisabled(() => {
-      expect(hasImagesLink(OWNER_SESSION)).toBe(false);
-      expect(hasImagesLink(EDITOR_SESSION)).toBe(false);
+      expect(hasImagesLink("owner")).toBe(false);
+      expect(hasImagesLink("editor")).toBe(false);
     });
   });
 });
@@ -311,9 +319,7 @@ describeWithEnv(
     afterEach(resetLayoutTest);
 
     it("AdminNav shows read-only banner", () => {
-      const html = String(
-        AdminNav({ active: "/admin/", session: OWNER_SESSION }),
-      );
+      const html = withOwnerRole(() => String(AdminNav({ active: "/admin/" })));
       expectIncludesAll(html, [
         "read-only-banner",
         "This site is in read-only mode",
@@ -349,9 +355,7 @@ describeWithEnv(
     afterEach(resetLayoutTest);
 
     it("AdminNav shows warning banner before expiry", () => {
-      const html = String(
-        AdminNav({ active: "/admin/", session: OWNER_SESSION }),
-      );
+      const html = withOwnerRole(() => String(AdminNav({ active: "/admin/" })));
       expectIncludesAll(html, ["read-only-banner-warning", "expires on"]);
     });
 
@@ -363,8 +367,8 @@ describeWithEnv(
       const original = Date.prototype.toLocaleDateString;
       Date.prototype.toLocaleDateString = () => "";
       try {
-        const html = String(
-          AdminNav({ active: "/admin/", session: OWNER_SESSION }),
+        const html = withOwnerRole(() =>
+          String(AdminNav({ active: "/admin/" })),
         );
         expectIncludesAll(html, [
           "read-only-banner-warning",

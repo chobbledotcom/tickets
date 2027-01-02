@@ -13,32 +13,9 @@ import { setListingGroups } from "#db/groups.ts";
 import { records } from "#db/record-table.ts";
 import { t } from "#i18n";
 import {
-  keepsWhatTheOrganiserSaw,
-  type OpensASalesPage,
-  openAsNewcomer,
-  opensSalesPagesAt,
-  organiserSendsAndIsTold,
-} from "#test/specs/support/browser.ts";
-import { publicSiteGroup } from "#test/specs/support/bundles.ts";
-import { copyLoaded } from "#test/specs/support/copy.ts";
-import {
   checkboxValueOffered,
   tickedCheckboxes,
 } from "#test/specs/support/form-controls/reading.ts";
-import { sendOneBox } from "#test/specs/support/form-controls.ts";
-import {
-  listingIdNamed,
-  listingNamed,
-  listingPage,
-  rememberListing,
-  setBoxOnListing,
-} from "#test/specs/support/listings.ts";
-
-import type {
-  ActOnOneThing,
-  ChangeOneThing,
-  TicketsWorld,
-} from "#test/specs/support/world.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import {
@@ -50,6 +27,24 @@ import {
 import { makeParent, ticketPageStatus } from "#test-utils/parents.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
+import {
+  keepsWhatTheOrganiserSaw,
+  type OpensASalesPage,
+  openAsNewcomer,
+  opensSalesPagesAt,
+  organiserSendsAndIsTold,
+} from "./browser.ts";
+import { publicSiteGroup } from "./bundles.ts";
+import { copyLoaded } from "./copy.ts";
+import { sendOneBox } from "./form-controls.ts";
+import {
+  listingIdNamed,
+  listingNamed,
+  listingPage,
+  rememberListing,
+  setBoxOnListing,
+} from "./listings.ts";
+import type { ActOnOneThing, ChangeOneThing, TicketsWorld } from "./world.ts";
 
 /** Something sold with an add-on, which the organiser may or may not also sell
  * on its own. Both are remembered by the names the story calls them. */

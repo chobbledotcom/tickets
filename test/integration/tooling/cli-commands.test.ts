@@ -4,11 +4,11 @@ import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { bodySchemaFor, parseCommand } from "#cli/commands.ts";
 import { describeEntries } from "#cli/describe.ts";
-import { DeleteBodySchema } from "#shared/admin-api-delete.ts";
+import { DeleteBodySchema } from "#shared/admin-api/delete.ts";
 import {
   ADMIN_API_RESOURCES,
   type AdminApiResource,
-} from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api/resources.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import {
   fieldsBody,

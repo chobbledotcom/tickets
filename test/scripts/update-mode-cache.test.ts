@@ -5,7 +5,7 @@ import { runUpdateMode } from "#scripts/update-mode-lib.ts";
 import {
   updateBuildTagMeta,
   updatePageMeta,
-} from "#shared/update-page-markers.ts";
+} from "#shared/update/page-markers.ts";
 import {
   expectedEdgeRules,
   expectedZoneSettings,

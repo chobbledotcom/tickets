@@ -47,12 +47,12 @@ import {
 } from "#features/public/ticket-payment.ts";
 import type { TicketCtx } from "#features/public/types.ts";
 import { byId, requiredMapValue } from "#fp";
-import { mergeListingFields } from "#shared/listing-fields.ts";
+import { mergeListingFields } from "#shared/listings/fields.ts";
 import {
   concealLineNames,
   ctxStandInNames,
   standInNameFor,
-} from "#shared/package-privacy.ts";
+} from "#shared/packages/privacy.ts";
 import {
   errorResult,
   okResult,
@@ -377,7 +377,6 @@ export const handleBookPackage: SlugRouteHandler = async (
     // paid member free).
     const items = concealLineNames(built.items, standIns, new Set());
     return finishFoldedBooking(
-      request,
       body,
       items.some((item) => Boolean(item.unitPrice)),
       { date, fold, items },

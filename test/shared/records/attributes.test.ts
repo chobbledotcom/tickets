@@ -12,8 +12,8 @@ import {
   allAttributesWithOptionsPart,
   getAttributeWithOptions,
 } from "#features/attributes/db.ts";
-import { adminApiChildCreate } from "#shared/admin-api-client.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { adminApiChildCreate } from "#shared/admin-api/client.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import { adminApiTestTransport } from "#test-utils/admin-api-transport.ts";
 import {
   createTestAttribute,

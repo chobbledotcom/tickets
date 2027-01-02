@@ -4,17 +4,11 @@
  * text or ticket tokens, and editing an attendee through the real Edit tab.
  */
 
-import {
-  keepsWhatTheOrganiserSaw,
-  openAdminPage,
-} from "#test/specs/support/browser.ts";
-import { fillInAndSend } from "#test/specs/support/form-controls.ts";
-import { listingIdNamed } from "#test/specs/support/listings.ts";
-import {
-  requiredWorldValue,
-  type TicketsWorld,
-} from "#test/specs/support/world.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
+import { keepsWhatTheOrganiserSaw, openAdminPage } from "./browser.ts";
+import { fillInAndSend } from "./form-controls.ts";
+import { listingIdNamed } from "./listings.ts";
+import { requiredWorldValue, type TicketsWorld } from "./world.ts";
 
 /** Every booking id shown on a listing's attendees page. */
 export const bookingIdsOnListing = async (

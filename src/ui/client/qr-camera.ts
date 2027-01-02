@@ -7,7 +7,7 @@
 
 import jsQRModule from "jsqr";
 import * as v from "valibot";
-import { recordCell } from "#shared/fp-cells.ts";
+import { recordCell } from "#shared/fp/cells.ts";
 import { setDomProps } from "#src/ui/client/dom.ts";
 import { createTimerSlot } from "#src/ui/client/lifecycle.ts";
 import { FADE_DELAY_MS, type Say } from "#src/ui/client/scanner-messages.ts";

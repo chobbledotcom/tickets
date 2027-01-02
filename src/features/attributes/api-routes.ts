@@ -5,7 +5,7 @@
  */
 
 import { loadAttributeOptionParent } from "#features/admin/child-parent-loaders.ts";
-import type { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import type { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import { snakeCaseKeys } from "#shared/column-names.ts";
 import type { ApiBody } from "#shared/rest/api-body-fields.ts";
 import { recordTextChild } from "#shared/rest/child-surface.ts";

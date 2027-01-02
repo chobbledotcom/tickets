@@ -6,21 +6,21 @@ import {
 import {
   PRIVATE_NO_STORE,
   PUBLIC_PAGE_HEADERS,
-} from "#shared/cache-headers.ts";
+} from "#shared/cache/headers.ts";
 import { nowMs } from "#shared/now.ts";
-import { beginPublicPageDeadline } from "#shared/public-page-deadline.ts";
+import { beginPublicPageDeadline } from "#shared/public/page-deadline.ts";
 import {
   matchingPublicPageTagOrNull,
   publicPageTag,
   publicPageTagContext,
-} from "#shared/public-page-etag.ts";
+} from "#shared/public/page-etag.ts";
 import {
   currentRequestStore,
   getCurrentCsrfToken,
   getLocale,
   openingRevisionOrNull,
   writeRequestField,
-} from "#shared/request-context.ts";
+} from "#shared/request/context.ts";
 
 export type PipelineResult = {
   maintain: boolean;

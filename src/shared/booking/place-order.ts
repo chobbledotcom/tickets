@@ -13,8 +13,8 @@
 
 import type { ChildAllocation } from "#db/attendee-types.ts";
 import { subscriptionOrderError } from "#features/subscriptions/checkout-rules.ts";
+import type { CheckoutIntent } from "#payment/index.ts";
 import { isPaymentsEnabled, saleProviderOrNull } from "#shared/config.ts";
-import type { CheckoutIntent } from "#shared/payments.ts";
 
 export type PaidBookingMetadata = {
   allocations: ChildAllocation[];

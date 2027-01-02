@@ -2,7 +2,6 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { getListingWithCount, updateListing } from "#db/listings/records.ts";
 import { handleRequest } from "#routes";
-import { linkStoredImage } from "#test/integration/server/images/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   cdnOkResponse,
@@ -12,6 +11,7 @@ import {
 } from "#test-utils/mocks.ts";
 import { mockFormRequest } from "#test-utils/request.ts";
 import { setupListingAndLogin } from "#test-utils/session.ts";
+import { linkStoredImage } from "./helpers.ts";
 
 /** Submit a POST to /admin/listing/:id/delete with confirmation */
 const submitListingDelete = (

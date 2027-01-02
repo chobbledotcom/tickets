@@ -21,11 +21,10 @@ import {
 import { records, rowValuesOf } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlCommas, sqlName } from "#db/sql.ts";
-import type { AuthSession } from "#features/auth.ts";
 import { holidays } from "#features/holidays/db.ts";
 import { t } from "#i18n";
-import { getBookableStartDates } from "#shared/dates.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import { getBookableStartDates } from "#shared/dates/index.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { ListingWithCount } from "#types";
@@ -244,13 +243,12 @@ export const planListingTypeSwitch = async (
  * card sits in front of the form, and a refusal sits above the card. */
 export const renderListingSwitchAssignPage = async (
   stored: ListingWithCount,
-  session: AuthSession,
   form: FormParams,
   page: AssignPageContext,
   error: string | undefined,
   status: number,
 ): Promise<Response> =>
-  listingPage.renderPage(session, stored.id, "edit", {
+  listingPage.renderPage(stored.id, "edit", {
     panel: listingEditPanel({
       assignUndatedDay: page,
       error,

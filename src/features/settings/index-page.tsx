@@ -2,11 +2,12 @@ import { t } from "#i18n";
 import {
   type SettingsIndexItem,
   visibleSettingsIndex,
-} from "#shared/admin-pages.ts";
-import { navCtx } from "#templates/admin/nav.tsx";
+} from "#shared/admin/pages.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
+import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { LinkItems } from "#templates/components/tab-strip.tsx";
-import type { AdminSession, LabeledLink, Theme } from "#types";
-import { SettingsPageIntro, settingsPage } from "./page-shell.tsx";
+import type { LabeledLink } from "#types";
+import { SettingsPageIntro } from "./page-shell.tsx";
 
 const SettingsIndexBody = ({
   entries,
@@ -37,15 +38,16 @@ const SettingsIndexBody = ({
 );
 
 /** The Settings landing page: links with concise summaries, plus footer tools. */
-export const adminSettingsIndexPage = (
-  session: AdminSession,
-  theme: Theme,
-): string => {
-  const { entries, footer } = visibleSettingsIndex(
-    navCtx(session.adminLevel),
-    t,
-  );
-  return settingsPage(t("settings.title"), "settings")(session, theme)(
-    <SettingsIndexBody entries={entries} footer={footer} />,
-  );
-};
+export const adminSettingsIndexPage = (): string =>
+  renderAdminPageSpec({
+    body: () => {
+      const { entries, footer } = visibleSettingsIndex(
+        currentAdminSurface(),
+        t,
+      );
+      return <SettingsIndexBody entries={entries} footer={footer} />;
+    },
+    guide: true,
+    route: "settings",
+    title: t("settings.title"),
+  });

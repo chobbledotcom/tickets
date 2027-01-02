@@ -13,7 +13,6 @@ import {
 import { reserveSession } from "#db/processed-payments.ts";
 import { sql } from "#db/sql.ts";
 import type { RefundState } from "#payment/refund-state.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAnchoredAttendee } from "#test-utils/db-helpers/attendee-anchor.ts";
 import { bookedAttendeeId } from "#test-utils/db-helpers/attendee-payments.ts";
@@ -28,19 +27,24 @@ import {
   refundReferencesFor,
   taggedPaymentReference,
 } from "#test-utils/processed-payments.ts";
+import { withTestSession } from "#test-utils/session.ts";
 
 describeWithEnv("db > payment references", { db: true }, () => {
   it("PII-only payment ids make refund history incomplete", async () => {
     expect(
-      await getRefundPaymentReferencesForAttendee(
-        { currentPaymentId: "pi_legacy", id: 1234 },
-        await getTestPrivateKey(),
+      await withTestSession(() =>
+        getRefundPaymentReferencesForAttendee({
+          currentPaymentId: "pi_legacy",
+          id: 1234,
+        }),
       ),
     ).toEqual({ kind: "legacy_unindexed" });
     expect(
-      await getRefundPaymentReferencesForAttendee(
-        { currentPaymentId: "", id: 5678 },
-        await getTestPrivateKey(),
+      await withTestSession(() =>
+        getRefundPaymentReferencesForAttendee({
+          currentPaymentId: "",
+          id: 5678,
+        }),
       ),
     ).toEqual({ kind: "complete", references: [] });
   });
@@ -59,9 +63,10 @@ describeWithEnv("db > payment references", { db: true }, () => {
 
     const before = requireCompleteRefundReferences(
       (
-        await getRefundPaymentReferences(
-          [{ currentPaymentId: "", id: attendeeId }],
-          await getTestPrivateKey(),
+        await withTestSession(() =>
+          getRefundPaymentReferences([
+            { currentPaymentId: "", id: attendeeId },
+          ]),
         )
       ).get(attendeeId)!,
     );
@@ -72,9 +77,10 @@ describeWithEnv("db > payment references", { db: true }, () => {
 
     const after = requireCompleteRefundReferences(
       (
-        await getRefundPaymentReferences(
-          [{ currentPaymentId: "", id: attendeeId }],
-          await getTestPrivateKey(),
+        await withTestSession(() =>
+          getRefundPaymentReferences([
+            { currentPaymentId: "", id: attendeeId },
+          ]),
         )
       ).get(attendeeId)!,
     );
@@ -87,10 +93,7 @@ describeWithEnv("db > payment references", { db: true }, () => {
       email: "index-marker@example.com",
       name: "Index Marker",
     });
-    const [reference] = await refundReferencesFor(
-      attendeeId,
-      await getTestPrivateKey(),
-    );
+    const [reference] = await refundReferencesFor(attendeeId);
     if (reference === undefined) throw new Error("anchor setup failed");
 
     expect(reference.sessionIds).toEqual([]);
@@ -98,10 +101,9 @@ describeWithEnv("db > payment references", { db: true }, () => {
 
     await markProviderRefundsReturned([reference]);
 
-    expect(
-      (await refundReferencesFor(attendeeId, await getTestPrivateKey()))[0]
-        ?.refundState,
-    ).toBe("completed");
+    expect((await refundReferencesFor(attendeeId))[0]?.refundState).toBe(
+      "completed",
+    );
   });
 
   it("finds indexed references without loading their encrypted values", async () => {
@@ -147,9 +149,7 @@ describeWithEnv("db > payment references", { db: true }, () => {
       "sess_shared_c_later",
     ];
 
-    expect(
-      await refundReferencesFor(attendeeId, await getTestPrivateKey()),
-    ).toEqual([
+    expect(await refundReferencesFor(attendeeId)).toEqual([
       await readReference(payment, {
         rowSessionIds: inProcessedOrder,
         sessionIds: inProcessedOrder,
@@ -172,9 +172,7 @@ describeWithEnv("db > payment references", { db: true }, () => {
       }),
     ]);
 
-    expect(
-      await refundReferencesFor(attendeeId, await getTestPrivateKey()),
-    ).toEqual([
+    expect(await refundReferencesFor(attendeeId)).toEqual([
       await readReference(payment, {
         refundState: "completed",
         rowSessionIds: ["sess_refunded_a", "sess_refunded_b"],
@@ -218,9 +216,8 @@ describeWithEnv(
         WHERE payment_session_id = ${"sess_no_reference"}`,
       );
 
-      const references = await getRefundPaymentReferences(
-        [{ currentPaymentId: "", id: attendeeId }],
-        await getTestPrivateKey(),
+      const references = await withTestSession(() =>
+        getRefundPaymentReferences([{ currentPaymentId: "", id: attendeeId }]),
       );
 
       expect(references.get(attendeeId)).toEqual({

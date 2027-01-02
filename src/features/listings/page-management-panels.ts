@@ -13,11 +13,11 @@ import { ListingAttributesPanel } from "#features/attributes/templates.tsx";
 import { keepParentDailyDatesChildrenCanServe } from "#features/public/booking-dates.ts";
 import { ListingQuestionsPanel } from "#features/questions/templates.tsx";
 import { ListingStockPanel } from "#features/stock/item-listings.tsx";
-import { getBookableStartDates } from "#shared/dates.ts";
+import { getBookableStartDates } from "#shared/dates/index.ts";
 import { imageChoicesOf } from "#shared/images/picker.ts";
 import { itemLinkTargets } from "#shared/item-links/target.ts";
-import { parseListingFields } from "#shared/listing-fields.ts";
-import { IMAGE_ORDERS } from "#shared/ordered-lists.ts";
+import { parseListingFields } from "#shared/listings/fields.ts";
+import { IMAGE_ORDERS } from "#shared/ordered-lists/lists.ts";
 import { activityLogForPage } from "#templates/admin/activity-log.tsx";
 import type { ListingWithCount } from "#types";
 import { ListingEditPanel } from "./edit-panel.tsx";
@@ -36,7 +36,7 @@ export const listingEditPanel = (
     "assignUndatedDay" | "error" | "selectedCategoryIds" | "selectedGroupIds"
   >,
 ): TabPart<LoadedListing> =>
-  panelPart(listingEditPart, (ctxData, _entity, ctx) =>
+  panelPart(listingEditPart, (ctxData) =>
     ListingEditPanel({
       ...ctxData,
       ...(opts?.assignUndatedDay !== undefined
@@ -51,8 +51,6 @@ export const listingEditPanel = (
         opts?.selectedGroupIds !== undefined
           ? opts.selectedGroupIds
           : ctxData.selectedGroupIds,
-      session: ctx.session,
-      surface: ctx.surface,
     }),
   );
 

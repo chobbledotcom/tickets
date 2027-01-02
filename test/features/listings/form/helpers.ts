@@ -8,6 +8,7 @@ import {
   updateListingFromForm,
 } from "#features/listings/form.ts";
 import type { WriteVerdict } from "#shared/rest/record.ts";
+import { withOwnerRole } from "#test-utils/admin-page-test.ts";
 import {
   type TestFormValues,
   testFormParams,
@@ -33,7 +34,10 @@ export const listingForm = (extra: TestFormValues = {}) =>
 
 /** Run one create save as the production create handler does. */
 export const tryCreateListing = (extra: TestFormValues = {}) =>
-  createListingFromForm(listingForm(extra), listingFormView("owner"));
+  createListingFromForm(
+    listingForm(extra),
+    withOwnerRole(() => listingFormView()),
+  );
 
 export const createListing = async (
   extra: TestFormValues = {},
@@ -52,7 +56,11 @@ export const saveListingEdit = async (
 ): Promise<WriteVerdict<ListingWithCount>> => {
   const form = listingForm({ slug: "kept-slug", ...extra });
   const stored = (await getStoredListingWithCount(id))!;
-  return updateListingFromForm(stored, listingFormView("owner"), form);
+  return updateListingFromForm(
+    stored,
+    withOwnerRole(() => listingFormView()),
+    form,
+  );
 };
 
 export const updateListing = async (

@@ -5,7 +5,7 @@ import {
   getDuplicateGroupForm,
   groupForms,
 } from "#features/groups/form-fields.ts";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
 

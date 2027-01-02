@@ -16,11 +16,11 @@ import {
   requirePublicDefaultStatus,
   requirePublicStatusId,
 } from "#features/statuses/db.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { statusInput } from "#test-utils/db-helpers/attendee-statuses.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { postListingSale } from "#test-utils/ledger.ts";
+import { withTestSession } from "#test-utils/session.ts";
 
 describeWithEnv("db > attendee statuses", { db: true }, () => {
   it("the migration seeds a single non-reservation default status", async () => {
@@ -386,9 +386,8 @@ describeWithEnv("db > attendee statuses", { db: true }, () => {
       gross: 2000,
       listingId: listing.id,
     });
-    const stored = await getAttendeeOrNull(
-      result.attendees[0]!.id,
-      await getTestPrivateKey(),
+    const stored = await withTestSession(() =>
+      getAttendeeOrNull(result.attendees[0]!.id),
     );
     expect(stored?.status_id).toBe(status!.id);
     expect(stored?.remaining_balance).toBe(1500);

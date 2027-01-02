@@ -1,11 +1,11 @@
 /** The database key option on a built site: the two steps that replace the
  * site's key, and the timer page between them. */
 
-import { createIdEntityHandler } from "#features/entity.ts";
-import { htmlResponse, redirectResponse } from "#features/response.ts";
-import { pageGuardAt } from "#features/route-gates.ts";
+import { createIdEntityHandler } from "#features/http/entity.ts";
+import { htmlResponse, redirectResponse } from "#features/http/response.ts";
+import { pageGuardAt } from "#features/http/route-gates.ts";
 import { t } from "#i18n";
-import { adminRecordPath } from "#shared/admin-surface.ts";
+import { adminRecordPath } from "#shared/admin-surface/index.ts";
 import {
   completeDatabaseKeyRotation,
   databaseKeyIssueUrl,
@@ -38,7 +38,7 @@ const handleRotateDatabaseKey = builtSiteFormPost(async (site) => {
  * every render carries the same signed link for the rotation that waits. */
 const handleShowDatabaseKeyRotation = createIdEntityHandler<BuiltSite>(
   findBuiltSiteByIdPrimary,
-)(pageGuardAt(ROTATION_PATTERN))(async (site, session) => {
+)(pageGuardAt(ROTATION_PATTERN))(async (site) => {
   const started = site.databaseKeyRotationStarted;
   if (started <= 0) {
     return refuseTab(
@@ -54,7 +54,6 @@ const handleShowDatabaseKeyRotation = createIdEntityHandler<BuiltSite>(
   return htmlResponse(
     DatabaseKeyRotationPage({
       finishUrl: await databaseKeyIssueUrl(site.id, started),
-      session,
       site,
     }),
   );
@@ -64,7 +63,7 @@ const handleShowDatabaseKeyRotation = createIdEntityHandler<BuiltSite>(
  * new key, stores it, sends it to the site, and lands back on the Secrets tab. */
 const handleCompleteDatabaseKeyRotation = createIdEntityHandler<BuiltSite>(
   findBuiltSiteByIdPrimary,
-)(pageGuardAt(COMPLETE_ROTATION_PATTERN))(async (site, _session, request) => {
+)(pageGuardAt(COMPLETE_ROTATION_PATTERN))(async (site, request) => {
   if (isUpdateInProgress()) return redirectResponse("/read-only");
   const search = new URL(request.url).searchParams;
   const started = await databaseKeyLinkStartOrNull(

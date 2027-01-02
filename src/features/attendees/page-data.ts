@@ -24,11 +24,9 @@ import {
   whenPart,
   withAlongside,
 } from "#db/fill-together.ts";
-import { packagePathsPart } from "#db/groups.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
 import {
   allListingsPart,
-  getAllListings,
   requireListingsWithCountsByIds,
 } from "#db/listings/records.ts";
 import type { RefundPaymentReferenceSet } from "#db/payment-references.ts";
@@ -38,10 +36,9 @@ import { attendeeLogisticsPart } from "#features/logistics/attendee-logistics.ts
 import { refundWorkRemains } from "#features/refunds/candidates.ts";
 import { attendeeStatusesPart } from "#features/statuses/db.ts";
 import { byId, fieldById, filter, requiredMapValue } from "#fp";
-import { BLANK_CONTACT_INFO, pickContactInfo } from "#shared/contact-info.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import { BLANK_CONTACT_INFO, pickContactInfo } from "#shared/contact/info.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { groupToNestedMap } from "#shared/nested-map.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { taxSavePlanPart } from "#shared/tax/save.ts";
 import type { Attendee, ListingWithCount } from "#types";
 import { bookingWarningsPart } from "./booking-warnings.ts";
@@ -95,8 +92,7 @@ export const withRefundOffer = (
 export const loadAttendeeForEdit = async (
   id: number,
 ): Promise<LoadedAttendee | null> => {
-  const key = await requireRequestPrivateKey();
-  const record = await readPart(attendeeCorePart(id, key));
+  const record = await readPart(attendeeCorePart(id));
   return record === null ? null : withRefundOffer(record);
 };
 
@@ -115,11 +111,6 @@ export const selectRenderListings = (
   return [...active, ...inactiveBooked];
 };
 
-export const getRenderListings = async (
-  existing: ExistingLine[],
-): Promise<ListingWithCount[]> =>
-  selectRenderListings(await getAllListings(), existing);
-
 /** One package path an editor line can book through. The path names the
  * package, the member listings it books, and each member's per-unit price
  * override (absent = the listing's own price). Loaded once per form render. */
@@ -129,9 +120,6 @@ export type PackagePath = {
   memberListingIds: number[];
   memberPrices: Map<number, number>;
 };
-
-export const loadPackagePaths = (): Promise<PackagePath[]> =>
-  readPart(packagePathsPart());
 
 /** The packages each listing can book through, with each path's price
  * override. The parser validates a blank line's chosen path against this map
@@ -414,7 +402,6 @@ export const buildTemplateDataPart = ({
             order.depositPaid,
           )
         : null,
-      currency: settingsRead.currency,
       hasDailyListings: parsed.lines.some(
         (l) => l.listing?.listingType === "daily",
       ),

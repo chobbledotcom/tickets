@@ -6,7 +6,7 @@
 import { map, sumByKey, sumOf } from "#fp";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import { flatText } from "#shared/flat-text.ts";
 import type { AttendeeQuestionData } from "#templates/attendee-table/types.ts";
 import {

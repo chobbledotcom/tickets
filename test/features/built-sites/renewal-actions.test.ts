@@ -4,7 +4,7 @@ import { describe, it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
 import { updateBuiltSiteRenewalState } from "#features/built-sites/db.ts";
 import { renewalPanelFor } from "#features/built-sites/renewal-panels.tsx";
-import { addMonthsIso } from "#shared/dates.ts";
+import { addMonthsIso } from "#shared/dates/index.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";

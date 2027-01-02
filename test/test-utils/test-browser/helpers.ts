@@ -2,9 +2,9 @@
  * without a real app behind it, and the two little browsers most form tests
  * want — one that keeps what was posted, one that keeps where it went. */
 
-import type { ResponseHandler } from "#shared/response-steps.ts";
-import { extractFormEntries } from "#test-utils/test-browser/forms.ts";
+import type { ResponseHandler } from "#shared/response/steps.ts";
 import { TestBrowser } from "#test-utils/test-browser.ts";
+import { extractFormEntries } from "./forms.ts";
 
 export const paramsFromEntries = (html: string): URLSearchParams =>
   new URLSearchParams(extractFormEntries(html));

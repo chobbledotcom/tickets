@@ -1,14 +1,12 @@
 // effects: pure
 /** Admin invoice pages: the list, the create form, and one invoice. */
 
-import type { AuthSession } from "#features/auth.ts";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
-import { adminDestinationAllowed, adminPath } from "#shared/admin-surface.ts";
-import { datetimeDayLabel } from "#shared/date-labels.ts";
-import type { FlashFields } from "#shared/flash-fields.ts";
+import { currentSurfaceAllows } from "#shared/admin-surface/context.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
+import { datetimeDayLabel } from "#shared/dates/labels.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { siteMode } from "#shared/read-only-mode.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import type { DetailRow } from "#templates/admin/detail-rows.tsx";
@@ -64,44 +62,31 @@ const whoRows = (
 const invoiceFormPage = (
   action: string,
   fields: Child,
-  session: AuthSession,
   title: string,
-  flash?: FlashFields,
 ): string =>
   renderAdminPageSpec({
     form: {
       action,
       fields,
-      ...(flash === undefined ? {} : { flash }),
     },
     route: "invoiceNew",
-    session,
     title,
   });
 
 /** The invoices list. `attendeeNames` holds each row's decrypted name. */
 export const adminInvoicesPage = ({
   attendeeNames,
-  flash,
   invoices,
-  session,
 }: {
   attendeeNames: ReadonlyMap<number, string>;
-  flash: FlashFields;
   invoices: InvoiceSummary[];
-  session: AuthSession;
 }): string =>
   renderAdminPageSpec({
-    actions: adminDestinationAllowed(
-      "invoiceNew",
-      session.adminLevel,
-      siteMode(),
-    ) && (
+    actions: currentSurfaceAllows("invoiceNew") && (
       <ActionButton href={adminPath("invoiceNew", {})}>
         {t("invoices.action.create")}
       </ActionButton>
     ),
-    flash,
     list: {
       columns: invoiceListTable.columns,
       empty: t("invoices.empty"),
@@ -114,21 +99,16 @@ export const adminInvoicesPage = ({
       })),
     },
     route: "invoices",
-    session,
     title: t("invoices.title"),
   });
 
 /** The create form, with the next free invoice number prefilled. */
 export const adminInvoiceNewPage = ({
   attendeeId,
-  flash,
   nextNumber,
-  session,
 }: {
   attendeeId: number | null;
-  flash: FlashFields;
   nextNumber: number;
-  session: AuthSession;
 }): string =>
   invoiceFormPage(
     adminPath("invoicePreview", {}),
@@ -142,9 +122,7 @@ export const adminInvoiceNewPage = ({
       />
       <SubmitButton icon="save">{t("invoices.action.preview")}</SubmitButton>
     </>,
-    session,
     t("invoices.new_title"),
-    flash,
   );
 
 /** The preview step: the template the operator edits, the invoice it makes for
@@ -156,7 +134,6 @@ export const adminInvoicePreviewPage = ({
   delivered,
   number,
   previewHtml,
-  session,
   template,
 }: {
   attendeeEmail: string;
@@ -165,7 +142,6 @@ export const adminInvoicePreviewPage = ({
   delivered: boolean;
   number: number;
   previewHtml: string;
-  session: AuthSession;
   template: string;
 }): string =>
   invoiceFormPage(
@@ -203,7 +179,6 @@ export const adminInvoicePreviewPage = ({
         <SubmitButton icon="save">{t("invoices.action.create")}</SubmitButton>
       </p>
     </>,
-    session,
     t("invoices.preview.title", { number }),
   );
 
@@ -212,17 +187,13 @@ export const adminInvoicePage = ({
   attendeeEmail,
   attendeeName,
   bodyHtml,
-  flash,
   invoice,
-  session,
   shareUrl,
 }: {
   attendeeEmail: string;
   attendeeName: string;
   bodyHtml: string;
-  flash: FlashFields;
   invoice: Pick<InvoiceRow, "created" | "id" | "status">;
-  session: AuthSession;
   shareUrl: string;
 }): string =>
   renderAdminPageSpec({
@@ -267,8 +238,6 @@ export const adminInvoicePage = ({
         <Raw html={bodyHtml} />
       </>
     ),
-    flash,
     route: "invoices",
-    session,
     title: t("invoices.detail.title", { number: invoice.id }),
   });

@@ -6,26 +6,22 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import type { BookingIntent } from "#booking/intent.ts";
 import { updateListing } from "#db/listings/records.ts";
 import { sql } from "#db/sql.ts";
 import type { PaymentResult } from "#features/api/webhook-types.ts";
 import { withMessageGroups } from "#i18n";
-import type { BookingIntent } from "#shared/booking-intent.ts";
 import {
   bookingIntent,
   paymentSession,
 } from "#test/features/api/payment-processing/index/helpers.ts";
-import {
-  bundlePairIntent,
-  validateAllItems,
-} from "#test/features/api/payment-processing/items/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 import { stripeRefundRequestShape } from "#test-utils/stripe/fixtures.ts";
 import { stubRefundPayment } from "#test-utils/webhooks/stripe.ts";
-import { listingPair } from "./helpers.ts";
+import { bundlePairIntent, listingPair, validateAllItems } from "./helpers.ts";
 
 type ValidationResult = Awaited<ReturnType<typeof validateAllItems>>;
 

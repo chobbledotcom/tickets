@@ -19,10 +19,11 @@ import {
 
 const expectNoVisibleConfirmation = async (
   attendeeId: number,
-  privateKey: CryptoKey,
 ): Promise<void> => {
   expect(await getAttendeeActivityLog(attendeeId)).toEqual([]);
-  expect(await getNotesFor(attendeeNotes(attendeeId), privateKey)).toEqual([]);
+  expect(
+    await withTestSession(() => getNotesFor(attendeeNotes(attendeeId))),
+  ).toEqual([]);
 };
 
 describeWithEnv("admin refunds > confirmation", { db: true }, () => {
@@ -68,7 +69,7 @@ describeWithEnv("admin refunds > confirmation", { db: true }, () => {
     const confirmationMessage = confirmations[0]!.message;
     assert(!confirmationMessage.includes(refund.attendeeName));
     assert(!confirmationMessage.includes(refund.reference.reference));
-    const notes = await getNotesFor(target, refund.privateKey);
+    const notes = await withTestSession(() => getNotesFor(target));
     expect(
       notes.filter((note) => note.note.includes("Refund confirmed")),
     ).toHaveLength(1);
@@ -137,7 +138,9 @@ describeWithEnv("admin refunds > confirmation", { db: true }, () => {
     ).toHaveLength(1);
     expect(
       (
-        await getNotesFor(attendeeNotes(refund.attendee.id), refund.privateKey)
+        await withTestSession(() =>
+          getNotesFor(attendeeNotes(refund.attendee.id)),
+        )
       ).filter((note) => note.note.includes("Refund confirmed")),
     ).toHaveLength(1);
   });
@@ -164,7 +167,7 @@ describeWithEnv("admin refunds > confirmation", { db: true }, () => {
         sql`SELECT COUNT(*) AS count FROM refund_confirmation_references`,
       ),
     ).toEqual({ count: 0 });
-    await expectNoVisibleConfirmation(refund.attendee.id, refund.privateKey);
+    await expectNoVisibleConfirmation(refund.attendee.id);
   });
 
   it("writes nothing after the exact claim has gone", async () => {
@@ -176,7 +179,7 @@ describeWithEnv("admin refunds > confirmation", { db: true }, () => {
         confirmRefund({ ...refund, references: [refund.reference] }),
       ),
     ).rejects.toThrow("Refund confirmation no longer owns every payment row");
-    await expectNoVisibleConfirmation(refund.attendee.id, refund.privateKey);
+    await expectNoVisibleConfirmation(refund.attendee.id);
   });
 
   it("does not open unrelated history for a current payment", async () => {

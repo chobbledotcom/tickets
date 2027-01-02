@@ -4,7 +4,10 @@ import { beforeAll, describe, it } from "@std/testing/bdd";
 import type { ListingMoneyTotals } from "#accounting/listing-money-totals.ts";
 import { GroupOverviewPanel } from "#features/groups/overview-panel.tsx";
 import { t } from "#i18n";
-import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
+import {
+  setupAdminPageTest,
+  withAdminRole,
+} from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import {
   sizeQuestionAnswerData,
@@ -34,18 +37,20 @@ const overviewHtml = (
   overrides: Partial<Parameters<typeof GroupOverviewPanel>[0]> & {
     group: Parameters<typeof GroupOverviewPanel>[0]["group"];
   },
+  role: "owner" | "manager" = "owner",
 ): string =>
-  String(
-    GroupOverviewPanel({
-      allowedDomain: "localhost",
-      attendees: [],
-      hasPaidListing: false,
-      listings: [],
-      money: moneyTotals(),
-      shareable: true,
-      ungroupedListings: [],
-      ...overrides,
-    }),
+  withAdminRole(role, () =>
+    String(
+      GroupOverviewPanel({
+        attendees: [],
+        hasPaidListing: false,
+        listings: [],
+        money: moneyTotals(),
+        shareable: true,
+        ungroupedListings: [],
+        ...overrides,
+      }),
+    ),
   );
 
 describe("group admin panels", () => {
@@ -187,7 +192,6 @@ describe("group admin panels", () => {
       const html = overviewHtml({
         group,
         hasPaidListing: true,
-        ledgerHref: "/admin/ledger?group=8",
         listings: [
           testListingWithCount({ cost: 3000, income: 12000, profit: 9000 }),
           testListingWithCount({ cost: 1000, income: 8000, profit: 7000 }),
@@ -222,17 +226,20 @@ describe("group admin panels", () => {
     });
 
     it("does not offer a forbidden ledger link without owner access", () => {
-      const html = overviewHtml({
-        group: testGroup({ id: 8 }),
-        hasPaidListing: true,
-        listings: [testListingWithCount({ income: 12000 })],
-        money: moneyTotals({
-          grossSales: 12000,
-          netBalance: 12000,
-          recognisedIncome: 12000,
-          transferCount: 1,
-        }),
-      });
+      const html = overviewHtml(
+        {
+          group: testGroup({ id: 8 }),
+          hasPaidListing: true,
+          listings: [testListingWithCount({ income: 12000 })],
+          money: moneyTotals({
+            grossSales: 12000,
+            netBalance: 12000,
+            recognisedIncome: 12000,
+            transferCount: 1,
+          }),
+        },
+        "manager",
+      );
       assertStringIncludes(html, "Total income earned");
       assert(!html.includes("/admin/ledger?group=8"));
     });
@@ -241,7 +248,6 @@ describe("group admin panels", () => {
       const html = overviewHtml({
         group: testGroup({ id: 8 }),
         hasPaidListing: false,
-        ledgerHref: "/admin/ledger?group=8",
         listings: [testListingWithCount({ cost: 3000, profit: -3000 })],
         money: moneyTotals({
           servicingCosts: 3000,
@@ -269,7 +275,6 @@ describe("group admin panels", () => {
       const html = overviewHtml({
         group: testGroup({ id: 8 }),
         hasPaidListing: false,
-        ledgerHref: "/admin/ledger?group=8",
         money: moneyTotals({
           externalCosts: 3000,
           netBalance: -3000,

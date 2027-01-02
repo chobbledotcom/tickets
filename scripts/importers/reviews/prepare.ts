@@ -10,7 +10,7 @@ import type {
   ScrapedReview,
   StoredReview,
 } from "#scripts/importers/reviews/dataset.ts";
-import { itemTargetOf, type WireItem } from "#shared/admin-api-item-links.ts";
+import { itemTargetOf, type WireItem } from "#shared/admin-api/item-links.ts";
 import type { ItemLinkTarget } from "#shared/item-links/target.ts";
 
 export type Status =

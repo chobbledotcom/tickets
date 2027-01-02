@@ -7,8 +7,8 @@ import type {
 import type { StockItemOverview } from "#db/stock/item-overview.ts";
 import type { StockItem, StockMovement } from "#db/stock/items.ts";
 import { t } from "#i18n";
-import { adminPath } from "#shared/admin-surface.ts";
-import type { SubmittedValueProps } from "#shared/form-data.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
+import type { SubmittedValueProps } from "#shared/forms/data.ts";
 import type { ChoiceField, Field } from "#shared/forms/field.ts";
 import { entityToFieldValues, type FieldValues } from "#shared/forms/values.ts";
 import type { StockCollectionSummary } from "#shared/stock/calculators.ts";
@@ -45,7 +45,6 @@ import {
 } from "#templates/components/translated-table-column.ts";
 import { catalogLabel } from "#templates/fields/picklist-options.ts";
 import { fieldsForm } from "#templates/fields/record-fields.ts";
-import type { AdminSession } from "#types";
 import { StockItemKitPanel } from "./accessories.tsx";
 import { StockFilterBar, type StockFilterBarView } from "./filter-bar.tsx";
 import { StockHoldsPanel } from "./holds.tsx";
@@ -322,9 +321,6 @@ export const StockItemOverviewPanel = (
 export const stockItemListPage = (
   rows: StockItemListRow[],
   view: StockItemListView,
-  session: AdminSession,
-  success?: string,
-  error?: string,
 ): string => {
   const words = stockListWords(view.bar, rows.length > 0);
   return renderAdminPageSpec({
@@ -335,7 +331,6 @@ export const stockItemListPage = (
         {t("stock.labels.print_action")}
       </ActionButton>
     ),
-    flash: { error, success },
     guide: true,
     list: {
       columns: itemColumns,
@@ -352,7 +347,6 @@ export const stockItemListPage = (
       items: rows,
     },
     route: stockItemRecord.list,
-    session,
     title: t(`terms.${catalogStemOf(stockItemRecord)}`),
   });
 };

@@ -15,8 +15,6 @@ export interface AttendeeFormTemplateData extends SelectedQuestionAnswers {
   attendee: Attendee | null;
   attendeeError: string | null;
   balanceNotice: BalanceNotice | null;
-  /** The site currency code, which the running total formats with. */
-  currency: string;
   dateError: string | null;
   formError: string | null;
   /** The guide video for the standalone create form. Edit has no link. */

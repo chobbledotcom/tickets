@@ -13,7 +13,7 @@ import {
   migrationInProgressResponse,
   publicPageResponse,
   temporaryErrorResponse,
-} from "#features/response.ts";
+} from "#features/http/response.ts";
 import { handleRequest } from "#routes";
 import { MAX_TOKEN_404S } from "#shared/limits.ts";
 import { siteNotActivatedPage } from "#templates/public/errors.tsx";

@@ -8,15 +8,11 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
-import {
-  createGroup,
-  fetchFeed,
-  veventBlocks,
-} from "#test/blackbox/feeds/support.ts";
 import { addListing, openShop } from "#test/blackbox/seed.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { measureWarmRequest } from "#test-utils/record-queries.ts";
+import { createGroup, fetchFeed, veventBlocks } from "./support.ts";
 
 describeWithEnv("blackbox > public listing feeds", { db: true }, () => {
   it("redirects to admin login while public site is off, then serves empty wrappers, site title, escaping, and exclusions", async () => {

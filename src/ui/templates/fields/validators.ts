@@ -11,13 +11,13 @@
 import * as v from "valibot";
 import { isUpdateTier } from "#features/built-sites/types.ts";
 import { t } from "#i18n";
-import type { ContactInfoKey } from "#shared/contact-info.ts";
-import { isValidDayName, VALID_DAY_NAMES } from "#shared/day-names.ts";
+import type { ContactInfoKey } from "#shared/contact/info.ts";
+import { isValidDayName, VALID_DAY_NAMES } from "#shared/dates/day-names.ts";
 import type { Field, InputField } from "#shared/forms/field.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { normalizeSlug, validateSlug } from "#shared/slug.ts";
 import { commaParts } from "#shared/split.ts";
-import { isValidDatetime } from "#shared/timezone.ts";
+import { isValidDatetime } from "#shared/timezone/index.ts";
 import { validateSafeServerFetchUrl } from "#shared/url-safety.ts";
 import { isIsoDate } from "#shared/validation/date-string.ts";
 import { EmailFormatSchema } from "#shared/validation/email.ts";

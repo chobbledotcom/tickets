@@ -7,11 +7,8 @@ import {
   type AttendeeTableRow,
   attendeeLineRow,
   withPairBookings,
-} from "#shared/attendee-table-rows.ts";
-import {
-  AttendeeTableBlock,
-  attendeeTableOptions,
-} from "#templates/admin/attendee-table-block.tsx";
+} from "#shared/attendees/table-rows.ts";
+import { AttendeeTableBlock } from "#templates/admin/attendee-table-block.tsx";
 import type { AttendeeQuestionData } from "#templates/attendee-table/types.ts";
 import type { DisplayAttendee, Group, ListingWithCount } from "#types";
 
@@ -42,31 +39,25 @@ export const GroupAttendeesPanel = ({
   group,
   listings,
   attendees,
-  allowedDomain,
   pairBookings,
-  phonePrefix,
   questionData,
 }: {
   group: Group;
   listings: ListingWithCount[];
   attendees: GroupCustomer[];
-  allowedDomain: string;
   pairBookings: PairBookings;
-  phonePrefix?: string;
   questionData?: AttendeeQuestionData;
 }): JSX.Element => (
   <article>
     <h2 id="attendees">{t("terms.attendees")}</h2>
     <AttendeeTableBlock
-      options={attendeeTableOptions({
-        allowedDomain,
-        phonePrefix,
+      options={{
         questionData,
         returnUrl: `/admin/groups/${group.id}/attendees`,
         rows: buildAttendeeRows(attendees, listings, pairBookings),
         showDate: listings.some((listing) => listing.listingType === "daily"),
         showListing: true,
-      })}
+      }}
     />
   </article>
 );

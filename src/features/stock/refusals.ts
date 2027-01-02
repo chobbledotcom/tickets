@@ -3,7 +3,7 @@
 import type { TxScope } from "#db/client.ts";
 import type { PagePart } from "#db/fill-together.ts";
 import { t } from "#i18n";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import {
   type RefusalWords,
   refusalVerdict,

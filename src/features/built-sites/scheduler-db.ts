@@ -1,5 +1,5 @@
 import { requireValue } from "#shared/required-value.ts";
-import { generateScheduledTaskKey } from "#shared/scheduled-keys.ts";
+import { generateScheduledTaskKey } from "#shared/scheduled/keys.ts";
 import { updateBuiltSite } from "./db.ts";
 
 /** Create one active key for a built site, or return its existing key. */

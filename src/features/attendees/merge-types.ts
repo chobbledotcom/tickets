@@ -9,7 +9,7 @@
 
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import type { TxScope } from "#db/client.ts";
-import type { ContactInfoKey } from "#shared/contact-info.ts";
+import type { ContactInfoKey } from "#shared/contact/info.ts";
 import type { ContactInfo } from "#types";
 
 // ---------------------------------------------------------------------------
@@ -172,9 +172,6 @@ export type ApplyAttendeeMergeInput = {
   sourceId: number;
   diff: AttendeeMergeDiff;
   decision: AttendeeMergeDecisionInput;
-  /** Owner private key, used to decrypt the target's free-text answers so they
-   * survive the answer re-save. */
-  privateKey: CryptoKey;
   /** The target's PII write, built in the feature layer: it holds the request
    * private key and the decrypted sides. It runs as the merge transaction's
    * last write, so a failure rolls the whole merge back with it. */

@@ -2,7 +2,7 @@
 /** Site page editor form fields (home, listings, news, contact, order, reviews). */
 
 import { t } from "#i18n";
-import { adminPattern } from "#shared/admin-surface.ts";
+import { adminPattern } from "#shared/admin-surface/index.ts";
 import { defineForm } from "#shared/forms/definition.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";

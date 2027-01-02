@@ -22,7 +22,7 @@ import type { HeldAnchorSearch } from "#features/api/payment-processing/placehol
 import { taggedPaymentReference } from "#payment/provider-reference.ts";
 import { REFUND_NOT_SENT } from "#payment/refund-attempt.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { stripeApi } from "#shared/stripe.ts";
+import { stripeApi } from "#shared/stripe/index.ts";
 import {
   checkoutListingId,
   deliver,

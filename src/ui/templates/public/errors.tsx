@@ -1,14 +1,14 @@
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
-import { isoToTag } from "#shared/build-tag.ts";
+import { isoToTag } from "#shared/build/tag.ts";
 import { getRenewalUrl, isUpdateInProgress } from "#shared/read-only-mode.ts";
-import { getEffectiveBuildTimestamp } from "#shared/update.ts";
+import { getEffectiveBuildTimestamp } from "#shared/update/index.ts";
 import {
   notActivatedPageMeta,
   updateBuildTagMeta,
   updatePageMeta,
-} from "#shared/update-page-markers.ts";
+} from "#shared/update/page-markers.ts";
 import {
   ProseHeading,
   RawParagraph,

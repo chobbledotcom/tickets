@@ -15,7 +15,7 @@ import {
 } from "#features/logistics/attendee-logistics.ts";
 import { logisticsAssignmentsPart } from "#features/logistics/db.ts";
 import { handleRequest } from "#routes";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

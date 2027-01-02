@@ -3,19 +3,19 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { MANUAL_ATTENDEE_CHARGE } from "#accounting/manual-entries.ts";
 import { allTransfers } from "#accounting/queries.ts";
-import { formatCurrency } from "#shared/currency.ts";
-import {
-  entryRevisionFor,
-  postAttendeePayment,
-  seededAttendee,
-  seededSale,
-} from "#test/integration/server/ledger/helpers.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
+import {
+  entryRevisionFor,
+  postAttendeePayment,
+  seededAttendee,
+  seededSale,
+} from "./helpers.ts";
 
 describeWithEnv("server (admin ledger edit and delete)", { db: true }, () => {
   it("renders the edit page with the editable amount, timestamp, and delete confirmation", async () => {

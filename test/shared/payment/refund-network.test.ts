@@ -1,8 +1,8 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { refundPreparedSubrequestCost } from "#features/refunds/budget.ts";
+import { PAYMENT_PROVIDER_IDS } from "#payment/providers.ts";
 import { REFUND_NETWORK_RETRIES } from "#payment/refund-network.ts";
-import { PAYMENT_PROVIDER_IDS } from "#shared/payment-providers.ts";
 
 /** Read one number for every provider the site knows, so an answer that is
  *  wrong for one of them names which one. */

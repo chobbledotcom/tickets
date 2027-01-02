@@ -3,11 +3,8 @@
  * for one piece of text, kept so the story can hold it to what it shows.
  */
 
-import {
-  keepWhatTheyWereTold,
-  type TicketsWorld,
-} from "#test/specs/support/world.ts";
 import { createTestEditorSession, postFormAs } from "#test-utils/session.ts";
+import { keepWhatTheyWereTold, type TicketsWorld } from "./world.ts";
 
 /** Whose preview the story reads. */
 export const PREVIEWER = "the editor";

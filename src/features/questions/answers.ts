@@ -29,12 +29,15 @@ import {
   orderedTextChildRoutes,
   orderedTextChildWrites,
 } from "#features/admin/ordered-child-routes.ts";
-import { formGuard, formPolicyFor, pageGuardFor } from "#features/auth.ts";
-import { errorRedirect, notFoundResponse } from "#features/response.ts";
+import {
+  formGuard,
+  formPolicyFor,
+  pageGuardFor,
+} from "#features/auth/index.ts";
+import { errorRedirect, notFoundResponse } from "#features/http/response.ts";
 import { t } from "#i18n";
-import { adminDestinationAt } from "#shared/admin-surface.ts";
-import { getFlash } from "#shared/flash-context.ts";
-import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { adminDestinationAt } from "#shared/admin-surface/index.ts";
+import { ORDERED_LISTS } from "#shared/ordered-lists/lists.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import { aggregateRecalculatePage } from "#templates/admin/aggregate-owners.tsx";
 import { getAnswerAggregateFields } from "#templates/fields/aggregate.ts";
@@ -104,7 +107,7 @@ const answerCrud = orderedTextChildRoutes({
       ? t("questions.answers.free_text_no_options")
       : null,
   renderDelete: adminAnswerDeletePage,
-  renderEdit: async (question, answer, session, error) => {
+  renderEdit: async (question, answer) => {
     const parts = {
       details: answerEditPart(answer.id),
       modifiers: pageRows(modifierOptions),
@@ -115,8 +118,6 @@ const answerCrud = orderedTextChildRoutes({
     return adminAnswerEditPage(
       question,
       answer,
-      session,
-      error,
       { timesSelected: details.timesSelected },
       modifiers,
       details.modifierId,
@@ -142,20 +143,14 @@ const recalculateDestination = adminDestinationAt(
 /** Handle GET /admin/questions/:id/answers/:answerId/recalculate */
 const handleAnswerRecalculateGet = answerCrud.entity(
   pageGuardFor(recalculateDestination),
-)(({ child: answer, parent: question }, session) => {
-  const flash = getFlash();
-  return renderAnswerRecalculatePage(
-    { answer, question },
-    session,
-    flash.error,
-    flash.success,
-  );
-});
+)(({ child: answer, parent: question }) =>
+  renderAnswerRecalculatePage({ answer, question }),
+);
 
 /** Handle POST /admin/questions/:id/answers/:answerId/recalculate */
 const handleAnswerRecalculatePost = answerCrud.entity(
   formGuard(formPolicyFor(recalculateDestination)),
-)(({ child: answer, parent: question }, session, form, _request, params) =>
+)(({ child: answer, parent: question }, form, _request, params) =>
   runRecalculatePost({
     fields: ANSWER_AGGREGATE_FIELDS,
     form,
@@ -166,7 +161,6 @@ const handleAnswerRecalculatePost = answerCrud.entity(
     renderChoose: () =>
       renderAnswerRecalculatePage(
         { answer, question },
-        session,
         t("aggregates.recalculate_choose"),
       ),
     reset: (selected) => answerAggregates.reset(answer.id, selected),

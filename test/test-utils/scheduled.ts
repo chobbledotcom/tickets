@@ -2,7 +2,7 @@ import { expect } from "@std/expect";
 import { stub } from "@std/testing/mock";
 import { toBase64Url } from "#crypto/utils.ts";
 import { insertBuiltSite } from "#features/built-sites/db.ts";
-import { bunnyHostingProvider } from "#shared/bunny-cdn.ts";
+import { bunnyHostingProvider } from "#shared/bunny/cdn.ts";
 import { serveFromBunny } from "#test-utils/entry.ts";
 import { mockRequest } from "#test-utils/request.ts";
 

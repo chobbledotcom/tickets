@@ -9,10 +9,13 @@ import { loadCatalogNameIndex, matchName } from "#db/name-registry.ts";
 import { enableQueryLog } from "#db/query-log.ts";
 import { getQueryLog } from "#db/query-log-read.ts";
 import { sql } from "#db/sql.ts";
-import { importCatalog } from "#features/catalog-transfer/import.ts";
 import type { CatalogBundle } from "#features/catalog-transfer/schema.ts";
 import { matchKey } from "#shared/keys.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import {
+  importCatalogAs,
+  importCatalogAsOwner,
+} from "#test-utils/catalog-import.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 
@@ -63,7 +66,7 @@ const dayGroupBundle = (count: number): CatalogBundle => ({
 describeWithEnv("catalog bundle import", { db: true }, () => {
   it("creates 56 listings and 2 groups in one import, without one round trip per listing", async () => {
     enableQueryLog();
-    const result = await importCatalog(dayGroupBundle(56));
+    const result = await importCatalogAsOwner(dayGroupBundle(56));
     if (!result.ok) throw new Error(result.error);
     expect(result.value).toEqual({ groups: 2, kind: "bundle", listings: 56 });
 
@@ -89,7 +92,7 @@ describeWithEnv("catalog bundle import", { db: true }, () => {
     const bundle = dayGroupBundle(2);
     bundle.listings[0]!.listing.name = "Already Here";
 
-    const result = await importCatalog(bundle);
+    const result = await importCatalogAsOwner(bundle);
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error("unreachable");
     expectIncludesAll(result.error, [
@@ -103,7 +106,7 @@ describeWithEnv("catalog bundle import", { db: true }, () => {
   it("names a bundle item's parse failure by its own name and field", async () => {
     const bundle = dayGroupBundle(2);
     bundle.listings[1]!.listing.maxAttendees = 0;
-    const result = await importCatalog(bundle);
+    const result = await importCatalogAsOwner(bundle);
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error("unreachable");
     assertStringIncludes(
@@ -174,7 +177,7 @@ describeWithEnv("catalog bundle import", { db: true }, () => {
       ],
       version: 1,
     };
-    const result = await importCatalog(bundle);
+    const result = await importCatalogAsOwner(bundle);
     if (!result.ok) throw new Error(result.error);
 
     const weekendId = await groupIdByName("Weekend");
@@ -266,7 +269,7 @@ describeWithEnv("catalog bundle import", { db: true }, () => {
     ],
   ] as const) {
     it(name, async () => {
-      const result = await importCatalog(bundle, adminLevel);
+      const result = await importCatalogAs(adminLevel, bundle);
       assertStringIncludes(result.ok ? "accepted" : result.error, message);
     });
   }

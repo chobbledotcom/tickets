@@ -1,6 +1,6 @@
 // effects: pure
 import { t } from "#i18n";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import type { TaxSavePreview } from "#shared/tax/save.ts";
 
 const previewColumns = [

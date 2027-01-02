@@ -7,7 +7,7 @@ import {
 } from "#features/settings/connection-lines.ts";
 import type { SquareConnectionTestResult } from "#shared/square/connection.ts";
 import type { StripeConnectionTestResult } from "#shared/stripe/endpoints.ts";
-import type { SumupConnectionTestResult } from "#shared/sumup.ts";
+import type { SumupConnectionTestResult } from "#shared/sumup/index.ts";
 
 const stripeResult = (
   over: Partial<StripeConnectionTestResult>,

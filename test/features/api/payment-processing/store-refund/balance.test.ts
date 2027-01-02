@@ -1,8 +1,8 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { processBooking } from "#booking/index.ts";
 import { getAttendeeBalanceState } from "#db/attendees/balance.ts";
 import { settleBalanceSession } from "#features/api/payment-processing/store-refund.ts";
-import { processBooking } from "#shared/booking.ts";
 import {
   bookingIntent,
   paymentSession,
@@ -31,7 +31,6 @@ describeWithEnv(
         },
         1,
         null,
-        "http://localhost",
       );
       if (result.kind !== "reserved") throw new Error("booking failed");
       return { attendee: result.attendee, listing };

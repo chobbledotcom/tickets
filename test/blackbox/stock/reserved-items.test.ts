@@ -16,7 +16,11 @@ import {
 } from "#test/blackbox/record-pages.ts";
 import { addListing } from "#test/blackbox/seed.ts";
 import { formToken } from "#test/blackbox/settings.ts";
-import { HOLD_API, holdBody, placeHold } from "#test/blackbox/stock/holds.ts";
+import { tableRowCount } from "#test-utils/db/migration-test-helpers.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { createTestScannerSession } from "#test-utils/role-sessions.ts";
+import { pageText } from "#test-utils/test-browser/parsing.ts";
+import { HOLD_API, holdBody, placeHold } from "./holds.ts";
 import {
   addBulkItem,
   changeItem,
@@ -28,18 +32,14 @@ import {
   PATH,
   type StockRoom,
   savedItem,
-} from "#test/blackbox/stock/items.ts";
-import { addLocation } from "#test/blackbox/stock/locations.ts";
+} from "./items.ts";
+import { addLocation } from "./locations.ts";
 import {
   cancelReservation,
   reserve,
   reserveForm,
   unitBooking,
-} from "#test/blackbox/stock/reservations.ts";
-import { tableRowCount } from "#test-utils/db/migration-test-helpers.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { createTestScannerSession } from "#test-utils/role-sessions.ts";
-import { pageText } from "#test-utils/test-browser/parsing.ts";
+} from "./reservations.ts";
 
 const setup = async () => {
   const room = await unitBooking();

@@ -1,18 +1,17 @@
 // effects: pure
 
+import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { phoneLinks } from "#shared/phone.ts";
 import { NewTabLink } from "./new-tab-link.tsx";
 
 export const PhoneLinks = ({
   phone,
-  phonePrefix,
 }: {
   phone: string;
-  phonePrefix: string;
 }): JSX.Element | null => {
   if (!phone) return null;
-  const links = phoneLinks(phone, phonePrefix);
+  const links = phoneLinks(phone, settingsRead.phonePrefix);
   return (
     <>
       {phone}

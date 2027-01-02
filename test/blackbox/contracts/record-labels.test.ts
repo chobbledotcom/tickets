@@ -7,12 +7,12 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { EXPECTED } from "#test/blackbox/contracts/record-labels-expected.ts";
-import { labelsOf } from "#test/blackbox/contracts/record-labels-faces.ts";
-import { SUBJECTS } from "#test/blackbox/contracts/record-labels-subjects.ts";
 import { openShop, type Shop } from "#test/blackbox/seed.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
+import { EXPECTED } from "./record-labels-expected.ts";
+import { labelsOf } from "./record-labels-faces.ts";
+import { SUBJECTS } from "./record-labels-subjects.ts";
 
 /** What every record's pages say, one record after another. */
 const allLabels = async (shop: Shop): Promise<Record<string, string[]>> =>

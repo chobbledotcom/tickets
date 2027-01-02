@@ -12,7 +12,7 @@ import type { CreateAttendeeResult } from "#db/attendee-types.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { getDb, withTransaction } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
-import { postBookingLegsTx } from "#shared/checkout-complete.ts";
+import { postBookingLegsTx } from "#shared/checkout/complete.ts";
 import {
   minorUnits,
   type Transfer,

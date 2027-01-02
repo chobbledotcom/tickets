@@ -31,7 +31,7 @@ import {
   typedSql,
 } from "#db/sql.ts";
 import { flatMap, sortStrings, unique } from "#fp";
-import { coveredDays } from "#shared/dates.ts";
+import { coveredDays } from "#shared/dates/index.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
 import type { Attendee, ListingWithCount } from "#types";
 import { listingWithCountPart } from "./records.ts";

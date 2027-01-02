@@ -1,10 +1,9 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { addDays } from "#shared/dates.ts";
+import { addDays } from "#shared/dates/index.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { todayInTz } from "#shared/timezone.ts";
-import { createDailyListing } from "#test/integration/server/listings/_shared-setup.ts";
+import { todayInTz } from "#shared/timezone/index.ts";
 import { getListingActivityLog } from "#test-utils/activity-log.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { fetchListingExportCsv } from "#test-utils/assertions/requests.ts";
@@ -19,6 +18,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { submitListingEdit } from "#test-utils/listing-submits.ts";
 import { adminGet, setupListingAndLogin } from "#test-utils/session.ts";
+import { createDailyListing } from "./_shared-setup.ts";
 
 describeWithEnv(
   "server listings > audit log and daily admin view",

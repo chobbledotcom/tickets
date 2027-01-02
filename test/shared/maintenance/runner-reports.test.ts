@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
-import { ErrorCode, logError } from "#shared/logger.ts";
+import { ErrorCode, logError } from "#shared/logger/index.ts";
 import { defineMaintenanceTasks } from "#shared/maintenance/definition.ts";
 import { maintenance } from "#shared/maintenance/runner.ts";
 import {

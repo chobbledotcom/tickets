@@ -6,15 +6,15 @@
 import { hashEmail, saveContactRecord } from "#db/contact-preferences.ts";
 import { t } from "#i18n";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { typedNoteWithPicture } from "#test/specs/support/attendee-images.ts";
-import { openRecord, recordFor } from "#test/specs/support/contact-records.ts";
-import { emailFor } from "#test/specs/support/emails.ts";
+import type { TestBrowser } from "#test-utils/test-browser.ts";
+import { typedNoteWithPicture } from "./attendee-images.ts";
+import { openRecord, recordFor } from "./contact-records.ts";
+import { emailFor } from "./emails.ts";
 import {
   requiredWorldValue,
   type StoryJourney,
   type TicketsWorld,
-} from "#test/specs/support/world.ts";
-import type { TestBrowser } from "#test-utils/test-browser.ts";
+} from "./world.ts";
 
 /** The site keeps a private note about someone, with a picture named in it,
  * and that someone is booked with the email the record is filed under. */

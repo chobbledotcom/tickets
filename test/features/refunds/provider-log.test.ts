@@ -2,11 +2,6 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { paymentMovePart } from "#db/payment-admit-move.ts";
 import { providerRefundCasesPart } from "#db/provider-refund-cases.ts";
-import {
-  createPaidListing,
-  createRefundableAttendee,
-  setupRefundTest,
-} from "#test/features/refunds/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
 import { partlyRefundedCharge } from "#test-utils/payment-state.ts";
@@ -18,6 +13,11 @@ import {
   submitRefund,
   withRefundMock,
 } from "#test-utils/refund-routes.ts";
+import {
+  createPaidListing,
+  createRefundableAttendee,
+  setupRefundTest,
+} from "./helpers.ts";
 
 describeWithEnv("server (admin refund provider logging)", { db: true }, () => {
   describe("provider refund failures reach the error log", () => {

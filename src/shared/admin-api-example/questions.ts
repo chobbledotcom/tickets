@@ -9,7 +9,7 @@ import type {
   AdminApiCreateQuestionBody,
   AdminApiUpdateQuestionBody,
 } from "#features/questions/api-schema.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import {
   choiceWriteDocs,
   crudDocs,

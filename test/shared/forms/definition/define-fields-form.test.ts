@@ -2,7 +2,7 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { resetI18nForTest, t } from "#i18n";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import { defineFieldsForm, type FormValues } from "#shared/forms/definition.ts";
 import { withEnv } from "#test-utils/env.ts";
 

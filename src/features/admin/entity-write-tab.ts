@@ -20,9 +20,8 @@ import {
   type TabDef,
   type TabGates,
 } from "#features/admin/entity-pages.ts";
-import type { AuthSession } from "#features/auth.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
-import type { FormParams, SubmittedValueProps } from "#shared/form-data.ts";
+import type { FormParams, SubmittedValueProps } from "#shared/forms/data.ts";
 
 export interface RejectedEdit {
   error: string;
@@ -63,7 +62,6 @@ type EditWithPart<Entity> = {
 
 export type EditErrorRenderer<Id = number> = (
   id: Id,
-  session: AuthSession,
   form: FormParams,
   error: string,
 ) => Promise<Response>;
@@ -79,9 +77,9 @@ export const editErrorRenderer =
     editSlug: string,
     edit: RejectedEditPanelLoader<Entity> | EditWithPart<Entity>,
   ): EditErrorRenderer =>
-  (id, session, form, error) => {
+  (id, form, error) => {
     const rejected = { error, form };
-    return getEntityPage().renderPage(session, id, editSlug, {
+    return getEntityPage().renderPage(id, editSlug, {
       panel:
         typeof edit === "function"
           ? (entity, ctx) => edit(entity, ctx, rejected)
@@ -121,7 +119,7 @@ export type EditEntityPageDef<Entity extends { id: number; name: string }> =
       /** The write route the delete action leads to. */
       deleteDestination: AdminDestinationId;
       deleteLabelKey: string;
-      deleteVisible?: (row: Entity, session: AuthSession) => boolean;
+      deleteVisible?: (row: Entity) => boolean;
       edit: EditPanelLoader<Entity> | EditWithPart<Entity>;
       editSlug?: string;
       extraTabs?: readonly TabDef<Entity>[];

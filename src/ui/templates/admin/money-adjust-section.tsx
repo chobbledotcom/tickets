@@ -1,12 +1,12 @@
 // effects: pure
 import { t } from "#i18n";
-import { adminDestinationAllowed, adminPath } from "#shared/admin-surface.ts";
-import { formatCurrency, toMajorUnits } from "#shared/currency.ts";
+import { currentSurfaceAllows } from "#shared/admin-surface/context.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
+import { formatCurrency, toMajorUnits } from "#shared/currency/index.ts";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { ErrorNote } from "#templates/components/error.tsx";
 import { LabelledAmount } from "#templates/components/labelled-amount.tsx";
 import { PriceInput } from "#templates/components/price-input.tsx";
-import type { SurfaceViewer } from "#templates/components/surface-link.tsx";
 
 const ADJUSTMENTS = {
   listingIncome: {
@@ -31,12 +31,10 @@ export const MoneyAdjustSection = ({
   currentValue,
   destination,
   id,
-  surface,
 }: {
   currentValue: number;
   destination: keyof typeof ADJUSTMENTS;
   id: number;
-  surface: SurfaceViewer;
 }): JSX.Element => {
   const fields = ADJUSTMENTS[destination];
   const currentLabel = t(fields.current);
@@ -49,14 +47,7 @@ export const MoneyAdjustSection = ({
       </small>
     </p>
   );
-  if (
-    !adminDestinationAllowed(
-      destination,
-      surface.adminLevel,
-      surface.mode,
-      "POST",
-    )
-  ) {
+  if (!currentSurfaceAllows(destination, "POST")) {
     return (
       <>
         <p>

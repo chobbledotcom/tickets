@@ -1,12 +1,12 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
-import { postExpectingNoCheckout } from "#test/integration/routes/_shared-checkout.ts";
 import { extractCsrfToken } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 import { setupStripe } from "#test-utils/settings.ts";
+import { postExpectingNoCheckout } from "./_shared-checkout.ts";
 
 describeWithEnv(
   "routes > site assignment checkout validation",

@@ -1,3 +1,4 @@
+import type { BookingIntent } from "#booking/intent.ts";
 import { hmacHash } from "#crypto/hashing.ts";
 import type { BlindIndex } from "#crypto/sealed.ts";
 import { attendeeIdOfToken } from "#db/attendees/reads.ts";
@@ -11,7 +12,6 @@ import type {
   PaymentResult,
   ValidatedSession,
 } from "#features/api/webhook-types.ts";
-import type { BookingIntent } from "#shared/booking-intent.ts";
 import type { FreeTextAnswers } from "#shared/email/answers.ts";
 import { queueRegistrationSends } from "#shared/webhook/delivery.ts";
 import { committedEntries } from "./committed-entries.ts";

@@ -9,8 +9,8 @@ import {
   bulkEmailPreviewPage,
 } from "#features/bulk-email/templates.tsx";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
@@ -39,11 +39,14 @@ const previewState = (
   ...overrides,
 });
 
+const previewPage = (overrides?: Partial<BulkEmailPreviewState>): string =>
+  withOwnerRole(() => bulkEmailPreviewPage(previewState(overrides)));
+
 describe("bulkEmailPreviewPage", () => {
   beforeAll(setupAdminPageTest);
 
   it("renders the title, edit link, and To line", () => {
-    const html = bulkEmailPreviewPage(OWNER_SESSION, previewState());
+    const html = previewPage();
 
     expectIncludesAll(html, [
       "<h1>Preview bulk email</h1>",
@@ -58,13 +61,10 @@ describe("bulkEmailPreviewPage", () => {
   });
 
   it("renders a single recipient in the To line and manual section", () => {
-    const html = bulkEmailPreviewPage(
-      OWNER_SESSION,
-      previewState({
-        sendableCount: 1,
-        sendableEmails: ["ada@example.com"],
-      }),
-    );
+    const html = previewPage({
+      sendableCount: 1,
+      sendableEmails: ["ada@example.com"],
+    });
     expectIncludesAll(html, [
       "(1 recipient)",
       "This opens your email app with the message addressed straight to your one recipient. It needs no provider setup",
@@ -73,7 +73,7 @@ describe("bulkEmailPreviewPage", () => {
   });
 
   it("renders the BCC copy and warning with the separating space", () => {
-    const html = bulkEmailPreviewPage(OWNER_SESSION, previewState());
+    const html = previewPage();
     assertStringIncludes(
       html,
       "This opens your email app with everyone in BCC. It needs no provider setup",
@@ -81,10 +81,7 @@ describe("bulkEmailPreviewPage", () => {
   });
 
   it("reports how many unsubscribed people are skipped", () => {
-    const html = bulkEmailPreviewPage(
-      OWNER_SESSION,
-      previewState({ skippedCount: 1 }),
-    );
+    const html = previewPage({ skippedCount: 1 });
     assertStringIncludes(
       html,
       "(2 recipients, 1 unsubscribed will be skipped)",
@@ -92,12 +89,9 @@ describe("bulkEmailPreviewPage", () => {
   });
 
   it("shows the audience description and contact summary when present", () => {
-    const html = bulkEmailPreviewPage(
-      OWNER_SESSION,
-      previewState({
-        contactSummary: "Most of these people have not booked in 6 months.",
-      }),
-    );
+    const html = previewPage({
+      contactSummary: "Most of these people have not booked in 6 months.",
+    });
     expectIncludesAll(html, [
       '<p class="small">Everyone booked onto a listing that is currently active.</p>',
       '<p class="small">Most of these people have not booked in 6 months.</p>',
@@ -105,15 +99,15 @@ describe("bulkEmailPreviewPage", () => {
   });
 
   it("omits the small paragraphs when both are empty", () => {
-    const html = bulkEmailPreviewPage(
-      OWNER_SESSION,
-      previewState({ audienceDescription: undefined, contactSummary: "" }),
-    );
+    const html = previewPage({
+      audienceDescription: undefined,
+      contactSummary: "",
+    });
     assert(!html.includes('class="small"'));
   });
 
   it("renders the message preview as markdown", () => {
-    const html = bulkEmailPreviewPage(OWNER_SESSION, previewState());
+    const html = previewPage();
     expectIncludesAll(html, [
       "<h2>Message preview</h2>",
       '<article class="prose email-preview"><p>Hello <strong>world</strong></p>',
@@ -121,17 +115,14 @@ describe("bulkEmailPreviewPage", () => {
   });
 
   it("explains marketing email and adds the unsubscribe footer", () => {
-    const html = bulkEmailPreviewPage(
-      OWNER_SESSION,
-      previewState({
-        draft: {
-          body: "Hello **world**",
-          marketing: true,
-          subject: "Spring sale",
-          target: AUDIENCE_TARGET,
-        },
-      }),
-    );
+    const html = previewPage({
+      draft: {
+        body: "Hello **world**",
+        marketing: true,
+        subject: "Spring sale",
+        target: AUDIENCE_TARGET,
+      },
+    });
     expectIncludesAll(html, [
       "<strong>Marketing email.</strong>",
       '<div class="prose"><p class="small">A personalized unsubscribe footer is appended to each marketing email.</p></div>',
@@ -139,7 +130,7 @@ describe("bulkEmailPreviewPage", () => {
   });
 
   it("explains transactional email without the footer notice", () => {
-    const html = bulkEmailPreviewPage(OWNER_SESSION, previewState());
+    const html = previewPage();
     assertStringIncludes(
       html,
       "<strong>Transactional / service email.</strong>",
@@ -148,7 +139,7 @@ describe("bulkEmailPreviewPage", () => {
   });
 
   it("renders the send form with the provider name when available", () => {
-    const html = bulkEmailPreviewPage(OWNER_SESSION, previewState());
+    const html = previewPage();
     expectIncludesAll(html, [
       'action="/admin/emails/send"',
       'id="bulk-email-send"',
@@ -158,13 +149,10 @@ describe("bulkEmailPreviewPage", () => {
   });
 
   it("renders the disabled notice when no provider can send", () => {
-    const html = bulkEmailPreviewPage(
-      OWNER_SESSION,
-      previewState({
-        canBulkSend: false,
-        disabledReason: "No bulk provider is configured.",
-      }),
-    );
+    const html = previewPage({
+      canBulkSend: false,
+      disabledReason: "No bulk provider is configured.",
+    });
     expectIncludesAll(html, [
       "<strong>Sending is disabled.</strong> No bulk provider is configured.",
       '<span class="btn btn--disabled">',
@@ -175,7 +163,7 @@ describe("bulkEmailPreviewPage", () => {
   });
 
   it("renders the manual-send section with the BCC mailto link", () => {
-    const html = bulkEmailPreviewPage(OWNER_SESSION, previewState());
+    const html = previewPage();
     expectIncludesAll(html, [
       "<h2>Or send from your own email app</h2>",
       'href="mailto:?bcc=ada@example.com"',
@@ -184,7 +172,7 @@ describe("bulkEmailPreviewPage", () => {
   });
 
   it("lists the recipient addresses for copying when there are any", () => {
-    const html = bulkEmailPreviewPage(OWNER_SESSION, previewState());
+    const html = previewPage();
     expectIncludesAll(html, [
       '<div class="prose"><h2>Copy the address list</h2>',
       '<textarea class="recipient-emails" readonly>ada@example.com, grace@example.com</textarea>',
@@ -192,13 +180,10 @@ describe("bulkEmailPreviewPage", () => {
   });
 
   it("lists the copy block for a single sendable address", () => {
-    const html = bulkEmailPreviewPage(
-      OWNER_SESSION,
-      previewState({
-        sendableCount: 1,
-        sendableEmails: ["ada@example.com"],
-      }),
-    );
+    const html = previewPage({
+      sendableCount: 1,
+      sendableEmails: ["ada@example.com"],
+    });
     expectIncludesAll(html, [
       "<h2>Copy the address list</h2>",
       '<textarea class="recipient-emails" readonly>ada@example.com</textarea>',
@@ -206,10 +191,7 @@ describe("bulkEmailPreviewPage", () => {
   });
 
   it("hides the copy-addresses block when no addresses are sendable", () => {
-    const html = bulkEmailPreviewPage(
-      OWNER_SESSION,
-      previewState({ sendableEmails: [] }),
-    );
+    const html = previewPage({ sendableEmails: [] });
     assert(!html.includes("Copy the address list"));
   });
 });

@@ -1,0 +1,106 @@
+import { assert, assertStringIncludes } from "@std/assert";
+import { beforeAll, describe, it } from "@std/testing/bdd";
+import { buildTicketListing } from "#booking/model.ts";
+import { ticketPage } from "#features/public/reservations/ticket-page.tsx";
+import {
+  registerPublicTemplateHooks,
+  ticketListing,
+} from "#test/ui/templates/helpers.ts";
+import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { testListingWithCount } from "#test-utils/factories.ts";
+
+describe("ticketPage day-count selector", () => {
+  beforeAll(setupAdminPageTest);
+  registerPublicTemplateHooks();
+
+  it("renders a priced day-count selector for a single customisable listing", () => {
+    const listing = testListingWithCount({
+      attendeeCount: 0,
+      customisableDays: true,
+      dayPrices: { 1: 1000, 2: 1800 },
+      durationDays: 2,
+      name: "Festival Pass",
+      slug: "ab12c",
+    });
+    const html = ticketPage({
+      listings: [buildTicketListing(listing, false, undefined)],
+      slugs: ["ab12c"],
+    });
+    expectIncludesAll(html, [
+      'name="dayCount"',
+      '<option value="1">1 day',
+      '<option value="2">2 days',
+      // The single-listing page annotates each option with its price.
+      "2 days —",
+    ]);
+  });
+
+  it("shows an unavailable message when grouped listings share no day count", () => {
+    // Two customisable listings offering disjoint counts intersect to nothing,
+    // so the shared selector reports that no length is available.
+    const a = ticketListing({
+      attendeeCount: 0,
+      customisableDays: true,
+      dayPrices: { 1: 1000 },
+      durationDays: 1,
+      id: 1,
+      name: "One Day Only",
+      slug: "ab12c",
+    });
+    const b = ticketListing({
+      attendeeCount: 0,
+      customisableDays: true,
+      dayPrices: { 2: 1800 },
+      durationDays: 2,
+      id: 2,
+      name: "Two Days Only",
+      slug: "cd34e",
+    });
+    const html = ticketPage({ listings: [a, b], slugs: ["ab12c", "cd34e"] });
+    assertStringIncludes(html, "No lengths are currently available.");
+    assert(!html.includes('<option value="1">1 day'));
+  });
+
+  it("renders shared day counts without per-option prices across a group", () => {
+    // Two customisable listings that both offer a 1-day option share it; with
+    // multiple listings there's no single price to show per option.
+    const a = ticketListing({
+      attendeeCount: 0,
+      customisableDays: true,
+      dayPrices: { 1: 1000, 2: 1800 },
+      durationDays: 2,
+      id: 1,
+      name: "Listing A",
+      slug: "ab12c",
+    });
+    const b = ticketListing({
+      attendeeCount: 0,
+      customisableDays: true,
+      dayPrices: { 1: 1500, 2: 2400 },
+      durationDays: 2,
+      id: 2,
+      name: "Listing B",
+      slug: "cd34e",
+    });
+    const html = ticketPage({ listings: [a, b], slugs: ["ab12c", "cd34e"] });
+    expectIncludesAll(html, [
+      'name="dayCount"',
+      '<option value="1">1 day</option>',
+      '<option value="2">2 days</option>',
+    ]);
+  });
+
+  it("omits the day-count selector for non-customisable listings", () => {
+    const listing = testListingWithCount({
+      attendeeCount: 0,
+      name: "Plain",
+      slug: "ab12c",
+    });
+    const html = ticketPage({
+      listings: [buildTicketListing(listing, false, undefined)],
+      slugs: ["ab12c"],
+    });
+    assert(!html.includes('name="dayCount"'));
+  });
+});

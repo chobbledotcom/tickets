@@ -2,7 +2,7 @@ import { loadConfig } from "#cli/config.ts";
 import { fetchTransport } from "#cli/fetch-transport.ts";
 import { requireApifyToken } from "#scripts/importers/apify.ts";
 import { freshReads } from "#scripts/importers/site.ts";
-import type { AdminApiTransport } from "#shared/admin-api-client.ts";
+import type { AdminApiTransport } from "#shared/admin-api/client.ts";
 import { errorMessage } from "#shared/error-message.ts";
 
 /** The handles a command uses: the network, its token, and the admin API. */

@@ -9,7 +9,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
-import { VALID_DAY_NAMES } from "#shared/day-names.ts";
+import { VALID_DAY_NAMES } from "#shared/dates/day-names.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { type Api, expectJson } from "#test/blackbox/api.ts";
 import type { App, Fields } from "#test/blackbox/driver.ts";

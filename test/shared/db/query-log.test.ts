@@ -18,10 +18,10 @@ import {
   sqlWallClockMs,
 } from "#db/query-log-read.ts";
 // Importing logger eagerly also preloads it, so the dynamic
-// `import("#shared/logger.ts")` in the N+1 guard and the SQL system-log
+// `import("#shared/logger/index.ts")` in the N+1 guard and the SQL system-log
 // mirror is a cache hit — keeping their fire-and-forget flush deterministic
 // rather than time-dependent.
-import { setSuppressDebugLogs } from "#shared/log-settings.ts";
+import { setSuppressDebugLogs } from "#shared/logger/settings.ts";
 import {
   BUNNY_SUBREQUEST_LIMIT,
   getSubrequestUsage,

@@ -7,7 +7,7 @@
  * name different paths.
  */
 
-import type { OrderedListSpec } from "#shared/ordered-list.ts";
+import type { OrderedListSpec } from "#shared/ordered-lists/index.ts";
 import type {
   AdminAreaBase,
   AdminAudience,

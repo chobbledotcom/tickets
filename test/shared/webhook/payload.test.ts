@@ -10,7 +10,7 @@ import { sendWebhook } from "#shared/webhook/delivery.ts";
 import {
   buildWebhookPayload,
   type RegistrationEntry,
-} from "#shared/webhook.ts";
+} from "#shared/webhook/index.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { type makeTestAttendee, makeTestEntry } from "#test-utils/factories.ts";
 import { stubFetchEachTest } from "#test-utils/fetch-stub.ts";

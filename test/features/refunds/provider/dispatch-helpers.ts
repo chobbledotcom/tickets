@@ -6,7 +6,7 @@ import {
 } from "#features/refunds/attempt.ts";
 import type { RowClaim } from "#features/refunds/claim.ts";
 import type { ReadyRefundCandidate } from "#features/refunds/readiness.ts";
-import type { requestProviderRefund } from "#shared/provider-refunds.ts";
+import type { requestProviderRefund } from "#shared/provider-refunds/index.ts";
 
 /** Exercise one attendee through the production prepare/finish mechanism. */
 export const refundReadyCandidate = async (

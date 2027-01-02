@@ -7,7 +7,7 @@
  */
 
 import { t } from "#i18n";
-import { ADMIN_MODAL_TEMPLATE_ID } from "#shared/admin-modal.ts";
+import { ADMIN_MODAL_TEMPLATE_ID } from "#shared/admin/modal.ts";
 import { Icon } from "#templates/components/actions.tsx";
 
 export const AdminModalTemplate = (): JSX.Element => (

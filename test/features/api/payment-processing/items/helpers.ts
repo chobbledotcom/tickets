@@ -1,9 +1,9 @@
+import type { BookingIntent } from "#booking/intent.ts";
 import { setGroupPackageMembers } from "#db/groups.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { updateListing } from "#db/listings/records.ts";
 import * as itemsValidator from "#features/api/payment-processing/items.ts";
 import { loadPaidOrderSnapshot } from "#features/api/payment-processing/snapshot/io.ts";
-import type { BookingIntent } from "#shared/booking-intent.ts";
 import { bookingIntent } from "#test/features/api/payment-processing/index/helpers.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";

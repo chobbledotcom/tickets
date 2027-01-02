@@ -1,12 +1,8 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { addDays } from "#shared/dates.ts";
-import { todayInTz } from "#shared/timezone.ts";
-import {
-  ALL_WEEKDAYS,
-  createDailyListing,
-} from "#test/integration/server/public/daily-listing.ts";
+import { addDays } from "#shared/dates/index.ts";
+import { todayInTz } from "#shared/timezone/index.ts";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
 import {
   expectErrorFlash,
@@ -23,6 +19,7 @@ import { testDate } from "#test-utils/dates.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { setupStripe } from "#test-utils/settings.ts";
+import { ALL_WEEKDAYS, createDailyListing } from "./daily-listing.ts";
 
 describeWithEnv(
   "server public > daily listings (ticket)",

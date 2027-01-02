@@ -11,7 +11,7 @@
  */
 
 import { firstMatch } from "#fp";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { nowMs } from "#shared/now.ts";
 import { attendeeSpec } from "./attendee.ts";
 import { audienceSpec } from "./audience.ts";
@@ -65,10 +65,8 @@ export const loadTargetPiiBlobs = (
 ): TargetPiiBlobs => specOf(target).loadPiiBlobs(target, now);
 
 /** Fast count and label for the compose page, or null when empty is refused. */
-export const composeSummaryPart = (
-  target: BulkEmailTarget,
-  privateKey: CryptoKey,
-) => specOf(target).composeSummaryPart(target, privateKey, nowMs());
+export const composeSummaryPart = (target: BulkEmailTarget) =>
+  specOf(target).composeSummaryPart(target, nowMs());
 
 /** Human label (+ optional description) for a target, given its recipients. */
 export const describeTarget = (

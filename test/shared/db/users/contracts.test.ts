@@ -27,7 +27,7 @@ import {
   userDisplayFieldsPart,
   verifyUserPassword,
 } from "#db/users.ts";
-import { getAllCacheStats } from "#shared/cache-registry.ts";
+import { getAllCacheStats } from "#shared/cache/registry.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { TEST_ADMIN_USERNAME } from "#test-utils/internal.ts";
 import { readTestPart, recordQueries } from "#test-utils/record-queries.ts";

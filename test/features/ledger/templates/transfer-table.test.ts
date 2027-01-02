@@ -12,7 +12,7 @@ import {
   MANUAL_MODIFIER_REDUCTION,
   ManualLedgerEntryTypeSchema,
 } from "#accounting/manual-entries.ts";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { attendeeLinkRefs, names, renderLedger, transfer } from "./helpers.ts";

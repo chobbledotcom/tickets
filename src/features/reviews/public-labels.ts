@@ -3,7 +3,7 @@
  *  section on a product or content page share them. */
 
 import { t } from "#i18n";
-import { formatMonthYearShortLabel } from "#shared/date-labels.ts";
+import { formatMonthYearShortLabel } from "#shared/dates/labels.ts";
 import type { ReviewsLabels } from "./public-body.tsx";
 
 export const reviewLabels = (): ReviewsLabels => ({

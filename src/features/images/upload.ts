@@ -4,13 +4,13 @@
  * form to them.
  */
 
-import { formDataToParams } from "#features/csrf.ts";
-import { notFoundResponse, redirect } from "#features/response.ts";
+import { formDataToParams } from "#features/http/csrf.ts";
+import { notFoundResponse, redirect } from "#features/http/response.ts";
 import { t } from "#i18n";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import type { ItemLinkTarget } from "#shared/item-links/target.ts";
 import { apiFaultText, paramFault } from "#shared/param-faults.ts";
-import type { ResponseHandler } from "#shared/response-steps.ts";
+import type { ResponseHandler } from "#shared/response/steps.ts";
 import type { ApiBody } from "#shared/rest/api-body-fields.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { Image } from "#types";

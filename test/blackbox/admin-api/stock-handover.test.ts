@@ -4,16 +4,6 @@ import { FakeTime } from "@std/testing/time";
 import type * as v from "valibot";
 import { byId, requiredMapValue } from "#fp";
 import { reservationApi } from "#shared/stock/reservation-wire.ts";
-import {
-  bookingRequest,
-  conflict,
-  deskBooking,
-  holdRef,
-  list,
-  path,
-  reviewed,
-  saved,
-} from "#test/blackbox/admin-api/stock-reservations.ts";
 import { type Answer, type Api, expectJson } from "#test/blackbox/api.ts";
 import { addDailyRig } from "#test/blackbox/bookings/edit-lines.ts";
 import { addBooking } from "#test/blackbox/seed.ts";
@@ -36,6 +26,16 @@ import {
 import { addLocation, listed } from "#test/blackbox/stock/locations.ts";
 import { unitBooking } from "#test/blackbox/stock/reservations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import {
+  bookingRequest,
+  conflict,
+  deskBooking,
+  holdRef,
+  list,
+  path,
+  reviewed,
+  saved,
+} from "./stock-reservations.ts";
 
 type Reservations = v.InferOutput<
   typeof reservationApi.reserve.responseSchema

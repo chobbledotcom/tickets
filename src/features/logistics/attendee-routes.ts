@@ -14,16 +14,15 @@ import {
   storedFormLines,
 } from "#features/attendees/page-data.ts";
 import { attendeeFormPost } from "#features/attendees/route-helpers.ts";
-import type { AuthSession } from "#features/auth.ts";
-import { notFoundResponse, redirect } from "#features/response.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
+import { notFoundResponse, redirect } from "#features/http/response.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
 import { t } from "#i18n";
 import {
   LOGISTICS_DEMO_FIELDS,
   loadAfterDemoOverrides,
 } from "#shared/demo/overrides.ts";
-import type { FormParams } from "#shared/form-data.ts";
-import { idSet } from "#shared/fp-records.ts";
+import type { FormParams } from "#shared/forms/data.ts";
+import { idSet } from "#shared/fp/records.ts";
 import { parseCoordinatePair } from "#shared/validation/coordinates.ts";
 import { validateAddress } from "#templates/fields/validators.ts";
 import {
@@ -41,13 +40,12 @@ import { setLogisticsAssignments } from "./db.ts";
  * start/end selectors show the SUBMITTED choices, not the saved ones, so
  * fixing the address or pin never silently reverts the operator's times. */
 const renderSubmittedLogistics = (
-  session: AuthSession,
   attendeeId: number,
   form: FormParams,
   values: LogisticsFormValues,
   errors: LogisticsFormErrors,
 ): Promise<Response> =>
-  attendeePage.renderPage(session, attendeeId, "logistics", {
+  attendeePage.renderPage(attendeeId, "logistics", {
     panel: logisticsPanel({ errors, form, values }),
     status: 400,
   });
@@ -74,7 +72,6 @@ const saveLogisticsSelectors = async (
 /** Inner submit logic: validate → save blob + selectors → PRG. */
 const handleLogisticsSubmit = async (
   attendeeId: number,
-  session: AuthSession,
   form: FormParams,
 ): Promise<Response> => {
   // On demo instances the address is masked and the pin cleared before
@@ -92,7 +89,7 @@ const handleLogisticsSubmit = async (
   const addressError = validateAddress(values.address);
   const coords = parseCoordinatePair(values.lat, values.lng);
   if (addressError || !coords.ok) {
-    return renderSubmittedLogistics(session, attendeeId, form, values, {
+    return renderSubmittedLogistics(attendeeId, form, values, {
       addressError,
       locationError: coords.ok ? null : t("attendee_logistics.location_error"),
     });
@@ -128,5 +125,5 @@ const handleLogisticsSubmit = async (
 export const handleAttendeeLogisticsPost: TypedRouteHandler<"POST /admin/attendees/:attendeeId/logistics"> =
   attendeeFormPost(
     "/admin/attendees/:attendeeId/logistics",
-    handleLogisticsSubmit,
+    (attendeeId, form) => handleLogisticsSubmit(attendeeId, form),
   );

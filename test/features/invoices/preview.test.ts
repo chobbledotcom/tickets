@@ -8,7 +8,7 @@ import { getDb } from "#db/client.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { INVOICE_BODY_TEMPLATE } from "#features/invoices/defaults.ts";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { loggedIn } from "#test/blackbox/settings.ts";
 import { createMixedConcealedAttendee } from "#test/integration/balance-helpers.ts";

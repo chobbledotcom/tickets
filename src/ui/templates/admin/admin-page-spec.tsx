@@ -10,16 +10,16 @@ import { guideFooter } from "#features/guide/footer.tsx";
 import { MarkdownPreviewTemplate } from "#features/markdown-preview/templates.tsx";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
-import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import {
   guideOf,
   type NavActive,
   navActiveOf,
 } from "#shared/admin-surface/faces.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
-import type { FlashFields } from "#shared/flash-fields.ts";
-import { flashNotice } from "#shared/forms/flash.tsx";
-import { addEmbedFrameOrigin } from "#shared/request-context.ts";
+import type { FlashFields } from "#shared/flash/fields.ts";
+import { flashNotice, requestFlash } from "#shared/forms/flash.tsx";
+import { addEmbedFrameOrigin } from "#shared/request/context.ts";
 import type {
   ReorderColumnOptions,
   TableColumn,
@@ -29,31 +29,23 @@ import { BookingPickerTemplate } from "#templates/admin/booking-picker.tsx";
 import { ImagePickerTemplate } from "#templates/admin/image-picker.tsx";
 import { MediaEmbedPickerTemplate } from "#templates/admin/media-embed-picker.tsx";
 import { AdminModalTemplate } from "#templates/admin/modal.tsx";
-import { AdminNav, navCtx, StaffAdminNav } from "#templates/admin/nav.tsx";
+import { AdminNav, StaffAdminNav } from "#templates/admin/nav.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { HeadedContent } from "#templates/components/prose-heading.tsx";
-import type { SurfaceViewer } from "#templates/components/surface-link.tsx";
 import {
   renderListPartTable,
   type TableContextOptions,
 } from "#templates/components/table.tsx";
 import { Layout } from "#templates/layout.tsx";
-import type { AdminSession, Theme } from "#types";
 
 export type AdminPageProps = {
   title: string;
-  session: AdminSession;
-  surface?: AdminSurfaceContext | undefined;
   active: NavActive;
   bodyClass?: string;
   /** Page identity/custom-CSS hook. Defaults to admin-page. */
   contentClassName?: string;
-  /** Optional page theme forwarded to <Layout> — the settings/debug pages
-   *  preview the site's saved theme (`s.theme`) rather than the viewer's. */
-  theme?: Theme;
-  /** Optional flash notice (or any markup) rendered right after <AdminNav>.
-   *  Pass a `<Flash .../>` element — or use `flashProps(error, success)` to
-   *  build its props. */
+  /** Optional flash notice rendered right after <AdminNav>. When omitted or
+   *  empty, AdminPage renders the unconsumed request flash here. */
   flash?: Child;
   /** Optional head markup, for a page that reloads itself or carries a meta
    *  tag of its own. */
@@ -70,12 +62,9 @@ export type AdminPageProps = {
 /** Render an admin page wrapped in <Layout> + <AdminNav>. */
 export const AdminPage = ({
   title,
-  session,
-  surface,
   active,
   bodyClass,
   contentClassName = "admin-page",
-  theme,
   flash,
   headExtra,
   actions,
@@ -84,26 +73,26 @@ export const AdminPage = ({
   // Admin pages host the Markdown Preview modal, which can preview any HTTPS
   // media embed before the page is saved.
   addEmbedFrameOrigin("https:");
-  const resolvedSurface = surface ?? navCtx(session.adminLevel);
+  const { storage } = currentAdminSurface();
+  // JSX evaluates `children` before calling AdminPage, so a targeted
+  // CsrfForm or inline Flash inside the body consumes the flash first.
+  const pageFlash = flash ?? requestFlash();
   return (
     <Layout
-      beforeContent={
-        <AdminNav active={active} session={session} surface={resolvedSurface} />
-      }
+      beforeContent={<AdminNav active={active} />}
       {...(bodyClass !== undefined ? { bodyClass } : {})}
       contentClassName={contentClassName}
       family="admin"
       headExtra={headExtra}
-      imageStorageOff={!resolvedSurface.storage}
-      {...(theme !== undefined ? { theme } : {})}
+      imageStorageOff={!storage}
       title={title}
     >
-      {flash}
+      {pageFlash}
       {actions !== undefined && <p class="actions">{actions}</p>}
       {children}
       {/* The markdown editor hides its image control on a page without the
           picker, so a page without storage offers no picker. */}
-      {resolvedSurface.storage && <ImagePickerTemplate />}
+      {storage && <ImagePickerTemplate />}
       <BookingPickerTemplate />
       <MediaEmbedPickerTemplate />
       <AdminModalTemplate />
@@ -111,22 +100,6 @@ export const AdminPage = ({
     </Layout>
   );
 };
-
-/** Build the props for an optional error/success Flash notice. The dashboards
- *  and landing pages share the
- *    <Flash {...(error !== undefined ? { error } : {})}
- *           {...(success !== undefined ? { success } : {})} />
- *  pattern. This helper centralises it and keeps exactOptionalPropertyTypes
- *  satisfied at the call sites. */
-export const flashProps = (
-  error?: string,
-  success?: string,
-  info?: string,
-): { error?: string; success?: string; info?: string } => ({
-  ...(error !== undefined ? { error } : {}),
-  ...(success !== undefined ? { success } : {}),
-  ...(info !== undefined ? { info } : {}),
-});
 
 /** The `<h1>` heading plus error/success Flash notice that opens most admin
  *  forms. Shared so the heading-then-flash pair is authored once. */
@@ -169,30 +142,24 @@ export type AdminPageFormPart = {
   fields: Child;
 };
 
-/** Page body markup, or a builder that reads the page's resolved surface. */
-export type SurfaceBody = Child | ((surface: AdminSurfaceContext) => Child);
+/** Page body markup, or a deferred builder evaluated inside the admin surface scope. */
+export type PageBody = Child | (() => Child);
 
-/** Resolve a static child or a per-render surface callback. */
-export const resolveSurfaceBody = (
-  body: SurfaceBody,
-  surface: AdminSurfaceContext,
-): Child => (typeof body === "function" ? body(surface) : body);
+/** Resolve static markup or run a deferred body builder. */
+export const resolvePageBody = (body: PageBody): Child =>
+  typeof body === "function" ? body() : body;
 
 /** What it takes to open an admin page: the shell fields every page sets,
  *  plus at most one of `list`, `form`, or `body`. Staff pages (the run
  *  sheet, the logout page) set `staff` instead. Staff pages render through
  *  the staff nav with the bare agent header shown to agent users, and their
- *  notices stay inside the body. */
+ *  notices render after the header. */
 export type AdminPageSpec<TItem = never, TContext = undefined> = {
   title: string;
   /** The route that the nav marks for the page. The route's area gives the
    *  section and the guide. A page that shows another route in the nav, such
    *  as the list of its record, names that route. */
   route: AdminDestinationId;
-  session: AdminSession;
-  /** Preview the site's saved theme (settings/debug) rather than the
-   *  viewer's. */
-  theme?: Theme;
   /** Page identity/custom-CSS hook. Defaults to admin-page. */
   contentClassName?: string | undefined;
   bodyClass?: string | undefined;
@@ -207,7 +174,7 @@ export type AdminPageSpec<TItem = never, TContext = undefined> = {
   guide?: GuideSectionId | true | undefined;
   list?: AdminPageListPart<TItem, TContext>;
   form?: AdminPageFormPart;
-  body?: SurfaceBody;
+  body?: PageBody;
   staff?: { heading?: Child };
 };
 
@@ -239,106 +206,86 @@ const listBody = <TItem, TContext>(
 /** The guide link under a page body, when the page names a section. */
 const pageGuideFooter = <TItem, TContext>(
   spec: AdminPageSpec<TItem, TContext>,
-  surface: SurfaceViewer,
 ): JSX.Element | null => {
   if (spec.guide === undefined) return null;
-  return guideFooter(
-    spec.guide === true ? guideOf(spec.route) : spec.guide,
-    surface,
-  );
+  return guideFooter(spec.guide === true ? guideOf(spec.route) : spec.guide);
 };
 
-/** The render function of a page with notices from its route. It takes the
- *  viewer and the notices, and returns the HTML. */
-export type FlashPageRenderer = (
-  session: AdminSession,
-  error?: string,
-  success?: string,
-) => string;
-
-/** The render function of a page with loaded data and notices from its route. */
-type FlashDataRenderer<Data> = (
-  session: AdminSession,
-  data: Data,
-  error?: string,
-  success?: string,
-) => string;
-
-/** A page that shows loaded data. A route can pass notices after the data. A
- *  route with none passes the data alone. The viewer and the notices are not
- *  known when the page is defined. */
+/** A page that shows loaded data. The viewer is not known when the page is
+ *  defined. */
 export const dataPageRenderer =
   <Data,>(
     route: AdminDestinationId,
     titleKey: string,
-    renderBody: (data: Data, surface: AdminSurfaceContext) => Child,
+    renderBody: (data: Data) => Child,
     guide?: true,
-  ): FlashDataRenderer<Data> =>
-  (session, data, error, success) =>
+  ): ((data: Data) => string) =>
+  (data) =>
     renderAdminPageSpec({
-      body: (surface) => renderBody(data, surface),
-      flash: { error, success },
+      body: () => renderBody(data),
       guide,
       route,
-      session,
       title: t(titleKey),
     });
+
+const renderStaffSpec = <TItem, TContext>(
+  spec: AdminPageSpec<TItem, TContext>,
+  heading: Child,
+): string => {
+  const body = resolvePageBody(spec.body);
+  const pageFlash = requestFlash();
+  return String(
+    <Layout
+      beforeContent={<StaffAdminNav active={navActiveOf(spec.route)} />}
+      family="admin"
+      title={spec.title}
+    >
+      {currentAdminSurface().adminLevel === "agent" ? (
+        <AgentHeader title={spec.title} />
+      ) : (
+        heading
+      )}
+      {pageFlash}
+      {body}
+      {pageGuideFooter(spec)}
+    </Layout>,
+  );
+};
+
+const specBodyContent = <TItem, TContext>(
+  spec: AdminPageSpec<TItem, TContext>,
+): Child =>
+  spec.form !== undefined ? (
+    <>
+      <FormHeader
+        error={spec.form.flash?.error}
+        info={spec.form.flash?.info}
+        success={spec.form.flash?.success}
+        title={spec.title}
+      />
+      <AdminPostForm action={spec.form.action} legend={spec.title}>
+        {spec.form.fields}
+      </AdminPostForm>
+    </>
+  ) : spec.list !== undefined ? (
+    listBody(spec.list)
+  ) : (
+    resolvePageBody(spec.body)
+  );
 
 /** Open an admin page from its spec — the one render function every admin
  *  page goes through. */
 export const renderAdminPageSpec = <TItem, TContext = undefined>(
   spec: AdminPageSpec<TItem, TContext>,
 ): string => {
-  const surface = navCtx(spec.session.adminLevel);
   if (spec.staff !== undefined) {
-    return String(
-      <Layout
-        beforeContent={
-          <StaffAdminNav
-            active={navActiveOf(spec.route)}
-            session={spec.session}
-            surface={surface}
-          />
-        }
-        family="admin"
-        title={spec.title}
-      >
-        {spec.session.adminLevel === "agent" ? (
-          <AgentHeader surface={surface} title={spec.title} />
-        ) : (
-          spec.staff.heading
-        )}
-        {resolveSurfaceBody(spec.body, surface)}
-        {pageGuideFooter(spec, surface)}
-      </Layout>,
-    );
+    return renderStaffSpec(spec, spec.staff.heading);
   }
-  const body =
-    spec.form !== undefined ? (
-      <>
-        <FormHeader
-          error={spec.form.flash?.error}
-          info={spec.form.flash?.info}
-          success={spec.form.flash?.success}
-          title={spec.title}
-        />
-        <AdminPostForm action={spec.form.action} legend={spec.title}>
-          {spec.form.fields}
-        </AdminPostForm>
-      </>
-    ) : spec.list !== undefined ? (
-      listBody(spec.list)
-    ) : (
-      resolveSurfaceBody(spec.body, surface)
-    );
   /* jscpd:ignore-start -- conditional optional AdminPage props forwarding */
   return String(
     <AdminPage
       active={navActiveOf(spec.route)}
-      session={spec.session}
-      surface={surface}
       title={spec.title}
-      {...(spec.theme !== undefined ? { theme: spec.theme } : {})}
       {...(spec.contentClassName !== undefined
         ? { contentClassName: spec.contentClassName }
         : {})}
@@ -348,11 +295,8 @@ export const renderAdminPageSpec = <TItem, TContext = undefined>(
       {...(spec.actions !== undefined ? { actions: spec.actions } : {})}
     >
       {/* jscpd:ignore-end */}
-      {body}
-      {pageGuideFooter(spec, surface)}
+      {specBodyContent(spec)}
+      {pageGuideFooter(spec)}
     </AdminPage>,
   );
 };
-
-/** The `<h1>` heading plus error/success Flash notice that opens admin
- *  forms. Shared so the heading-then-flash pair is authored once. */

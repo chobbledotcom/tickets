@@ -7,21 +7,11 @@
 import { assertStringIncludes } from "@std/assert";
 import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
 import { requireValue } from "#shared/required-value.ts";
-import {
-  definedFields,
-  openAdminPage,
-  withAdminPage,
-} from "#test/specs/support/browser.ts";
-import {
-  csvDateColumn,
-  csvEvidencePage,
-} from "#test/specs/support/evidence.ts";
-import { listingIdNamed } from "#test/specs/support/listings.ts";
-import type { BookingChoices } from "#test/specs/support/public-booking.ts";
-import type {
-  ReadAboutOneThing,
-  TicketsWorld,
-} from "#test/specs/support/world.ts";
+import { definedFields, openAdminPage, withAdminPage } from "./browser.ts";
+import { csvDateColumn, csvEvidencePage } from "./evidence.ts";
+import { listingIdNamed } from "./listings.ts";
+import type { BookingChoices } from "./public-booking.ts";
+import type { ReadAboutOneThing, TicketsWorld } from "./world.ts";
 
 /** The listing's roster — where the add form, the download, and the check-in
  * controls all live. */

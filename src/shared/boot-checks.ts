@@ -8,7 +8,7 @@
 import { validateEncryptionKey } from "#crypto/encryption.ts";
 import { utf8ByteLength } from "#shared/bytes.ts";
 import { getEnv } from "#shared/env.ts";
-import { validateScheduledTaskKey } from "#shared/scheduled-keys.ts";
+import { validateScheduledTaskKey } from "#shared/scheduled/keys.ts";
 import { validateUptimeKumaConfig } from "#shared/uptime-kuma/config.ts";
 
 const MAIN_INSTANCE_KEY_MIN_BYTES = 32;

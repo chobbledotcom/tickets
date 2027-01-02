@@ -3,6 +3,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { overviewStatsFromDbStats } from "#features/listings/overview.tsx";
 import {
+  detailHtml,
   registerListingTemplateHooks,
   renderListingDetail,
 } from "#test/features/listings/templates/helpers.ts";
@@ -14,9 +15,29 @@ describe("adminListingPage money breakdown", () => {
 
   const listing = testListingWithCount({ id: 7 });
 
+  const simpleMoneyTotals = {
+    externalCosts: 0,
+    externalIncome: 0,
+    grossSales: 5000,
+    manualAdjustments: 0,
+    netBalance: 5000,
+    recognisedIncome: 5000,
+    refunds: 0,
+    servicingCosts: 0,
+    transferCount: 1,
+  };
+
+  const renderWithTotals = (
+    overrides: Partial<typeof simpleMoneyTotals> = {},
+    isOwner?: boolean,
+  ) =>
+    detailHtml(listing, {
+      ...(isOwner === undefined ? {} : { isOwner }),
+      moneyTotals: { ...simpleMoneyTotals, ...overrides },
+    });
+
   it("omits the section entirely when no breakdown is supplied", () => {
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing,
     });
@@ -25,21 +46,13 @@ describe("adminListingPage money breakdown", () => {
   });
 
   it("shows money in, money out, and the net result with consistent signs", () => {
-    const html = renderListingDetail({
-      allowedDomain: "localhost",
-      attendees: [],
-      listing,
-      moneyTotals: {
-        externalCosts: 0,
-        externalIncome: 0,
-        grossSales: 10000,
-        manualAdjustments: -1000,
-        netBalance: 7000,
-        recognisedIncome: 9000,
-        refunds: 2000,
-        servicingCosts: 0,
-        transferCount: 3,
-      },
+    const html = renderWithTotals({
+      grossSales: 10000,
+      manualAdjustments: -1000,
+      netBalance: 7000,
+      recognisedIncome: 9000,
+      refunds: 2000,
+      transferCount: 3,
     });
     expectIncludesAll(html, [
       "Money in and out",
@@ -63,24 +76,21 @@ describe("adminListingPage money breakdown", () => {
     assert(!html.includes("View all money changes →"));
   });
 
+  it("omits the ledger link for a non-owner", () => {
+    const html = renderWithTotals({}, false);
+    assertStringIncludes(html, "Money in and out");
+    assert(!html.includes('href="/admin/ledger?listing=7"'));
+  });
+
   it("makes a refund-driven divergence between income and net balance visible", () => {
     // Recognised income (£90) and the net ledger balance (£70) legitimately
     // differ after a refund; both must render so the reconciliation is shown.
-    const html = renderListingDetail({
-      allowedDomain: "localhost",
-      attendees: [],
-      listing,
-      moneyTotals: {
-        externalCosts: 0,
-        externalIncome: 0,
-        grossSales: 9000,
-        manualAdjustments: 0,
-        netBalance: 7000,
-        recognisedIncome: 9000,
-        refunds: 2000,
-        servicingCosts: 0,
-        transferCount: 2,
-      },
+    const html = renderWithTotals({
+      grossSales: 9000,
+      netBalance: 7000,
+      recognisedIncome: 9000,
+      refunds: 2000,
+      transferCount: 2,
     });
     const recognisedIdx = html.indexOf("Total income earned");
     const netIdx = html.indexOf("Net after refunds and costs");
@@ -96,22 +106,7 @@ describe("adminListingPage money breakdown", () => {
   });
 
   it("omits the manual-adjustments row when there are none", () => {
-    const html = renderListingDetail({
-      allowedDomain: "localhost",
-      attendees: [],
-      listing,
-      moneyTotals: {
-        externalCosts: 0,
-        externalIncome: 0,
-        grossSales: 5000,
-        manualAdjustments: 0,
-        netBalance: 5000,
-        recognisedIncome: 5000,
-        refunds: 0,
-        servicingCosts: 0,
-        transferCount: 1,
-      },
-    });
+    const html = renderWithTotals();
     assertStringIncludes(html, "Money in and out");
     assert(!html.includes("Income corrections"));
     // With no refunds either, recognised income and net balance coincide at £50.
@@ -123,41 +118,24 @@ describe("adminListingPage money breakdown", () => {
   });
 
   it("shows a signed positive manual write-up", () => {
-    const html = renderListingDetail({
-      allowedDomain: "localhost",
-      attendees: [],
-      listing,
-      moneyTotals: {
-        externalCosts: 0,
-        externalIncome: 0,
-        grossSales: 4000,
-        manualAdjustments: 1500,
-        netBalance: 5500,
-        recognisedIncome: 5500,
-        refunds: 0,
-        servicingCosts: 0,
-        transferCount: 2,
-      },
+    const html = renderWithTotals({
+      grossSales: 4000,
+      manualAdjustments: 1500,
+      netBalance: 5500,
+      recognisedIncome: 5500,
+      transferCount: 2,
     });
     expectIncludesAll(html, ["Income corrections", "+£15"]);
   });
 
   it("shows outside income and listing-specific costs when present", () => {
-    const html = renderListingDetail({
-      allowedDomain: "localhost",
-      attendees: [],
-      listing,
-      moneyTotals: {
-        externalCosts: 300,
-        externalIncome: 1200,
-        grossSales: 4000,
-        manualAdjustments: 0,
-        netBalance: 4900,
-        recognisedIncome: 5200,
-        refunds: 0,
-        servicingCosts: 0,
-        transferCount: 3,
-      },
+    const html = renderWithTotals({
+      externalCosts: 300,
+      externalIncome: 1200,
+      grossSales: 4000,
+      netBalance: 4900,
+      recognisedIncome: 5200,
+      transferCount: 3,
     });
     expectIncludesAll(html, [
       "Income received outside checkout",

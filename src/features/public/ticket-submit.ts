@@ -4,20 +4,17 @@
  */
 
 import type { TicketListing } from "#booking/model.ts";
-import { applyFlash } from "#features/csrf.ts";
-import { notFoundResponse } from "#features/response.ts";
-import { getBaseUrl } from "#features/url.ts";
-import { signCsrfToken } from "#shared/csrf.ts";
-import { parseIsoDateParam } from "#shared/dates.ts";
-import { matchKey } from "#shared/keys.ts";
-import { parsePositiveInt } from "#shared/validation/number.ts";
+import { notFoundResponse } from "#features/http/response.ts";
 import type {
   BookingPrefill,
   TicketPrefill,
-} from "#templates/public/reservations/types.ts";
+} from "#features/public/reservations/types.ts";
+import { signCsrfToken } from "#shared/csrf.ts";
+import { parseIsoDateParam } from "#shared/dates/index.ts";
+import { matchKey } from "#shared/keys.ts";
+import { parsePositiveInt } from "#shared/validation/number.ts";
 import type { ListingWithCount } from "#types";
 import { dropChildListings, withActiveListings } from "./page-listings.ts";
-import { renderCtx } from "./render-context.ts";
 import { ticketResponse } from "./ticket-form.ts";
 import { buildTicketListingsWithGroupCapacity } from "./ticket-listings.ts";
 import { type BookingGroup, getTicketContext } from "./ticket-payment.ts";
@@ -44,7 +41,7 @@ type BookingRequest = {
 /** Build the rendering context: derive the booking context from the listings
  * and mint a fresh CSRF token. */
 const buildTicketCtx = async (
-  { request, slugs, listings, selection, overrides, prefill }: BookingRequest,
+  { slugs, listings, selection, overrides, prefill }: BookingRequest,
   showPage: boolean,
 ): Promise<TicketCtx> => {
   const [sharedCtx] = await Promise.all([
@@ -52,8 +49,6 @@ const buildTicketCtx = async (
     signCsrfToken(),
   ]);
   return {
-    baseUrl: getBaseUrl(request),
-    listings,
     slugs,
     ...sharedCtx,
     ...overrides,
@@ -68,7 +63,7 @@ export const handleTicket = async (args: BookingRequest): Promise<Response> => {
   const showPage = request.method === "GET";
   const ctx = await buildTicketCtx(args, showPage);
   const response = showPage
-    ? ticketResponse(await renderCtx(ctx))(applyFlash(request).error)
+    ? ticketResponse(ctx)()
     : mode === "calculate"
       ? await calculateTicket(request, ctx)
       : await submitTicket(request, ctx);
@@ -144,7 +139,6 @@ export const renderTicketFlow =
     slugs: string[],
     options: {
       bookingGroup?: BookingGroup;
-      groupRemaining?: ReadonlyMap<number, number>;
       overrides?: Partial<TicketSharedContext>;
       prefill?: BookingPrefill;
       mode?: "calculate";
@@ -165,16 +159,9 @@ export const renderTicketFlow =
     // caller (group/order/renewal) already hands a non-empty set, so this fires
     // exactly for the all-children case.
     if (withoutChildren.length === 0) return notFoundResponse();
-    const groupRemaining =
-      options.bookingGroup && "groupRemaining" in options.bookingGroup
-        ? options.bookingGroup.groupRemaining
-        : options.groupRemaining;
     const activeListings =
       options.bookingGroup?.capacity?.ticketsFor(withoutChildren) ??
-      (await buildTicketListingsWithGroupCapacity(
-        withoutChildren,
-        groupRemaining,
-      ));
+      (await buildTicketListingsWithGroupCapacity(withoutChildren));
     return handleTicket({
       listings: activeListings,
       mode: options.mode,

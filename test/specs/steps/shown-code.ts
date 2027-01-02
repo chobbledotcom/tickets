@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { QR_TOKEN_MAX_AGE_S } from "#shared/qr-token.ts";
+import { QR_TOKEN_MAX_AGE_S } from "#shared/qr/token.ts";
 import {
   listingNamed,
   somethingForSale,

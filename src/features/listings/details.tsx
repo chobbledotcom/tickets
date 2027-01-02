@@ -1,9 +1,9 @@
-import { formatCountdown } from "#features/format.ts";
+import { formatCountdown } from "#features/http/format.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
-import { formatCurrency } from "#shared/currency.ts";
-import { formatDatetimeLabel } from "#shared/dates.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
+import { formatDatetimeLabel } from "#shared/dates/index.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   CopyableInputRow,
@@ -212,7 +212,6 @@ const buildListingCopyRows = (
 const publicUrlRowsProps = (
   listing: ListingWithCount,
   publicPage: "available" | "child" | "inactive",
-  allowedDomain: string,
 ): PublicUrlRowsProps => {
   if (publicPage !== "available") {
     return {
@@ -223,16 +222,14 @@ const publicUrlRowsProps = (
           : t("listings_table.inactive_share_suppressed"),
     };
   }
-  return availablePublicUrl(listing.id, listing.slug, allowedDomain);
+  return availablePublicUrl(listing.id, listing.slug);
 };
 
 /** Sharing, embed codes, and integration URLs grouped into one card. */
 export const ListingSharePanel = ({
-  allowedDomain,
   listing,
   publicPage,
 }: {
-  allowedDomain: string;
   listing: ListingWithCount;
   publicPage: "available" | "child" | "inactive";
 }): JSX.Element => {
@@ -240,9 +237,7 @@ export const ListingSharePanel = ({
   return (
     <Panel flush title={t("listings_table.sharing_heading")}>
       <DetailTable>
-        <PublicUrlRows
-          {...publicUrlRowsProps(listing, publicPage, allowedDomain)}
-        />
+        <PublicUrlRows {...publicUrlRowsProps(listing, publicPage)} />
         {copyRows.map(CopyableInputRow)}
       </DetailTable>
     </Panel>

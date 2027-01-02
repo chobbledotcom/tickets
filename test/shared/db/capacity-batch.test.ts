@@ -10,7 +10,7 @@ import {
   type CartDemandLine,
 } from "#db/capacity-batch.ts";
 import { sql } from "#db/sql.ts";
-import { addDays } from "#shared/dates.ts";
+import { addDays } from "#shared/dates/index.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testDate } from "#test-utils/dates.ts";
 import { flatSql, occurrences } from "#test-utils/sql-text.ts";

@@ -11,15 +11,14 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
-import { serviceExamples } from "#shared/admin-api-example/service-fixtures.ts";
 import {
   ADMIN_API_RESOURCES,
   type AdminApiResource,
   type AdminApiResourceName,
   type AdminApiServes,
   adminApiServes,
-} from "#shared/admin-api-resources.ts";
-import { declaredRoutes } from "#test/blackbox/admin-api/routes.ts";
+} from "#shared/admin-api/resources.ts";
+import { serviceExamples } from "#shared/admin-api-example/service-fixtures.ts";
 import {
   type Api,
   createSessionApi,
@@ -37,6 +36,7 @@ import {
 import { openSessionApi } from "#test/blackbox/settings.ts";
 import { seedAllSubjects } from "#test/blackbox/shop-subjects.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { declaredRoutes } from "./routes.ts";
 
 /** Resource names in `ADMIN_API_RESOURCES` that serve single-record GET. */
 type GettableResourceName = {

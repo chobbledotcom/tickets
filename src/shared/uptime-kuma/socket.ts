@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import { makeCounter } from "#shared/counter.ts";
-import { recordCell } from "#shared/fp-cells.ts";
+import { recordCell } from "#shared/fp/cells.ts";
 import { parseJsonWith } from "#shared/read-json.ts";
 import { NonNegativeIntSchema } from "#shared/validation/number.ts";
 import { UptimeKumaError } from "./error.ts";

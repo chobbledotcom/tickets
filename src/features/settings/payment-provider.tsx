@@ -1,7 +1,7 @@
 // effects: pure
 import { t } from "#i18n";
+import { PAYMENT_PROVIDERS } from "#payment/providers.ts";
 import { savedFormValue } from "#shared/forms/saved-data.ts";
-import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
 import { settingsFormTarget } from "#shared/settings/endpoints.ts";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { RadioOption } from "#templates/components/radio-option.tsx";

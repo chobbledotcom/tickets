@@ -5,13 +5,18 @@ import type { BlindIndex } from "#crypto/sealed.ts";
 import { executeBatch, queryOnePrimary, type TxScope } from "#db/client.ts";
 import { normalizeUtcDatetime } from "#db/codecs/fields.ts";
 import { json } from "#db/codecs/kinds.ts";
-import { projectPageRows } from "#db/fill-together.ts";
-import { getListingImage, imageColumns, openItemImages } from "#db/images.ts";
+import {
+  knownPart,
+  type PagePart,
+  projectPageRows,
+  readPage,
+} from "#db/fill-together.ts";
+import { imageColumns, listingImagePart, openItemImages } from "#db/images.ts";
 import { createKeyedCache } from "#db/keyed-cache.ts";
 import { syncListingPrices } from "#db/listing-price-sync.ts";
 import {
   dayCountPriceStatements,
-  getListingDayPrices,
+  listingDayPricesPart,
 } from "#db/listing-prices.ts";
 import { LISTING_AGGREGATE_WRITE_COLUMNS } from "#db/migrations/schema/listing-aggregates.ts";
 import {
@@ -22,7 +27,11 @@ import {
   records,
   rowValuesOf,
 } from "#db/record-table.ts";
-import { inQuery, valued } from "#db/select/expression.ts";
+import {
+  inQuery,
+  type ValuesStatement,
+  valued,
+} from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
@@ -36,7 +45,7 @@ import { t } from "#i18n";
 import {
   resolveListingDate,
   resolveListingDefaults,
-} from "#shared/listing-defaults.ts";
+} from "#shared/listings/defaults.ts";
 import {
   LISTING_FIELDS,
   type ListingInput,
@@ -144,19 +153,24 @@ const getListingsWithCounts = (
 ): Promise<ListingWithCount[]> =>
   openedListingRows(decryptListingWithCount)({ order: "created_desc", where });
 
-const rawAllListingsPart = () =>
+const listingsQueryPart = (query: GetListingsQuery) =>
   projectPageRows(
-    typedSql<RowsStatement<ListingRecordRow>>(
-      listingReader.statement({ order: "created_desc", where: {} }),
-    ),
+    typedSql<RowsStatement<ListingRecordRow>>(listingReader.statement(query)),
     (rows) => mapParallel(decryptListingWithCount)(rows),
   );
+
+const rawAllListingsPart = () =>
+  listingsQueryPart({ order: "created_desc", where: {} });
 
 const LISTINGS_CACHE_TTL_MS = 30_000;
 const listingsCache = tableCache(
   tables.listings,
   createKeyedCache<ListingWithCount>({
     allPart: rawAllListingsPart,
+    byKeysPart: (slugIndexes) =>
+      listingsQueryPart({
+        where: { slugIndexes: slugIndexes as BlindIndex[] },
+      }),
     fetchByIds: (ids) => getListingsWithCounts({ ids: [...ids] }),
     // The cache keys each listing by its slug index.
     fetchByKeys: (slugIndexes) =>
@@ -184,10 +198,16 @@ const withDayPrices = async (
   provided: DayPrices | undefined,
   projectedImage?: ItemImageColumns,
 ): Promise<Listing> => {
-  const [dayPrices, imageFilenames] = await Promise.all([
-    provided ?? getListingDayPrices(row.id),
-    projectedImage ?? getListingImage(row.id),
-  ]);
+  const { dayPrices, imageFilenames } = await readPage({
+    dayPrices:
+      provided === undefined
+        ? listingDayPricesPart(row.id)
+        : knownPart(provided),
+    imageFilenames:
+      projectedImage === undefined
+        ? listingImagePart(row.id)
+        : knownPart(projectedImage),
+  });
   return { ...row, ...imageFilenames, dayPrices };
 };
 
@@ -256,6 +276,18 @@ export const allListingsPart = () => listingsCache.allPart();
 
 /** One listing with inherited defaults, served from cache when warm. */
 export const listingWithCountPart = (id: number) => listingsCache.onePart(id);
+
+/** Listings matching a same-batch subquery, served from the full cache when warm. */
+export const listingsByIdsQueryPart = (
+  ids: ValuesStatement<number>,
+): PagePart<ListingWithCount[]> =>
+  listingsCache.byQueryPart(() => listingsQueryPart({ where: { ids } }));
+
+/** Listings matching slug blind indexes, primed into the cache on miss. */
+export const listingsBySlugIndexesPart = (
+  slugIndexes: readonly string[],
+): PagePart<(ListingWithCount | null)[]> =>
+  listingsCache.byKeysPart(slugIndexes);
 
 /** Read every listing with effective defaults and aggregate projections. */
 /* jscpd:ignore-start -- one-line entity cache facade */

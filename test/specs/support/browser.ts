@@ -7,14 +7,14 @@ import {
   rowsOnList,
 } from "#test/specs/support/form-controls/reading.ts";
 import { expectCanReallySend } from "#test/specs/support/form-controls/rules.ts";
+import { type PageScope, pageRoot } from "#test-utils/test-browser/page.ts";
+import { TestBrowser } from "#test-utils/test-browser.ts";
 import {
   fillInAndSend,
   type SendingAForm,
   sendFromButton,
   takeDownFromActions,
-} from "#test/specs/support/form-controls.ts";
-import { type PageScope, pageRoot } from "#test-utils/test-browser/page.ts";
-import { TestBrowser } from "#test-utils/test-browser.ts";
+} from "./form-controls.ts";
 import {
   keepsAnswerAs,
   keepWhatTheyWereTold,

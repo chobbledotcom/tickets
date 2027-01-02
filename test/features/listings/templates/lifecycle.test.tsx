@@ -6,8 +6,8 @@ import {
   adminReactivateListingPage,
 } from "#features/listings/lifecycle.tsx";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
@@ -22,7 +22,7 @@ describe("listing lifecycle confirm pages", () => {
   beforeAll(setupAdminPageTest);
 
   it("delete page renders the warning, prompt, and dangerous submit", () => {
-    const html = adminListingDeletePage(listing, OWNER_SESSION);
+    const html = withOwnerRole(() => adminListingDeletePage(listing));
 
     expectIncludesAll(html, [
       'action="/admin/listing/7/delete"',
@@ -40,17 +40,15 @@ describe("listing lifecycle confirm pages", () => {
   });
 
   it("delete page renders a rejected-submit error", () => {
-    const html = adminListingDeletePage(
-      listing,
-      OWNER_SESSION,
-      "Listing name does not match.",
+    const html = withOwnerRole(() =>
+      adminListingDeletePage(listing, "Listing name does not match."),
     );
 
     assertStringIncludes(html, "Listing name does not match.");
   });
 
   it("deactivate page lists every effect with the dangerous submit", () => {
-    const html = adminDeactivateListingPage(listing, OWNER_SESSION);
+    const html = withOwnerRole(() => adminDeactivateListingPage(listing));
 
     expectIncludesAll(html, [
       'action="/admin/listing/7/deactivate"',
@@ -68,7 +66,7 @@ describe("listing lifecycle confirm pages", () => {
   });
 
   it("reactivate page explains the effect with a non-dangerous submit", () => {
-    const html = adminReactivateListingPage(listing, OWNER_SESSION);
+    const html = withOwnerRole(() => adminReactivateListingPage(listing));
 
     expectIncludesAll(html, [
       'action="/admin/listing/7/reactivate"',

@@ -7,7 +7,7 @@
 
 import * as v from "valibot";
 import { map } from "#fp";
-import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
+import { getImageProxyUrl } from "./proxy-url.ts";
 
 /** One library image that the picker offers. The id names its short-form
  * address, and the name becomes the alt text. The grid shows the `thumb`

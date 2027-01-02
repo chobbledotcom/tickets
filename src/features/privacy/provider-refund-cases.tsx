@@ -4,20 +4,18 @@ import type {
   ProviderRefundCasePage,
 } from "#db/provider-refund-cases.ts";
 import { t } from "#i18n";
+import { PAYMENT_PROVIDERS } from "#payment/providers.ts";
 import type { RefundOwnerChoiceName } from "#payment/refund-authority-choice.ts";
 import type { RefundOwnerChoiceReason } from "#payment/refund-authority-state.ts";
 import {
   refundChoiceTarget,
   refundNodeSendsMoney,
 } from "#payment/refund-machine-spec.ts";
-import { formatCurrency } from "#shared/currency.ts";
-import type { FlashFields } from "#shared/flash-fields.ts";
-import { Flash } from "#shared/forms/flash.tsx";
-import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import {
   REFUND_OWNER_CHOICES,
   REFUND_RECORDED,
-} from "#shared/provider-refund-choices.ts";
+} from "#shared/provider-refunds/choices.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { WritableLink } from "#templates/admin/writable-only.tsx";
 import { SubmitRow } from "#templates/components/actions.tsx";
@@ -25,7 +23,6 @@ import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { ProseIntro } from "#templates/components/prose-intro.tsx";
 import { RadioOption } from "#templates/components/radio-option.tsx";
-import type { AdminSession } from "#types";
 import { getPrivacyRefundCaseForm } from "./forms.ts";
 
 const CASE_PATH = "/admin/privacy/refunds";
@@ -252,41 +249,35 @@ const RefundCaseForm = ({
 /** One refund decision. Loading this page opens exactly its one owner-sealed
  * provider reference. The queue above stays blind. */
 export const adminProviderRefundCasePage = (
-  session: AdminSession,
   refundCase: ProviderRefundCase,
-  flash: FlashFields,
 ): string =>
   renderAdminPageSpec({
     body: (
-      <>
-        <Flash error={flash.error} info={flash.info} success={flash.success} />
-        <div class="prose">
-          <dl>
-            <dt>{t("privacy.refunds.provider")}</dt>
-            <dd>{PAYMENT_PROVIDERS[refundCase.provider].label}</dd>
-            <dt>{t("privacy.refunds.reference")}</dt>
-            <dd>{refundCase.reference.reference}</dd>
-            {detailMoneyRows(refundCase).map(([label, value]) => (
-              <>
-                <dt>{t(label)}</dt>
-                <dd>{formattedMoney(value)}</dd>
-              </>
-            ))}
-            <dt>{t("common.status")}</dt>
-            <dd>{stateLabel(refundCase.state)}</dd>
-            {refundCase.reason !== null && (
-              <>
-                <dt>{t("privacy.refunds.reason")}</dt>
-                <dd>{t(REASON_LABELS[refundCase.reason])}</dd>
-              </>
-            )}
-          </dl>
-          <p>{t(STATE_EXPLANATIONS[refundCase.state])}</p>
-          <RefundCaseForm refundCase={refundCase} />
-        </div>
-      </>
+      <div class="prose">
+        <dl>
+          <dt>{t("privacy.refunds.provider")}</dt>
+          <dd>{PAYMENT_PROVIDERS[refundCase.provider].label}</dd>
+          <dt>{t("privacy.refunds.reference")}</dt>
+          <dd>{refundCase.reference.reference}</dd>
+          {detailMoneyRows(refundCase).map(([label, value]) => (
+            <>
+              <dt>{t(label)}</dt>
+              <dd>{formattedMoney(value)}</dd>
+            </>
+          ))}
+          <dt>{t("common.status")}</dt>
+          <dd>{stateLabel(refundCase.state)}</dd>
+          {refundCase.reason !== null && (
+            <>
+              <dt>{t("privacy.refunds.reason")}</dt>
+              <dd>{t(REASON_LABELS[refundCase.reason])}</dd>
+            </>
+          )}
+        </dl>
+        <p>{t(STATE_EXPLANATIONS[refundCase.state])}</p>
+        <RefundCaseForm refundCase={refundCase} />
+      </div>
     ),
     route: "privacy",
-    session,
     title: t("privacy.refunds.detail_title", { id: refundCase.id }),
   });

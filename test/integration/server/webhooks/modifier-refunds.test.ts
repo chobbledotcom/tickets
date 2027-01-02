@@ -1,6 +1,5 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { createServiceChargeScenario } from "#test/integration/server/webhooks/service-charge-scenario.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createStripeTestListing,
@@ -14,6 +13,7 @@ import {
   checkoutSessionEvent,
   expectKeptAsQuantityZeroAndRefunded,
 } from "#test-utils/webhooks.ts";
+import { createServiceChargeScenario } from "./service-charge-scenario.ts";
 
 describeWithEnv(
   "server webhooks > modifier price-mismatch refunds",
@@ -125,11 +125,11 @@ describeWithEnv(
       const { getContactRecord, getVisits, hashEmail } = await import(
         "#db/contact-preferences.ts"
       );
-      const { getTestPrivateKey } = await import("#test-utils/crypto.ts");
+      const { withTestSession } = await import("#test-utils/session.ts");
       const buyerHash = await hashEmail("mod@example.com");
       expect(await getVisits(buyerHash)).toBe(0);
       expect(
-        (await getContactRecord(buyerHash, await getTestPrivateKey()))
+        (await withTestSession(() => getContactRecord(buyerHash)))
           .publicBookingCount,
       ).toBe(0);
     });

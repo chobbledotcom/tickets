@@ -37,7 +37,7 @@ import {
   STOCK_LOCATION_EMPTY_STATUSES,
 } from "#shared/stock/machines.ts";
 import { UNIT_QUANTITY, UNIT_TRACKING_MODE } from "#shared/stock/primitives.ts";
-import { todayDateInTz } from "#shared/timezone.ts";
+import { todayDateInTz } from "#shared/timezone/index.ts";
 import { invalidAllocations } from "./allocation-checks.ts";
 
 type IdStatusRow = { readonly id: number; readonly status: string };

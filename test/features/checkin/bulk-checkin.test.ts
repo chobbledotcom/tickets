@@ -3,9 +3,9 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { createTwoListingBooking } from "#test-utils/db-helpers/bookings.ts";
 import { createTestScannerSession } from "#test-utils/role-sessions.ts";
 import { testCsrfToken } from "#test-utils/session.ts";
+import { createTwoListingBooking } from "./booking-helpers.ts";
 import {
   checkOneLegAsStaff,
   postCheckin,

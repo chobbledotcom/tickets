@@ -5,7 +5,7 @@
  * means, and join a new area to the half its name sorts into.
  */
 
-import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { ORDERED_LISTS } from "#shared/ordered-lists/lists.ts";
 import { SETTINGS_ENDPOINT_DESTINATIONS } from "#shared/settings/endpoints.ts";
 import {
   EMAILS_ADMIN_PATH,

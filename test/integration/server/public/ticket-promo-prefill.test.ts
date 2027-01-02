@@ -2,7 +2,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
 import { handleRequest } from "#routes";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import { matchKey } from "#shared/keys.ts";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
 import {

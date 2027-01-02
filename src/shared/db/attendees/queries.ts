@@ -12,9 +12,11 @@ import {
 import {
   knownPart,
   type PagePart,
+  pageExists,
   pageRows,
   primaryPageRows,
   projectPageRows,
+  projectPart,
   readPart,
 } from "#db/fill-together.ts";
 import { columnFrom } from "#db/query.ts";
@@ -25,6 +27,7 @@ import {
   greaterThan,
   hasIdsToRead,
   type IdFilter,
+  type NonEmptyIds,
   type ValuesStatement,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
@@ -39,8 +42,9 @@ import {
   typedSql,
 } from "#db/sql.ts";
 import { fieldById, unique } from "#fp";
-import type { AttendeeSort } from "#shared/attendee-list-controls.ts";
+import type { AttendeeSort } from "#shared/attendees/list-controls.ts";
 import { CRYPTO_CONCURRENCY, mapConcurrent } from "#shared/concurrency.ts";
+import { groupToMapForKeys } from "#shared/fp/records.ts";
 import type { PagedRows } from "#shared/paged-read.ts";
 import type { Attendee } from "#types";
 import { ATTENDEE_KIND } from "./kind.ts";
@@ -93,25 +97,39 @@ export const listingAttendeeRowColumnsFrom = (
 export const LISTING_ATTENDEE_ROW_COLS =
   listingAttendeeRowColumnsFrom("listing_attendees");
 
-const mergeBookingsStatement = (where: SqlStatement) =>
-  typedSql<RowsStatement<ListingAttendeeRow>>(
-    sql`SELECT ${LISTING_ATTENDEE_ROW_COLS}
-        FROM listing_attendees WHERE ${where}
+const mergeBookingsStatement = <Row>(
+  select: SqlStatement,
+  where: SqlStatement,
+) =>
+  typedSql<RowsStatement<Row>>(
+    sql`SELECT ${select} FROM listing_attendees WHERE ${where}
         ORDER BY start_at, listing_id`,
   );
 
-export const mergeBookingsPart = (attendeeId: number) =>
-  primaryPageRows(mergeBookingsStatement(sql`attendee_id = ${attendeeId}`));
+export const mergeBookingsByIdsPart = (
+  attendeeIds: NonEmptyIds,
+): PagePart<Map<number, ListingAttendeeRow[]>> =>
+  projectPart(
+    primaryPageRows(
+      mergeBookingsStatement<ListingAttendeeRow & { attendee_id: number }>(
+        sql`attendee_id, ${LISTING_ATTENDEE_ROW_COLS}`,
+        sql`attendee_id IN (${sqlList(attendeeIds)})`,
+      ),
+    ),
+    groupToMapForKeys(
+      attendeeIds,
+      (row) => row.attendee_id,
+      ({ attendee_id: _attendeeId, ...booking }) => booking,
+    ),
+  );
 
 /** A token-addressed source's bookings, so the first page batch can name it. */
 export const mergeBookingsByTokenPart = (token: string) =>
   primaryPageRows(
-    mergeBookingsStatement(
-      sql`attendee_id = (
-        SELECT attendee.id FROM attendees AS attendee
-        WHERE attendee.ticket_token_index = ${hmacHashSync(token)}
-          AND ${IS_ATTENDEE_KIND}
-      )`,
+    mergeBookingsStatement<ListingAttendeeRow>(
+      LISTING_ATTENDEE_ROW_COLS,
+      sql`attendee_id = (SELECT attendee.id FROM attendees AS attendee
+        WHERE attendee.ticket_token_index = ${hmacHashSync(token)} AND ${IS_ATTENDEE_KIND})`,
     ),
   );
 
@@ -296,20 +314,20 @@ const linesOf = (attendeeId: number, listings: number | number[]) =>
     listingId: listings,
   });
 
-/**
- * True when the attendee has a real (quantity > 0) booking on the exact listing.
- * Authorizes per-(attendee, listing) actions — for example the signed attachment
- * download — against the EXACT row, not getAttendeeRaw's arbitrary sibling row.
- * A sibling row for a mixed attendee can pass on a ghost or other-listing row,
- * or wrongly reject a valid download. A no-quantity sentinel line is excluded,
- * so a line later marked no-quantity stops authorizing.
- */
-export const hasActiveBookingLine: LineTest<number> = (attendeeId, listingId) =>
-  readExists(
-    linesOf(attendeeId, listingId).where((line) =>
-      greaterThan(line.quantity, 0),
-    ),
+/** True when the attendee holds a real (quantity > 0) line on this exact
+ * listing, excluding no-quantity sentinels and sibling rows. */
+export const activeBookingLineExistsPart = (
+  attendeeId: number,
+  listingId: number,
+): PagePart<boolean> =>
+  pageExists(
+    linesOf(attendeeId, listingId)
+      .where((line) => greaterThan(line.quantity, 0))
+      .probe(),
   );
+
+export const hasActiveBookingLine: LineTest<number> = (attendeeId, listingId) =>
+  readPart(activeBookingLineExistsPart(attendeeId, listingId));
 
 export type FirstBooking = {
   readonly active: boolean;
@@ -425,20 +443,17 @@ export const attendeesByIdsPart = (ids: number[], kind?: AttendeeKindFilter) =>
 type StoredContact = { id: number; piiBlob: OwnerKeyEncrypted | "" };
 
 /** Only an in-memory attendee can have an empty blob. */
-export const openStoredContact = (
-  piiBlob: StoredContact["piiBlob"],
-  privateKey: CryptoKey,
-) => decryptPiiBlob(piiBlob as OwnerKeyEncrypted, privateKey);
+export const openStoredContact = (piiBlob: StoredContact["piiBlob"]) =>
+  decryptPiiBlob(piiBlob as OwnerKeyEncrypted);
 
 export const attendeeNames = async (
   rows: StoredContact[],
-  privateKey: CryptoKey,
 ): Promise<Map<number, string>> =>
   new Map(
     await mapConcurrent(
       CRYPTO_CONCURRENCY,
       async ({ id, piiBlob }: StoredContact) =>
-        [id, (await openStoredContact(piiBlob, privateKey)).name] as const,
+        [id, (await openStoredContact(piiBlob)).name] as const,
     )(rows),
   );
 
@@ -447,10 +462,10 @@ const contactPart =
     select: (ids: Ids) => RowsStatement<Row>,
     project: (names: Map<number, string>, rows: Row[]) => Value,
   ) =>
-  (ids: Ids, key: () => Promise<CryptoKey>) =>
+  (ids: Ids) =>
     projectPageRows(hasIdsToRead(ids) ? select(ids) : null, async (rows) => {
       const names = rows.length
-        ? await attendeeNames(rows, await key())
+        ? await attendeeNames(rows)
         : new Map<number, string>();
       return project(names, rows);
     });
@@ -472,8 +487,7 @@ export const attendeeLinksPart = contactPart(
  */
 export const getAttendeeOrNull = async (
   id: number,
-  privateKey: CryptoKey,
 ): Promise<Attendee | null> => {
   const row = await getAttendeeRaw(id);
-  return row ? decryptAttendeeFields(row, privateKey) : null;
+  return row ? decryptAttendeeFields(row) : null;
 };

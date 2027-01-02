@@ -5,12 +5,12 @@
  * paths surface these refusals in place.
  */
 
+import { BOOKING_DAY_LIMITS } from "#booking/timing.ts";
 import type { AttendeeStatus } from "#features/statuses/db.ts";
 import { t } from "#i18n";
-import { BOOKING_DAY_LIMITS } from "#shared/booking-timing.ts";
-import { countsPerDate } from "#shared/capacity-rules.ts";
-import { CONTACT_INFO_KEYS } from "#shared/contact-info.ts";
-import { formatCurrency } from "#shared/currency.ts";
+import { countsPerDate } from "#shared/capacity/rules.ts";
+import { CONTACT_INFO_KEYS } from "#shared/contact/info.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import { isIsoDate } from "#shared/validation/date-string.ts";
 import { parseOptionalMinorUnits } from "#shared/validation/money.ts";
 import { contactValueError } from "#templates/fields/validators.ts";

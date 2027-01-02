@@ -8,7 +8,7 @@ import {
   type NamedTypeShape,
   splitTypeMembers,
   typeShapeSignature,
-} from "#test/scripts/code-quality/detectors.ts";
+} from "./detectors.ts";
 
 /**
  * Fixture-driven tests for the duplicate-type-shape detector. As with the other

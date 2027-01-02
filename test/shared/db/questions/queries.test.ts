@@ -7,16 +7,16 @@ import {
   questionListings,
 } from "#db/questions/queries.ts";
 import { questionsOrder } from "#db/questions/tables.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import {
   createOrderedQuestionPair,
   createQuestion,
   createQuestionWithAnswers,
   expectQuestionTexts,
   seedQuestionWithAndWithoutAnswers,
-} from "#test/shared/db/questions/helpers.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { readTestPart } from "#test-utils/record-queries.ts";
+} from "./helpers.ts";
 
 /** Two answered questions ("Q1", "Q2") and a fresh listing — the shared
  *  arrange behind the assign/replace mapping tests. */

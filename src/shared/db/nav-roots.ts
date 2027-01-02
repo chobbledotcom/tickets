@@ -4,8 +4,8 @@ import { equal, notInQuery } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type TableName, tables } from "#db/select/tables.ts";
 import type { RowsStatement } from "#db/sql.ts";
-import { registerTableInvalidation } from "#shared/cache-registry.ts";
-import { requestCache } from "#shared/request-cache.ts";
+import { registerTableInvalidation } from "#shared/cache/registry.ts";
+import { requestCache } from "#shared/request/cache.ts";
 
 /** A partial menu must never fill the cache for a whole tree. */
 const menuRows = <Row>(statement: RowsStatement<Row>, sources: TableName[]) => {

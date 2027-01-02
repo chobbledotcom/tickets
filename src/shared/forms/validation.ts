@@ -1,6 +1,5 @@
 // effects: pure
 import { isMaskSentinel } from "#db/settings/mask.ts";
-import type { FormParams } from "#shared/form-data.ts";
 import {
   errorResult,
   okResult,
@@ -8,6 +7,7 @@ import {
   type Result,
 } from "#shared/result.ts";
 import { invalidFieldMessage, outOfRangeError } from "./constraints.ts";
+import type { FormParams } from "./data.ts";
 import { type ChoiceField, cappedBoxText, type Field } from "./field.ts";
 import { stripSensitiveSavedFields } from "./saved-data.ts";
 import { processSecretField, type SecretFieldResult } from "./secret.ts";

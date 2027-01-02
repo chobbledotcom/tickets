@@ -13,8 +13,9 @@ import { defineAdminRoutes } from "#features/admin/route-tables.ts";
  * route wiring.
  */
 
-import { getNonStandaloneChildIds } from "#db/listing-parents.ts";
-import { getListingOfferFlags } from "#db/listings/catalog.ts";
+import { readPage } from "#db/fill-together.ts";
+import { nonStandaloneChildIdsPart } from "#db/listing-parents.ts";
+import { listingOfferFlagsPart } from "#db/listings/catalog.ts";
 import { readExists } from "#db/read.ts";
 import {
   contentPagePaths,
@@ -26,13 +27,13 @@ import {
   createEntityHandler,
   createIdEntityHandler,
   throughParent,
-} from "#features/entity.ts";
-import { errorRedirect } from "#features/response.ts";
-import { formGuardAt } from "#features/route-gates.ts";
+} from "#features/http/entity.ts";
+import { errorRedirect } from "#features/http/response.ts";
+import { formGuardAt } from "#features/http/route-gates.ts";
 import { t } from "#i18n";
-import { adminPattern } from "#shared/admin-surface.ts";
-import { idRows, orderedListRoutes } from "#shared/ordered-list-routes.ts";
-import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { adminPattern } from "#shared/admin-surface/index.ts";
+import { ORDERED_LISTS } from "#shared/ordered-lists/lists.ts";
+import { idRows, orderedListRoutes } from "#shared/ordered-lists/routes.ts";
 import { SITE_PAGE_FIELDS } from "#shared/records/content-fields.ts";
 import { listWith } from "#shared/rest/record-list.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
@@ -115,10 +116,10 @@ const isEligibleTarget = async (
   if (type === "listing") {
     // Mirror the picker: only an offerable listing can be added. Single-row
     // reads — a POST validation never decrypts or scans the whole catalog.
-    const [flags, childIds] = await Promise.all([
-      getListingOfferFlags(itemId),
-      getNonStandaloneChildIds([itemId]),
-    ]);
+    const { childIds, flags } = await readPage({
+      childIds: nonStandaloneChildIdsPart([itemId]),
+      flags: listingOfferFlagsPart(itemId),
+    });
     return flags !== undefined && offerableListing(itemId, flags, childIds);
   }
   if (type === "group") {
@@ -130,7 +131,7 @@ const isEligibleTarget = async (
   );
 };
 
-const handleAddItem = pageFormHandler(async (page, _session, form) => {
+const handleAddItem = pageFormHandler(async (page, form) => {
   const type = form.getString("itemType");
   const itemId = form.getOptionalInt("itemId");
   if (!isSitePageItemType(type) || itemId === null) {

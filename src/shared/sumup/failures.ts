@@ -3,7 +3,7 @@ import type { ProviderRead } from "#payment/provider-read.ts";
 import type { RefundAttemptResult } from "#payment/refund-attempt.ts";
 import { loggedProviderRefundFailure } from "#payment/refund-failure-log.ts";
 import { transportFactsOf } from "#payment/transport-error.ts";
-import { ErrorCode, logDebug } from "#shared/logger.ts";
+import { ErrorCode, logDebug } from "#shared/logger/index.ts";
 
 /** The immediate answer to a SumUp refund call. Its empty success body only
  * proves that the request was sent. A fresh transaction read must decide

@@ -6,17 +6,17 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import type { BookingIntent } from "#booking/intent.ts";
 import { invalidateListingsCache } from "#db/listings/records.ts";
-import type { BookingIntent } from "#shared/booking-intent.ts";
 import {
   bookingIntent,
   buildBookingItems,
   paymentSession,
 } from "#test/features/api/payment-processing/index/helpers.ts";
-import { validateAllItems } from "#test/features/api/payment-processing/items/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { countDatabaseCalls } from "#test-utils/subrequest-budget.ts";
+import { validateAllItems } from "./helpers.ts";
 
 /** Enough for the fixed reads, far below one read per order line. */
 const ORDER_CALL_LIMIT = 8;

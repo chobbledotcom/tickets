@@ -5,12 +5,12 @@ import { t } from "#i18n";
 import {
   attendeeListHref,
   attendeeListOrder,
-} from "#shared/attendee-list-controls.ts";
+} from "#shared/attendees/list-controls.ts";
 import {
   type AttendeeTableRow,
   attendeeLineRow,
   withPairBookings,
-} from "#shared/attendee-table-rows.ts";
+} from "#shared/attendees/table-rows.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import {
   buildStatDetailRows,
@@ -91,10 +91,8 @@ export const ListingRosterPanel = (opts: ListingPanelOptions): JSX.Element => {
   const v = listingRosterView(opts);
   const {
     listing,
-    allowedDomain,
     attendees = [],
     list,
-    phonePrefix,
     questionData,
     childNames = [],
     groupContext,
@@ -120,21 +118,10 @@ export const ListingRosterPanel = (opts: ListingPanelOptions): JSX.Element => {
         summary={(count) => t("attendee_warnings.summary", { count })}
         warnings={opts.warnings}
       />
-      <AttendeeNotesSummary
-        isOwner={opts.isOwner}
-        names={names}
-        notes={systemNotes}
-      />
+      <AttendeeNotesSummary names={names} notes={systemNotes} />
       <AttendeesSection
-        allowedDomain={allowedDomain}
-        emailDayHref={emailDayHrefFor(
-          listing.id,
-          v.dateFilter,
-          opts.isOwner,
-          attendees,
-        )}
+        emailDayHref={emailDayHrefFor(listing.id, v.dateFilter, attendees)}
         list={list}
-        phonePrefix={phonePrefix}
         questionData={questionData}
         returnUrl={v.returnUrl}
         tableRows={v.tableRows}

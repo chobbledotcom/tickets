@@ -23,7 +23,6 @@ import { sql } from "#db/sql.ts";
 import { insertInto } from "#db/write.ts";
 import { writeRowState } from "#payment/row-state.ts";
 import { nowMs } from "#shared/now.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -335,7 +334,6 @@ describeWithEnv("db > processed payments", { db: true }, () => {
         42,
         "sess_heal_reference",
         paymentReference,
-        await getTestPrivateKey(),
       );
     });
 

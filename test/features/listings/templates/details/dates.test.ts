@@ -18,7 +18,6 @@ describe("listing details table date rows", () => {
 
   it("the listing date links to the calendar and carries its countdown", () => {
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing: testListingWithCount({
         closesAt: "2030-03-04T05:06:00Z",
@@ -36,7 +35,6 @@ describe("listing details table date rows", () => {
 
   it("a registration deadline shows its countdown; no deadline says so", () => {
     const deadline = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing: testListingWithCount({
         closesAt: "2030-03-04T05:06:00Z",
@@ -51,7 +49,6 @@ describe("listing details table date rows", () => {
     assert(!deadline.includes("/admin/calendar?date="));
 
     const none = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing: testListingWithCount({ closesAt: null, date: "" }),
     });

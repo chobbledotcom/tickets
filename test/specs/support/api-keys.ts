@@ -7,7 +7,10 @@
 import { assertStringIncludes } from "@std/assert";
 import { t } from "#i18n";
 import { handleRequest } from "#routes";
-import { askedAsKey } from "#test/specs/support/api-request.ts";
+import { mockRequest } from "#test-utils/request.ts";
+import { requestAsApiKey } from "#test-utils/session.ts";
+import type { TestBrowser } from "#test-utils/test-browser.ts";
+import { askedAsKey } from "./api-request.ts";
 import {
   findsTheWayInFrom,
   opensAdminPageAt,
@@ -15,17 +18,14 @@ import {
   requireGroup,
   type TakesOneThingDown,
   takesDownFromList,
-} from "#test/specs/support/browser.ts";
-import { fillInAndSend } from "#test/specs/support/form-controls.ts";
+} from "./browser.ts";
+import { fillInAndSend } from "./form-controls.ts";
 import {
   type ActOnOneThing,
   type ActOnTheStory,
   requiredWorldValue,
   type TicketsWorld,
-} from "#test/specs/support/world.ts";
-import { mockRequest } from "#test-utils/request.ts";
-import { requestAsApiKey } from "#test-utils/session.ts";
-import type { TestBrowser } from "#test-utils/test-browser.ts";
+} from "./world.ts";
 
 /** The owner's own page listing the keys they have handed out. */
 const KEYS_PAGE = "/admin/api-keys";

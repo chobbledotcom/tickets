@@ -23,7 +23,6 @@ import {
   setLogisticsAssignments,
 } from "#features/logistics/db.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import {
@@ -33,7 +32,7 @@ import {
   unassignedWindow,
 } from "#test-utils/logistics-tab.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
-import { adminFormPost } from "#test-utils/session.ts";
+import { adminFormPost, withTestSession } from "#test-utils/session.ts";
 import { featureSetting } from "#test-utils/settings.ts";
 
 describeWithEnv("attendee Logistics tab (GET)", { db: true }, () => {
@@ -86,10 +85,7 @@ describeWithEnv("attendee Logistics tab (POST)", { db: true }, () => {
       `/admin/attendees/${created.id}/logistics`,
     );
 
-    const saved = (await getAttendeeOrNull(
-      created.id,
-      await getTestPrivateKey(),
-    ))!;
+    const saved = (await withTestSession(() => getAttendeeOrNull(created.id)))!;
     expect(saved.address).toBe("10 Downing Street, LONDON, SW1A 2AA");
     expect(saved.lat).toBe("51.503396");
     expect(saved.lng).toBe("-0.127640");
@@ -128,7 +124,7 @@ describeWithEnv("attendee Logistics tab (POST)", { db: true }, () => {
       lng: "",
     });
 
-    const saved = (await getAttendeeOrNull(id, await getTestPrivateKey()))!;
+    const saved = (await withTestSession(() => getAttendeeOrNull(id)))!;
     expect(saved.lat).toBe("");
     expect(saved.lng).toBe("");
   });
@@ -149,7 +145,7 @@ describeWithEnv("attendee Logistics tab (POST)", { db: true }, () => {
     const html = await response.text();
     // The submitted values survive the re-render; the stored blob does not change.
     expectIncludesAll(html, ["New Address", 'value="91"', "leave both empty"]);
-    const saved = (await getAttendeeOrNull(id, await getTestPrivateKey()))!;
+    const saved = (await withTestSession(() => getAttendeeOrNull(id)))!;
     expect(saved.address).toBe("");
     expect(saved.lat).toBe("");
   });

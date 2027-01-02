@@ -8,24 +8,29 @@
  */
 
 import * as v from "valibot";
-import { readPage } from "#db/fill-together.ts";
+import { readWhenPresent } from "#db/fill-together.ts";
+import { groupListingIdsForGroupsQuery } from "#db/groups/table.ts";
 import {
   groupNamesPart,
   groupPackagePricesPart,
   groupRowPart,
 } from "#db/groups.ts";
 import { listingParents } from "#db/listing-parents.ts";
-import { groupDayPricesByGroupPart } from "#db/listing-prices.ts";
-import { listingNamesByIds, storedListingPart } from "#db/listings/records.ts";
+import {
+  groupDayPricesByGroupIdPart,
+  groupDayPricesPart,
+} from "#db/listing-prices.ts";
+import { storedListingPart } from "#db/listings/records.ts";
 import { namesByIdsPart } from "#db/record-table.ts";
+import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { GROUP_FIELDS } from "#features/groups/fields.ts";
 import { mapNotNullish, requiredMapValue } from "#fp";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import { namedError } from "#shared/named-error.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
 import { closedFieldsFor } from "#shared/records/write-access.ts";
 import { transferValues } from "#shared/rest/field-reads.ts";
-import type { AdminLevel } from "#types";
 import { listingGroupMembershipsPart } from "./membership.ts";
 import {
   CATALOG_TRANSFER_VERSION,
@@ -95,33 +100,40 @@ const overrideFields = (
  */
 export const exportListing = async (
   id: number,
-  adminLevel?: AdminLevel,
 ): Promise<ListingTransfer | CatalogExportError | null> => {
-  const { groupNames, listing, memberships, parentIds } = await readPage({
+  const groupIdsQuery = from(tables.group_listings)
+    .where({ listingId: id })
+    .values((row) => row.groupId);
+  const parentIdsQuery = from(tables.listing_parents)
+    .where({ childListingId: id })
+    .values((row) => row.parentListingId);
+  const loaded = await readWhenPresent(storedListingPart(id), {
+    groupDayPrices: groupDayPricesByGroupIdPart(groupIdsQuery),
     groupNames: groupNamesPart(),
-    listing: storedListingPart(id),
     memberships: listingGroupMembershipsPart(id),
     parentIds: listingParents.idsPart(id),
+    parentNames: namesByIdsPart(tables.listings, parentIdsQuery),
   });
-  if (!listing) return null;
+  if (!loaded) return null;
+  const {
+    groupDayPrices,
+    groupNames,
+    memberships,
+    parentIds,
+    parentNames,
+    primary: listing,
+  } = loaded;
 
   const listingData = parseExport(
     ListingDataSchema,
     transferValues(
       LISTING_FIELDS,
       listing,
-      closedFieldsFor(LISTING_FIELDS, adminLevel),
+      closedFieldsFor(LISTING_FIELDS, currentAdminSurface().adminLevel),
     ),
     "listing",
   );
   if (listingData instanceof CatalogExportError) return listingData;
-
-  const { groupDayPrices, parentNames } = await readPage({
-    groupDayPrices: groupDayPricesByGroupPart(
-      memberships.map((member) => member.groupId),
-    ),
-    parentNames: namesByIdsPart(tables.listings, parentIds),
-  });
 
   // Every membership row references an existing group (FK), and `groupNames`
   // covers all groups, so the name lookup always resolves.
@@ -157,12 +169,16 @@ export const exportListing = async (
 export const exportGroup = async (
   id: number,
 ): Promise<GroupTransfer | CatalogExportError | null> => {
-  const { dayPricesByGroup, group, rowsByGroup } = await readPage({
-    dayPricesByGroup: groupDayPricesByGroupPart([id]),
-    group: groupRowPart(id),
+  const loaded = await readWhenPresent(groupRowPart(id), {
+    dayPrices: groupDayPricesPart(id),
+    namesByListing: namesByIdsPart(
+      tables.listings,
+      groupListingIdsForGroupsQuery([id]),
+    ),
     rowsByGroup: groupPackagePricesPart([id]),
   });
-  if (!group) return null;
+  if (!loaded) return null;
+  const { dayPrices, namesByListing, primary: group, rowsByGroup } = loaded;
 
   const groupData = parseExport(
     GroupDataSchema,
@@ -172,10 +188,6 @@ export const exportGroup = async (
   if (groupData instanceof CatalogExportError) return groupData;
 
   const rows = rowsByGroup.get(id) ?? [];
-  const dayPrices = requiredMapValue(dayPricesByGroup, id);
-  const namesByListing = await listingNamesByIds(
-    rows.map((row) => row.listingId),
-  );
 
   // Every package row references an existing listing (FK), and `namesByListing`
   // covers exactly those ids, so the name lookup always resolves.

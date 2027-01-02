@@ -6,6 +6,7 @@ import {
   orderActivityStatements,
 } from "#db/contact-tokens.ts";
 import { sql } from "#db/sql.ts";
+import { withTestSession } from "#test-utils/session.ts";
 
 /** Seed order activity through the same statements used by atomic booking. */
 export const seedOrderActivity = async (
@@ -25,10 +26,11 @@ export const seedOrderActivity = async (
 /** Read all stored order tokens for one contact. */
 export const readBookingTokens = async (
   hash: string,
-  privateKey: CryptoKey,
 ): Promise<BookingToken[]> => {
   const row = await queryOne<{ attendee_tokens_blob: string }>(
     sql`SELECT attendee_tokens_blob FROM contact_preferences WHERE contact_hash = ${hash}`,
   );
-  return decodeBookingTokens(row?.attendee_tokens_blob ?? null, privateKey);
+  return withTestSession(() =>
+    decodeBookingTokens(row?.attendee_tokens_blob ?? null),
+  );
 };

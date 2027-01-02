@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { processBooking } from "#booking/index.ts";
 import { getAttendeeBalanceState } from "#db/attendees/balance.ts";
-import { processBooking } from "#shared/booking.ts";
 import { readTaxAssessments } from "#shared/tax/store.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -39,13 +39,7 @@ describeWithEnv("public API creation VAT", { db: true, triggers: true }, () => {
           maxAttendees: 10,
           unitPrice: 1000,
         });
-        const result = await processBooking(
-          listing,
-          contact,
-          2,
-          null,
-          "http://localhost",
-        );
+        const result = await processBooking(listing, contact, 2, null);
         expect(result.kind).toBe("reserved");
         if (result.kind !== "reserved")
           throw new Error("Booking did not complete");
@@ -63,13 +57,7 @@ describeWithEnv("public API creation VAT", { db: true, triggers: true }, () => {
         maxAttendees: 10,
         unitPrice: 0,
       });
-      const result = await processBooking(
-        listing,
-        contact,
-        1,
-        null,
-        "http://localhost",
-      );
+      const result = await processBooking(listing, contact, 1, null);
       if (result.kind !== "reserved")
         throw new Error("Booking did not complete");
       await expectStoredAssessment(result.attendee.id, policy, 0);

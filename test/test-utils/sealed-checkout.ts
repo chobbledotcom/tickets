@@ -1,10 +1,10 @@
 /** A checkout as our own code assembles it for a provider, for direct tests
  * of the record that the provider stores and of the order that is read back. */
 
-import { priceCheckout } from "#shared/checkout-pricing.ts";
-import { assembleCheckoutMetadata } from "#shared/payment-helpers.ts";
-import type { CheckoutIntent } from "#shared/payments.ts";
-import { extractSessionMetadata } from "#shared/session-metadata.ts";
+import { assembleCheckoutMetadata } from "#payment/helpers.ts";
+import type { CheckoutIntent } from "#payment/index.ts";
+import { priceCheckout } from "#shared/checkout/pricing.ts";
+import { extractSessionMetadata } from "#shared/session/metadata.ts";
 import { wireMetadata } from "#test-utils/payment-session.ts";
 
 /** The providers whose checkouts keep their order sealed in our database. */

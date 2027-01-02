@@ -9,7 +9,7 @@
  */
 
 import { byId, requiredMapValue } from "#fp";
-import { recordCell } from "#shared/fp-cells.ts";
+import { recordCell } from "#shared/fp/cells.ts";
 import type { ChosenImage, ImageOption } from "#shared/images/picker.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";

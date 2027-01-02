@@ -1,6 +1,6 @@
 // effects: pure
 import { requiredMapValue } from "#fp";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "./data.ts";
 import {
   type Field,
   requireCheckboxOptions,

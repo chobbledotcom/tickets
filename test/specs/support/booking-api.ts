@@ -9,13 +9,10 @@ import { expect } from "@std/expect";
 import * as v from "valibot";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
-import { emailFor } from "#test/specs/support/emails.ts";
-import { listingNamed } from "#test/specs/support/listings.ts";
-import type {
-  ReadAboutOneThing,
-  TicketsWorld,
-} from "#test/specs/support/world.ts";
 import { mockRequest } from "#test-utils/request.ts";
+import { emailFor } from "./emails.ts";
+import { listingNamed } from "./listings.ts";
+import type { ReadAboutOneThing, TicketsWorld } from "./world.ts";
 
 /** What the API answered: the code it sent back, and the body it sent with it. */
 export interface ApiAnswer {

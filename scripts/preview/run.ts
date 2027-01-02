@@ -36,7 +36,7 @@ import { mapped, type Pace } from "#scripts/preview/steps.ts";
 import { removeWebhooks } from "#scripts/preview/stripe-webhooks.ts";
 import type { ScriptIo } from "#scripts/script-runner.ts";
 import type { Result } from "#shared/result.ts";
-import { siteBaseUrl } from "#shared/site-address.ts";
+import { siteBaseUrl } from "#shared/site/address.ts";
 
 export const PREVIEW_USAGE =
   "Usage: deno run scripts/preview.ts ensure <branch> <bundle-file>\n" +

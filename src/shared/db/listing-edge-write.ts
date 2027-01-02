@@ -17,7 +17,7 @@ import { t } from "#i18n";
 import {
   type PackageChildEdgeBlock,
   packageChildEdgeConflict,
-} from "#shared/package-membership.ts";
+} from "#shared/packages/membership.ts";
 import { requireValue } from "#shared/required-value.ts";
 
 /** How the guard surfaces a package conflict: the children writer returns it,

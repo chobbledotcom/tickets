@@ -2,7 +2,7 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
-import { setSuppressDebugLogs } from "#shared/log-settings.ts";
+import { setSuppressDebugLogs } from "#shared/logger/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createStripeTestListing,

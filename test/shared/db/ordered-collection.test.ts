@@ -6,7 +6,7 @@ import { defineOrderedCollection } from "#db/ordered-collection.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import { insertInto } from "#db/write.ts";
-import { registerTableInvalidation } from "#shared/cache-registry.ts";
+import { registerTableInvalidation } from "#shared/cache/registry.ts";
 import {
   childOf,
   shopWithCategory,

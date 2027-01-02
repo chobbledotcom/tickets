@@ -15,9 +15,7 @@ import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import type { FlankingNav, TabLink } from "#shared/entity-pages/core.ts";
-import { getFlashFormId } from "#shared/flash-context.ts";
-import { requestFlash } from "#shared/forms/flash.tsx";
-import { dispatchKind, type KindAnswers } from "#shared/fp-bind.ts";
+import { dispatchKind, type KindAnswers } from "#shared/fp/bind.ts";
 import {
   type AdminPageSpec,
   renderAdminPageSpec,
@@ -30,7 +28,6 @@ import {
   PageRegions,
 } from "#templates/components/page-structure.tsx";
 import { TabStrip } from "#templates/components/tab-strip.tsx";
-import type { AdminSession } from "#types";
 
 /** One row of a read-only summary table. `href` renders the value as a link
  * (`external` adds target=_blank). Without `href`, plain content renders.
@@ -165,7 +162,6 @@ export interface EntityPageView {
   /** The route that the nav marks for the page. */
   route: AdminDestinationId;
   sections: LoadedSection[];
-  session: AdminSession;
   tabs: TabLink[];
   title: string;
   /** Optional controls flanking the `<h1>` as sibling links, one navigation
@@ -186,7 +182,6 @@ export const entityPageView = (view: EntityPageView): string => {
   return renderAdminPageSpec({
     body: (
       <>
-        {getFlashFormId() === undefined && requestFlash()}
         <div class="prose entity-header">
           {view.titleNav ? (
             <div class="title-nav">
@@ -211,7 +206,6 @@ export const entityPageView = (view: EntityPageView): string => {
     contentClassName: "entity-page",
     guide: view.guide,
     route: view.route,
-    session: view.session,
     title: view.title,
   });
 };

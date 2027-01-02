@@ -4,13 +4,12 @@
 
 import { loadStockLabelsForParams } from "#db/stock/labels.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import type { AuthSession } from "#features/auth.ts";
-import { htmlResponse, notFoundResponse } from "#features/response.ts";
+import { htmlResponse, notFoundResponse } from "#features/http/response.ts";
 import {
   featureRoutes,
   guardedDestinationRoutes,
-} from "#features/route-gates.ts";
-import { getSearchParams } from "#features/url.ts";
+} from "#features/http/route-gates.ts";
+import { getSearchParams } from "#features/http/url.ts";
 import {
   DEFAULT_LABEL_PRESET,
   STOCK_LABEL_PRESETS,
@@ -27,10 +26,7 @@ const EMPTY_SHEET: StockLabelPage = {
   total: 0,
 };
 
-const renderStockLabels = async (
-  session: AuthSession,
-  request: Request,
-): Promise<Response> => {
+const renderStockLabels = async (request: Request): Promise<Response> => {
   const params = getSearchParams(request);
   const loaded = await loadStockLabelsForParams(params);
   if (!loaded.ok) {
@@ -38,7 +34,6 @@ const renderStockLabels = async (
       stockLabelSheetPage({
         fault: loaded.error,
         params,
-        session,
         sheet: EMPTY_SHEET,
       }),
       400,
@@ -49,7 +44,6 @@ const renderStockLabels = async (
     stockLabelSheetPage({
       fault: null,
       params,
-      session,
       sheet: loaded.value,
     }),
   );

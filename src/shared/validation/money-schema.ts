@@ -5,7 +5,7 @@
  */
 
 import * as v from "valibot";
-import { currencyFormat, minorUnitsIn } from "#shared/currency-format.ts";
+import { currencyFormat, minorUnitsIn } from "#shared/currency/format.ts";
 import { parseOrNull } from "./parse.ts";
 import { RequiredTextSchema } from "./string.ts";
 

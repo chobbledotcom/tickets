@@ -1,13 +1,14 @@
 import { t } from "#i18n";
-import { formatCurrency, formatSignedCurrency } from "#shared/currency.ts";
+import {
+  formatCurrency,
+  formatSignedCurrency,
+} from "#shared/currency/index.ts";
 import { sameAccount } from "#shared/ledger/account.ts";
+import { ledgerEntryAddHref } from "#shared/ledger/links.ts";
 import type { StatementLine } from "#shared/ledger/project.ts";
 import type { AccountRef } from "#shared/ledger/types.ts";
-import { ledgerEntryAddHref } from "#shared/ledger-links.ts";
-import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { ActionButton } from "#templates/components/actions.tsx";
 import { PageBlock } from "#templates/components/page-structure.tsx";
-import type { AdminSession } from "#types";
 import {
   type AccountCell,
   humanDescription,
@@ -23,6 +24,8 @@ import {
   canAddLedgerEntry,
   LedgerColumnsTable,
   type LedgerNames,
+  ledgerEditReturnUrl,
+  ledgerPage,
   timeColumn,
 } from "./templates.tsx";
 
@@ -56,9 +59,10 @@ const AccountStatementTable = ({
   returnUrl,
 }: {
   ledger: AccountLedgerData;
-  returnUrl?: string;
+  returnUrl: string;
 }): JSX.Element => {
   const accountCell = accountCellFor(names);
+  const editReturnUrl = ledgerEditReturnUrl(returnUrl);
   return LedgerColumnsTable({
     columns: [
       timeColumn((line: StatementLine) => line.transfer.occurredAt),
@@ -74,7 +78,7 @@ const AccountStatementTable = ({
         amountCell(
           line.transfer,
           formatSignedCurrency(shownFigure(line.signed, account)),
-          returnUrl,
+          editReturnUrl,
         ),
       ),
       amountColumn<StatementLine>("admin.ledger.col.balance", (line) =>
@@ -173,16 +177,10 @@ export const adminAccountStatementPage = (
   account: AccountRef,
   lines: StatementLine[],
   names: LedgerNames,
-  session: AdminSession,
 ): string =>
-  renderAdminPageSpec({
-    body: (
-      <AccountStatementSection
-        ledger={{ account, lines, names }}
-        returnUrl={`/admin/ledger/${account.type}/${account.id}`}
-      />
-    ),
-    route: "ledger",
-    session,
-    title: t("admin.ledger.statement_heading"),
-  });
+  ledgerPage(t("admin.ledger.statement_heading"), () => (
+    <AccountStatementSection
+      ledger={{ account, lines, names }}
+      returnUrl={`/admin/ledger/${account.type}/${account.id}`}
+    />
+  ));

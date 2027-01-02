@@ -4,13 +4,13 @@
  * {@link startCheckoutWith}, then maps each kind to its own response.
  */
 
+import { requireValue } from "#shared/required-value.ts";
 import {
   type CheckoutIntent,
   type CheckoutSessionResult,
   getActivePaymentProvider,
   type PaymentProvider,
-} from "#shared/payments.ts";
-import { requireValue } from "#shared/required-value.ts";
+} from "./index.ts";
 
 /** A checkout the buyer can go to, the provider's own refusal, or no session. */
 export type CheckoutOutcome =
@@ -34,15 +34,13 @@ const checkoutOutcome = (result: CheckoutSessionResult): CheckoutOutcome => {
 export const startCheckoutWith = async (
   provider: PaymentProvider,
   intent: CheckoutIntent,
-  baseUrl: string,
 ): Promise<CheckoutOutcome> =>
-  checkoutOutcome(await provider.createCheckoutSession(intent, baseUrl));
+  checkoutOutcome(await provider.createCheckoutSession(intent));
 
 /** Start a checkout with the provider of the site. A caller reaches this only
  * while payments are on, so the provider exists. */
 export const startActiveCheckout = async (
   intent: CheckoutIntent,
-  baseUrl: string,
 ): Promise<CheckoutOutcome> =>
   startCheckoutWith(
     requireValue(
@@ -50,5 +48,4 @@ export const startActiveCheckout = async (
       "Payments are on with no provider",
     ),
     intent,
-    baseUrl,
   );

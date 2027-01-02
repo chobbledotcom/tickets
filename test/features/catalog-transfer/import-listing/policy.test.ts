@@ -4,14 +4,16 @@ import { getAllListings } from "#db/listings/records.ts";
 import { settings } from "#db/settings.ts";
 import { importCatalog } from "#features/catalog-transfer/import.ts";
 import { t } from "#i18n";
+import { withAdminRole } from "#test-utils/admin-page-test.ts";
+import { importCatalogAsOwner } from "#test-utils/catalog-import.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { featureSetting } from "#test-utils/settings.ts";
 
 /** Import one listing that sets the protected settings and logistics. */
-const importPolicy = (name: string, adminLevel?: "editor" | "owner") =>
-  importCatalog(
-    {
+const importPolicy = (name: string, adminLevel: "editor" | "owner" = "owner") =>
+  withAdminRole(adminLevel, () =>
+    importCatalog({
       kind: "listing",
       listing: {
         maxAttendees: 5,
@@ -21,8 +23,7 @@ const importPolicy = (name: string, adminLevel?: "editor" | "owner") =>
         webhookUrl: "https://hooks.example.test/orders",
       },
       version: 1,
-    },
-    adminLevel,
+    }),
   );
 
 const importPolicyListing = async (
@@ -78,7 +79,7 @@ describeWithEnv("catalog import policy", { db: true }, () => {
   });
 
   it("refuses a listing import that assigns a built site", async () => {
-    const result = await importCatalog({
+    const result = await importCatalogAsOwner({
       kind: "listing",
       listing: {
         assignBuiltSite: true,
@@ -102,7 +103,7 @@ describeWithEnv("catalog import policy", { db: true }, () => {
     using _env = withEnv({ CAN_BUILD_SITES: "true" });
 
     expect(
-      await importCatalog({
+      await importCatalogAsOwner({
         kind: "listing",
         listing: {
           assignBuiltSite: true,

@@ -1,3 +1,4 @@
+import type { BookingIntent } from "#booking/intent.ts";
 import type { BlindIndex } from "#crypto/sealed.ts";
 import {
   ATTENDEE_ROW,
@@ -8,8 +9,7 @@ import {
 import { queryAllPrimary } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import type { ValidatedSession } from "#features/api/webhook-types.ts";
-import type { BookingIntent } from "#shared/booking-intent.ts";
-import { pickContactInfo } from "#shared/contact-info.ts";
+import { pickContactInfo } from "#shared/contact/info.ts";
 import { type CreatedEntry, pairEntriesByListing } from "./create.ts";
 import type { ValidatedItem } from "./package-pricing.ts";
 

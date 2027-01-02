@@ -1,6 +1,6 @@
 // effects: pure
 import * as v from "valibot";
-import { isScheduledTaskKey } from "#shared/scheduled-keys.ts";
+import { isScheduledTaskKey } from "#shared/scheduled/keys.ts";
 import { defineStoredJson } from "#shared/validation/stored-json.ts";
 import { optionalStringThat } from "#shared/validation/string.ts";
 import { builtSiteBlobColumns } from "./fields.ts";

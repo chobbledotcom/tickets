@@ -1,6 +1,7 @@
 import { buildBookingTree } from "#booking/build-tree.ts";
 import type { ChildChoice, ChildChoices } from "#booking/child-choices.ts";
 import type { FoldBase, FoldChildrenResult } from "#booking/fold-tree.ts";
+import { placeApiOrder } from "#booking/index.ts";
 import { buildOrderLines, nodeQuantitiesFor } from "#booking/order-lines.ts";
 import { withPaidBookingMetadata } from "#booking/place-order.ts";
 import type { BookingTree } from "#booking/tree.ts";
@@ -22,12 +23,10 @@ import {
   getTicketContext,
 } from "#features/public/ticket-payment.ts";
 import type { TicketCtx } from "#features/public/types.ts";
-import { getBaseUrl } from "#features/url.ts";
 import { requiredMapValue, sumOf } from "#fp";
-import { placeApiOrder } from "#shared/booking.ts";
-import { priceCheckout } from "#shared/checkout-pricing.ts";
-import { mergeListingFields } from "#shared/listing-fields.ts";
-import type { CheckoutItem } from "#shared/payments.ts";
+import type { CheckoutItem } from "#payment/index.ts";
+import { priceCheckout } from "#shared/checkout/pricing.ts";
+import { mergeListingFields } from "#shared/listings/fields.ts";
 import { firstOf } from "#shared/required-value.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { type ContactInfo, isPaidListing, type ListingWithCount } from "#types";
@@ -136,7 +135,6 @@ export const foldAndBuildOrderLines = async (
  * The caller conceals a HIDDEN package's per-path `items`, so the hosted
  * checkout never reveals a concealed member's name. */
 const completeFoldedBooking = async (
-  request: Request,
   input: FoldedBookingInput,
 ): Promise<Response> => {
   const { contact, date, fold, items, parentThankYouUrl } = input;
@@ -157,7 +155,6 @@ const completeFoldedBooking = async (
   const order = priceCheckout(intent);
   return bookingResultResponse(
     await placeApiOrder({
-      baseUrl: getBaseUrl(request),
       dayCount: fold.dayCount,
       hasSpots: () =>
         checkAvailability(fold.listings, fold.quantities, date, fold.dayCount),
@@ -174,7 +171,6 @@ const completeFoldedBooking = async (
  * {@link completeFoldedBooking}. The parent and package API booking flows both
  * end here, so the validate-then-complete tail lives once. */
 export const finishFoldedBooking = (
-  request: Request,
   body: Record<string, unknown>,
   paid: boolean,
   order: Omit<FoldedBookingInput, "contact">,
@@ -185,7 +181,7 @@ export const finishFoldedBooking = (
     paid,
   );
   if (contact instanceof Response) return contact;
-  return completeFoldedBooking(request, { ...order, contact });
+  return completeFoldedBooking({ ...order, contact });
 };
 
 /**
@@ -198,7 +194,6 @@ export const finishFoldedBooking = (
  * children are stored linked.
  */
 export const processParentApiBooking = async (
-  request: Request,
   listing: ListingWithCount,
   body: ListingBookingBody,
   quantity: number,
@@ -261,7 +256,6 @@ export const processParentApiBooking = async (
   // Contact fields validate against the MERGED parent+child requirements and the
   // folded paid-ness (a free parent with a paid child still needs Square's email).
   return finishFoldedBooking(
-    request,
     body,
     fold.listings.some((e) => isPaidListing(e.listing)),
     {

@@ -38,11 +38,8 @@ import {
   splitListItem,
 } from "prosemirror-schema-list";
 import { type Command, EditorState, type Transaction } from "prosemirror-state";
+import { bookingShortcode, parseBookingShortcode } from "#booking/embed.ts";
 import { range } from "#fp";
-import {
-  bookingShortcode,
-  parseBookingShortcode,
-} from "#shared/booking-embed.ts";
 import {
   mediaEmbedShortcode,
   parseMediaEmbedShortcode,

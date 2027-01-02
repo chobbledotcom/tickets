@@ -222,7 +222,6 @@ const attendeeRecordParts = (attendeeId: number) => ({
 /** A missing customer or a service event has no customer page. */
 export const attendeeCorePart = (
   attendeeId: number,
-  privateKey: CryptoKey,
 ): PagePart<AttendeeCoreBundle | null> =>
   combinePageParts(
     attendeeRecordParts(attendeeId),
@@ -236,7 +235,6 @@ export const attendeeCorePart = (
       });
       const attendee = (await decryptAttendeeFields(
         synthesizeRawAttendee(core, existing),
-        privateKey,
       )) as Attendee;
       return {
         attendee,
@@ -246,11 +244,7 @@ export const attendeeCorePart = (
           attendee.payment_id !== "" ||
           paymentRows.some((row) => row.payment_reference_index !== ""),
         invoices,
-        paymentReferences: await openCustomerReferences(
-          attendee,
-          paymentRows,
-          privateKey,
-        ),
+        paymentReferences: await openCustomerReferences(attendee, paymentRows),
       };
     },
   );

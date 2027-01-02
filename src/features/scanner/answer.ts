@@ -17,18 +17,15 @@ import type { BrowsingAttendee } from "#db/attendees/queries.ts";
 import { getAttendeesByTokens } from "#db/attendees/tokens.ts";
 import { getRosterAttendeesByListingIds } from "#db/listings/attendees.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
-import { jsonResponse } from "#features/response.ts";
+import { jsonResponse } from "#features/http/response.ts";
 import {
   resolveEntries,
   type TokenEntry,
 } from "#features/tickets/token-utils.ts";
 import { requiredMapValue, sumOf, unique } from "#fp";
-import { ErrorCode, logError } from "#shared/logger.ts";
+import { ErrorCode, logError } from "#shared/logger/index.ts";
 import { requireValue } from "#shared/required-value.ts";
-import {
-  getRequestPrivateKey,
-  requireRequestPrivateKey,
-} from "#shared/session-private-key.ts";
+import { getRequestPrivateKey } from "#shared/session/private-key.ts";
 import { isPositiveSafeInteger } from "#shared/validation/number.ts";
 import { scanOperationGuard } from "./db.ts";
 import {
@@ -83,10 +80,7 @@ export const listingScope = (listingId: number): ScanScope => ({
 export const scopeAttendees = async (
   scope: ScanScope,
 ): Promise<DecryptedAttendeeRow<BrowsingAttendee>[]> =>
-  decryptAttendees(
-    await getRosterAttendeesByListingIds([...scope.listingIds]),
-    await requireRequestPrivateKey(),
-  );
+  decryptAttendees(await getRosterAttendeesByListingIds([...scope.listingIds]));
 
 /** Perform one scan's whole admission as one transaction: every unit's
  * admit, and one activity row per listing that really admitted tickets.
@@ -196,7 +190,6 @@ const scanBy = async (
   scope: ScanScope,
   load: PersonLoader,
   controls: ScanControls,
-  privateKey: CryptoKey,
   refuseWrongListing: boolean,
   delivery?: QueuedDelivery,
 ): Promise<Response> => {
@@ -204,7 +197,7 @@ const scanBy = async (
   if (!awb) return jsonResponse({ status: "not_found" }, 404);
   const allEntries = await resolveEntries([awb]);
   const readAttendeeName = async (): Promise<string> =>
-    (await decryptPiiBlob(awb.pii_blob, privateKey)).name;
+    (await decryptPiiBlob(awb.pii_blob)).name;
   // A delivery the ledger already took is a retry of one that landed. It
   // answers that landing here, before any fresh decision runs. A fresh
   // decision picks the next tier, or asks again for an ID check the first
@@ -392,7 +385,6 @@ export const processScan = async (
       force: parsed.force && ref.kind === "token",
       idVerified: parsed.idVerified,
     },
-    privateKey,
     ref.kind !== "token",
     delivery,
   );

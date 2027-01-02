@@ -9,16 +9,15 @@ import { t, tWithHoles } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import { guideOf, navActiveOf } from "#shared/admin-surface/faces.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
-import { adminPath } from "#shared/admin-surface.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
 import { SCANNER_JS_PATH } from "#shared/asset-paths.ts";
-import { getCurrentCsrfToken } from "#shared/request-context.ts";
+import { getCurrentCsrfToken } from "#shared/request/context.ts";
 import { SCANNER_WORD_TABLE } from "#shared/scanner-words.ts";
-import { AdminNav, navCtx } from "#templates/admin/nav.tsx";
+import { AdminNav } from "#templates/admin/nav.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import { AdminGetForm } from "#templates/components/admin-form.tsx";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";
 import { Layout } from "#templates/layout.tsx";
-import type { AdminSession } from "#types";
 
 /** One door on the doors page: its name and the scanner page that serves it. */
 export interface ScannerDoor {
@@ -136,7 +135,6 @@ export const ScannerInputField = ({
 /** The shell all scanner pages wrap: the admin nav over the page's title.
  * The camera pages add their own script through `headExtra`. */
 export const scannerShell = (
-  session: AdminSession,
   opts: {
     active?: AdminDestinationId;
     guide?: GuideSectionId;
@@ -144,26 +142,18 @@ export const scannerShell = (
     title: string;
   },
   body: Child,
-): string => {
-  const surface = navCtx(session.adminLevel);
-  return String(
+): string =>
+  String(
     <Layout
-      beforeContent={
-        <AdminNav
-          active={navActiveOf(opts.active ?? "home")}
-          session={session}
-          surface={surface}
-        />
-      }
+      beforeContent={<AdminNav active={navActiveOf(opts.active ?? "home")} />}
       family="admin"
       headExtra={opts.headExtra}
       title={opts.title}
     >
       {body}
-      {opts.guide && guideFooter(opts.guide, surface)}
+      {opts.guide && guideFooter(opts.guide)}
     </Layout>,
   );
-};
 
 /** The routes one door's page talks to: the scan, its offline list, and
  * its name search. */
@@ -182,13 +172,11 @@ export type DoorPaths = { cache: string; scan: string; search: string };
 export const adminScannerPage = (
   subject: { name: string },
   paths: DoorPaths,
-  session: AdminSession,
   checksInEveryListing = false,
   doorCacheKey: string,
   scanOperationRetentionDays: number,
 ): string =>
   scannerShell(
-    session,
     {
       guide: guideOf("listingScanner"),
       headExtra: `<meta name="csrf-token" content="${getCurrentCsrfToken()}" /><script src="${SCANNER_JS_PATH}" type="module"></script>`,
@@ -314,14 +302,11 @@ const doorsSection = (
 /** The doors page — a scanner login's landing page. It lists every door the
  *  role can work, so the person at the door can find tonight's scanner without
  *  asking for a link. */
-export const adminScannerDoorsPage = (
-  session: AdminSession,
-  doors: {
-    groupDoors: ScannerDoor[];
-    listingDoors: ScannerDoor[];
-    warehouseEnabled?: boolean;
-  },
-): string => {
+export const adminScannerDoorsPage = (doors: {
+  groupDoors: ScannerDoor[];
+  listingDoors: ScannerDoor[];
+  warehouseEnabled?: boolean;
+}): string => {
   const warehouseDoors: ScannerDoor[] = doors.warehouseEnabled
     ? [
         {
@@ -335,7 +320,6 @@ export const adminScannerDoorsPage = (
     doors.listingDoors.length === 0 &&
     warehouseDoors.length === 0;
   return scannerShell(
-    session,
     { title: t("admin.scanner.doors_title") },
     <>
       <ProseHeading heading={t("admin.scanner.doors_heading")}>

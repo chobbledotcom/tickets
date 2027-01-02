@@ -8,7 +8,7 @@ import {
   applyDemoOverrides,
   type DemoFieldMap,
 } from "#shared/demo/overrides.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import type {
   FormFieldDefinition,
   FormFieldDefinitions,
@@ -20,7 +20,7 @@ import {
   type ValidationResult,
   validateForm,
 } from "#shared/forms/validation.ts";
-import type { RequestRoute } from "#shared/response-steps.ts";
+import type { RequestRoute } from "#shared/response/steps.ts";
 import type { SettingsFormConfig } from "#shared/settings/form-schema.ts";
 import {
   type SaveFn,

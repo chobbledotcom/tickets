@@ -12,7 +12,7 @@ import {
 } from "#features/listings/attendees.tsx";
 import type { RosterListView } from "#features/listings/types.ts";
 import { rosterListSetup } from "#features/listings/view.ts";
-import { formatDatetimeShort } from "#shared/dates.ts";
+import { formatDatetimeShort } from "#shared/dates/index.ts";
 import { registerListingTemplateHooks } from "#test/features/listings/templates/helpers.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { bookedLineRow } from "#test-utils/attendees/pair-bookings.ts";
@@ -65,10 +65,8 @@ describe("AttendeesSection", () => {
   const sectionHtml = (emailDayHref: string | undefined): string =>
     String(
       AttendeesSection({
-        allowedDomain: "localhost",
         emailDayHref,
         list,
-        phonePrefix: undefined,
         questionData: undefined,
         returnUrl: "/admin/listing/7/attendees",
         tableRows: [bookedLineRow(testAttendee(), listing)],

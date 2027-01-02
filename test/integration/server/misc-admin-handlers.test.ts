@@ -168,11 +168,9 @@ describeWithEnv("server (misc: admin handlers)", { db: true }, () => {
       const response = await runActionHandler(
         {
           execute: () => Promise.resolve(),
-          message: (_session, form) =>
-            `API key ${form.getString("api_key")} created`,
+          message: (form) => `API key ${form.getString("api_key")} created`,
           pattern: "/admin/attendees",
-          redactedSecret: (_session, form) =>
-            form.getString("api_key") || undefined,
+          redactedSecret: (form) => form.getString("api_key") || undefined,
           successRedirect: "/admin/keys",
         },
         "/admin/keys",

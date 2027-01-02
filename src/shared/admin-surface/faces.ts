@@ -7,12 +7,12 @@
  */
 
 import type { GuideSectionId } from "#features/guide/anchors.ts";
+import type { AdminAreaId, AdminDestinationId } from "./ids.ts";
 import {
   adminDestination,
   adminDestinationAtOrNull,
   adminPattern,
-} from "#shared/admin-surface.ts";
-import type { AdminAreaId, AdminDestinationId } from "./ids.ts";
+} from "./index.ts";
 import { type AdminNavEntry, navPathOrNull } from "./sections.ts";
 
 /**

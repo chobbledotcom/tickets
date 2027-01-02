@@ -6,7 +6,7 @@ import {
   itemLinkTargets,
   type ReviewItemLinkType,
 } from "#shared/item-links/target.ts";
-import { getIframeMode } from "#shared/request-context.ts";
+import { getIframeMode } from "#shared/request/context.ts";
 import { publicMenu } from "./site-nav.ts";
 
 export const pageLayout = (content: string | null, nav = publicMenu(null)) => ({

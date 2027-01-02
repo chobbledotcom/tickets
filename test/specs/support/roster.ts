@@ -7,26 +7,23 @@
 
 import { assert } from "@std/assert";
 import { requireValue } from "#shared/required-value.ts";
+import { createMultiBookingAttendee } from "#test-utils/db-helpers/attendees.ts";
+import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { pageRoot } from "#test-utils/test-browser/page.ts";
+import type { TestBrowser } from "#test-utils/test-browser.ts";
+import type { Attendee } from "#types";
 import {
   adminPageHtmlAt,
   keepsWhatTheOrganiserSaw,
   organiserPressesOnPage,
   requireGroup,
   withAdminPage,
-} from "#test/specs/support/browser.ts";
-import { rosterPath } from "#test/specs/support/by-hand.ts";
-import { emailFor } from "#test/specs/support/emails.ts";
-import { fillInAndSend } from "#test/specs/support/form-controls.ts";
-import { rememberListing } from "#test/specs/support/listings.ts";
-import type {
-  ReadAboutOneThing,
-  TicketsWorld,
-} from "#test/specs/support/world.ts";
-import { createMultiBookingAttendee } from "#test-utils/db-helpers/attendees.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { pageRoot } from "#test-utils/test-browser/page.ts";
-import type { TestBrowser } from "#test-utils/test-browser.ts";
-import type { Attendee } from "#types";
+} from "./browser.ts";
+import { rosterPath } from "./by-hand.ts";
+import { emailFor } from "./emails.ts";
+import { fillInAndSend } from "./form-controls.ts";
+import { rememberListing } from "./listings.ts";
+import type { ReadAboutOneThing, TicketsWorld } from "./world.ts";
 
 /** The organiser presses one of the list's Check in / Check out controls, and
  * is left looking at whatever page the site brought them to. */

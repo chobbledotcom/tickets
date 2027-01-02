@@ -7,7 +7,7 @@ import {
 } from "#features/catalog-transfer/schema.ts";
 import { frontmatterBlock } from "#shared/frontmatter.ts";
 import { matchKey } from "#shared/keys.ts";
-import { storedListingFields } from "#shared/listing-fields.ts";
+import { storedListingFields } from "#shared/listings/fields.ts";
 import type { CatalogProduct } from "./product-catalog/parse.ts";
 import type { CategoryEntry } from "./product-catalog.ts";
 

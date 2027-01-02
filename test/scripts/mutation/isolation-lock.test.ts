@@ -10,12 +10,8 @@ import {
   copyBackLockPath,
   runClaimPath,
 } from "#scripts/mutation/isolation-state.ts";
-import {
-  LONG_AGO,
-  withTempDir,
-  writeRunClaim,
-} from "#test/scripts/mutation/isolation-helpers.ts";
 import { pathExists } from "#test-utils/files.ts";
+import { LONG_AGO, withTempDir, writeRunClaim } from "./isolation-helpers.ts";
 
 /**
  * Long enough for the operating system to hand over a lock it was willing to

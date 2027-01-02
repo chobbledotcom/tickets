@@ -11,16 +11,14 @@ import {
   JS_PATH,
 } from "#shared/asset-paths.ts";
 import { demoBanner, isDemoMode } from "#shared/demo/mode.ts";
-import { flashConsumed } from "#shared/flash-context.ts";
 import { requestFlash } from "#shared/forms/flash.tsx";
-import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
-import { renderMarkdown } from "#shared/markdown.ts";
+import { getImageProxyUrl } from "#shared/images/proxy-url.ts";
+import { renderMarkdown } from "#shared/markdown/index.ts";
 import { promotionLink } from "#shared/promotion.ts";
-import { getIframeMode } from "#shared/request-context.ts";
+import { getIframeMode } from "#shared/request/context.ts";
 import { renderAdminFooter } from "#templates/admin/footer.tsx";
 import { PageRegions } from "#templates/components/page-structure.tsx";
 import type { PageFamily } from "#templates/page-family.ts";
-import type { Theme } from "#types";
 
 interface LayoutProps {
   /** Page parts that must stay directly inside main, such as the navigation
@@ -38,7 +36,6 @@ interface LayoutProps {
    * editor's image control renders inert. The admin shell supplies it: the
    * storage module must stay off this generic layout's static import graph. */
   imageStorageOff?: boolean;
-  theme?: Theme;
   title: string;
 }
 
@@ -78,9 +75,7 @@ export const Layout = ({
   contentClassName,
   family,
   imageStorageOff,
-  theme,
 }: LayoutProps): SafeHtml => {
-  const resolvedTheme = theme ?? settingsRead.theme;
   const headerImage = settingsRead.headerImageUrl;
 
   return new SafeHtml(
@@ -88,7 +83,7 @@ export const Layout = ({
     (
       <html
         data-image-storage={imageStorageOff ? "off" : undefined}
-        data-theme={resolvedTheme}
+        data-theme={settingsRead.theme}
         data-underline-links={settingsRead.underlineLinks}
         lang="en"
       >
@@ -132,7 +127,7 @@ export const Layout = ({
                 This is why no page needs to thread flash.success/error to be
                 shown. Placing it once, structurally, removes the whole class
                 of "handler set the cookie but the page dropped it" bug. */}
-            {!flashConsumed() && requestFlash()}
+            {requestFlash()}
             {beforeContent}
             <PageRegions className={contentClassName}>{children}</PageRegions>
           </main>

@@ -4,9 +4,9 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
+import type { WebhookEvent } from "#payment/index.ts";
 import { handleRequest } from "#routes";
-import type { WebhookEvent } from "#shared/payments.ts";
-import { stripeApi } from "#shared/stripe.ts";
+import { stripeApi } from "#shared/stripe/index.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   MONTHLY,

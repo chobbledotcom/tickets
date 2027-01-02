@@ -7,15 +7,24 @@
  * evaluate it at render/submit against the submitted date.
  */
 
-import { datelessGroupRemainingForListingsPart } from "#db/attendees/capacity/groups.ts";
+import type { CappedGroupTotal } from "#db/attendees/capacity/capped-groups.ts";
+import {
+  datelessGroupTotalsForListingsPart,
+  primeDatelessGroupTotals,
+} from "#db/attendees/capacity/groups.ts";
+import {
+  directChildListingIds,
+  relatedListingIds,
+} from "#db/attendees/capacity/listing-groups.ts";
 import { queryIdColumn, resultRows, type TxScope } from "#db/client.ts";
-import { type PagePart, projectPageRows, readPage } from "#db/fill-together.ts";
+import { projectPageRows, readPage } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { type LinkTableSide, selfLinkTableSides } from "#db/link-table.ts";
 import { guardEdgeWriteTx } from "#db/listing-edge-write.ts";
 import { requireCurrentRelationshipRules } from "#db/listing-relationship-validation.ts";
 import {
   listingReadsNeedPrimary,
+  listingsByIdsQueryPart,
   requireListingsWithCountsByIds,
 } from "#db/listings/records.ts";
 import {
@@ -35,16 +44,15 @@ import {
   unique,
 } from "#fp";
 import { t } from "#i18n";
-import { countsPerDate } from "#shared/capacity-rules.ts";
-import { idSet } from "#shared/fp-records.ts";
+import { idSet } from "#shared/fp/records.ts";
 import {
   type EdgeListing,
   edgeFieldError,
-} from "#shared/listing-parents-rules.ts";
+} from "#shared/listings/parents-rules.ts";
 import {
   type PackageChildEdgeBlock,
   packageChildEdgeError,
-} from "#shared/package-membership.ts";
+} from "#shared/packages/membership.ts";
 import type { ListingWithCount } from "#types";
 
 /** Both directions of the edge table. Parents and children are both listings,
@@ -145,30 +153,74 @@ export const primeListingLinks = (
   return listingGroups.primeForKeys(ids, memberships);
 };
 
-/** Read edges, group memberships, and caller parts for a listing array. */
-export const readListingLinksFor = <
-  Parts extends Record<string, PagePart<unknown>>,
->(
-  listings: readonly ListingWithCount[],
-  build: (ids: number[]) => Parts,
-) => {
-  const ids = listings.map((listing) => listing.id);
-  return readPage({ ...listingLinkParts(ids), ...build(ids) });
+/** Parts that preload edges, direct children, memberships, and date-less
+ * capped-group totals for a set of listings in one batch. */
+export const bookingLinkParts = (ids: IdFilter) => {
+  const childIds = directChildListingIds(ids);
+  return {
+    childListings: listingsByIdsQueryPart(childIds),
+    edges: listingEdges.bothPart(ids),
+    memberships: listingGroups.idsByKeyPart(relatedListingIds(ids, [childIds])),
+    totals: datelessGroupTotalsForListingsPart(ids),
+  };
 };
 
-/** The child blockers and date-less capped-group remaining for direct booking,
- * with their links. The primed membership answers the rendered page without a
- * later read. */
-export const readDirectBookingLinks = (
+export type BookingLinkRows = {
+  childListings: ListingWithCount[];
+  edges: Parameters<typeof listingEdges.primeBothForKeys>[1];
+  memberships: Parameters<typeof listingGroups.primeForKeys>[1];
+  totals: readonly CappedGroupTotal[];
+};
+
+/** Prime edges, memberships, and date-less group totals from a batch. Filter
+ * `childListings` to linked child ids because a warm listings cache returns
+ * every listing instead of only the subquery matches. */
+export const primeBookingLinkRows = (
+  listings: readonly ListingWithCount[],
+  { childListings, edges, memberships, totals }: BookingLinkRows,
+): void => {
+  const ids = listings.map((listing) => listing.id);
+  listingEdges.primeBothForKeys(ids, edges);
+  const childIds = unique(ids.flatMap((id) => edges.get(id)?.pointsAt ?? []));
+  const childIdSet = new Set(childIds);
+  const children = childListings.filter((listing) =>
+    childIdSet.has(listing.id),
+  );
+  const paddedMemberships = listingGroups.primeForKeys(
+    unique([...ids, ...childIds]),
+    memberships,
+  );
+  primeDatelessGroupTotals(
+    totals,
+    [...listings, ...children],
+    paddedMemberships,
+  );
+};
+
+/** Preload booking links and date-less group totals for `listings`. Empty
+ * input runs no query. */
+export const primeBookingLinks = async (
+  listings: readonly ListingWithCount[],
+): Promise<void> => {
+  if (listings.length === 0) return;
+  const rows = await readPage(
+    bookingLinkParts(listings.map((listing) => listing.id)),
+  );
+  primeBookingLinkRows(listings, rows);
+};
+
+/** The child blockers for direct booking, with links and date-less group
+ * totals primed for the rendered page. */
+export const readDirectBookingLinks = async (
   listings: readonly ListingWithCount[],
 ) => {
-  const dateLessIds = mapNotNullish((listing: ListingWithCount) =>
-    countsPerDate(listing.listingType) ? null : listing.id,
-  )(listings);
-  return readListingLinksFor(listings, (ids) => ({
+  const ids = listings.map((listing) => listing.id);
+  const { blocked, ...links } = await readPage({
+    ...bookingLinkParts(ids),
     blocked: nonStandaloneChildIdsPart(ids),
-    groupRemaining: datelessGroupRemainingForListingsPart(dateLessIds),
-  }));
+  });
+  primeBookingLinkRows(listings, links);
+  return { blocked };
 };
 
 /** Of the given listing ids, the set that are children not sold on their own

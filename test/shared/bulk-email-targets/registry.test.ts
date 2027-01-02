@@ -9,7 +9,7 @@ import {
   targetLogListingId,
   targetQuery,
 } from "#shared/bulk-email-targets/registry.ts";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 
 describe("the bulk-email target registry", () => {
   it("an empty query falls through to the default audience target", async () => {

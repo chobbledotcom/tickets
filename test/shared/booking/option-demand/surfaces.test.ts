@@ -320,7 +320,6 @@ describeWithEnv(
           ),
           dates: [],
           galleryImages: [],
-          galleryTarget: null,
           listings: built.parents,
           packageGroupRemainingByGroupId: new Map(),
           packageMemberGroupIds: new Map(),

@@ -2,10 +2,11 @@ import {
   bookingSnapshot,
   reviewForDisplay,
 } from "#db/attendees/booking-review.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
-import { toMajorUnits } from "#shared/currency.ts";
-import { formatDateRangeLabel } from "#shared/date-labels.ts";
+import { toMajorUnits } from "#shared/currency/index.ts";
+import { formatDateRangeLabel } from "#shared/dates/labels.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { requireValue } from "#shared/required-value.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
@@ -301,7 +302,7 @@ const RunningTotal = ({ data }: AttendeeFormProps): JSX.Element | null =>
     <p
       class="attendee-total"
       data-attendee-total
-      data-currency={data.currency}
+      data-currency={settingsRead.currency}
       data-tax-policy={JSON.stringify(data.taxPolicy)}
       hidden
     >

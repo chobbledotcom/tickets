@@ -6,9 +6,9 @@
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { savedFormValueOrNull } from "#shared/forms/saved-data.ts";
-import { renderMarkdown } from "#shared/markdown.ts";
+import { renderMarkdown } from "#shared/markdown/index.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
-import type { SupportMessageResult } from "#shared/site-support-message.ts";
+import type { SupportMessageResult } from "#shared/site/support-message.ts";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { ErrorNote } from "#templates/components/error.tsx";

@@ -2,7 +2,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { settings } from "#db/settings.ts";
-import { getPaymentWebhookUrl } from "#shared/payment-webhook-url.ts";
+import { getPaymentWebhookUrl } from "#payment/webhook-url.ts";
 import type { StripeClient } from "#shared/stripe/client.ts";
 import { testStripeConnection } from "#shared/stripe/endpoints.ts";
 import { stripeClientRuntime } from "#shared/stripe/runtime.ts";

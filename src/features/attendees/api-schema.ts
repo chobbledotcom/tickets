@@ -8,7 +8,7 @@ import {
   ExternalSourceIdSchema,
   RequiredExternalIdSchema,
 } from "#features/external-sources/api-schema.ts";
-import type { CreateAdjustment } from "#shared/checkout-complete.ts";
+import type { CreateAdjustment } from "#shared/checkout/complete.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { issueMessage } from "#shared/rest/api-body-fields.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";

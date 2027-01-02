@@ -14,10 +14,10 @@ import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import { SMS_MESSAGE_MAX_LENGTH } from "#features/sms/message-limit.ts";
 import { smsPage } from "#features/sms/templates.tsx";
-import { formatDatetimeShort } from "#shared/dates.ts";
+import { formatDatetimeShort } from "#shared/dates/index.ts";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testAttendee, testListingWithCount } from "#test-utils/factories.ts";
@@ -38,16 +38,17 @@ const attendeeWith = (phone: string) =>
   testAttendee({ id: 3, name: "Nina", phone });
 
 const render = (
-  overrides: Partial<Parameters<typeof smsPage>[1]> = {},
+  overrides: Partial<Parameters<typeof smsPage>[0]> = {},
 ): string =>
-  smsPage(OWNER_SESSION, {
-    configured: true,
-    flash: {},
-    history: [],
-    queueCount: 0,
-    target: { attendee: attendeeWith(PHONE), listing: LISTING },
-    ...overrides,
-  });
+  withOwnerRole(() =>
+    smsPage({
+      configured: true,
+      history: [],
+      queueCount: 0,
+      target: { attendee: attendeeWith(PHONE), listing: LISTING },
+      ...overrides,
+    }),
+  );
 
 describe("admin sms page", () => {
   beforeAll(setupAdminPageTest);
@@ -55,12 +56,13 @@ describe("admin sms page", () => {
   it("counts what is waiting and offers nobody to write to", () => {
     // Built without a target rather than with an undefined one: the page's
     // own type says a target is either there or the key is absent.
-    const html = smsPage(OWNER_SESSION, {
-      configured: true,
-      flash: {},
-      history: [{ created: "2026-08-26T10:00:00.000Z", message: "Ignored" }],
-      queueCount: 2,
-    });
+    const html = withOwnerRole(() =>
+      smsPage({
+        configured: true,
+        history: [{ created: "2026-08-26T10:00:00.000Z", message: "Ignored" }],
+        queueCount: 2,
+      }),
+    );
 
     expectIncludesAll(html, [
       "<title>Text messages</title>",

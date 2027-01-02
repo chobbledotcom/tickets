@@ -18,11 +18,10 @@ import {
   adminBlockedRefundAttendeePage,
   adminRefundAttendeePage,
 } from "#features/attendees/templates.tsx";
-import { adminRedirect } from "#features/response.ts";
+import { adminRedirect } from "#features/http/response.ts";
 import { identity } from "#fp";
 import { t } from "#i18n";
 import type { PaymentWork, PaymentWorkStatus } from "#payment/admit-move.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import type { Attendee } from "#types";
 import { refundWorkRemains } from "./candidates.ts";
 import { processRefundBatch } from "./provider.ts";
@@ -56,11 +55,7 @@ const whatIsLeftToRefund = async (
   } satisfies Record<PaymentWorkStatus, string | null>;
   const reason = workReason[work.status];
   if (reason !== null) return { kind: "unsafe", reason };
-  const referenceSet = await openCustomerReferences(
-    attendee,
-    payments,
-    await requireRequestPrivateKey(),
-  );
+  const referenceSet = await openCustomerReferences(attendee, payments);
   if (referenceSet.kind !== "complete") {
     return {
       kind: "unsafe",

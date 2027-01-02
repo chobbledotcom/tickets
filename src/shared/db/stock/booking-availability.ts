@@ -19,7 +19,7 @@ import {
   type StockWindow,
 } from "#shared/stock/booking-availability.ts";
 import { stockKeyText } from "#shared/stock/primitives.ts";
-import { todayDateInTz } from "#shared/timezone.ts";
+import { todayDateInTz } from "#shared/timezone/index.ts";
 import { HOLD_COLUMNS, liveHoldRows } from "./hold-reads.ts";
 import { itemAtLocation, locatedItems } from "./item-choices.ts";
 import { inKit, kitIds, kitLinks, listingKit } from "./kit-reads.ts";

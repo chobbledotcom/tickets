@@ -11,7 +11,12 @@ import {
   readPart,
 } from "#db/fill-together.ts";
 import { existsOn } from "#db/record-table.ts";
-import { equal, greaterThan } from "#db/select/expression.ts";
+import {
+  equal,
+  greaterThan,
+  type IdFilter,
+  queryWhenIds,
+} from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { groupsAmong } from "./table.ts";
@@ -43,17 +48,20 @@ export const hasPackageBookingsTx = (
  * rows of one package as one card. An attendee with a package booking and a
  * plain booking, for example after a merge, then shows no hidden member. */
 export const packageDisplaysPart = (
-  groupIds: readonly number[],
+  groupIds: IdFilter,
 ): PagePart<Map<number, PackageDisplay>> => {
-  const ids = [...new Set(groupIds)].filter((id) => id > 0);
+  const ids: IdFilter =
+    "sql" in groupIds
+      ? groupIds
+      : [...new Set(groupIds)].filter((id) => id > 0);
   return projectPageRows(
-    ids.length
-      ? groupsAmong(ids, (group) => equal(group.isPackage, 1)).pick(
-          "id",
-          "hidePackageListings",
-          "name",
-        )
-      : null,
+    queryWhenIds(ids, () =>
+      groupsAmong(ids, (group) => equal(group.isPackage, 1)).pick(
+        "id",
+        "hidePackageListings",
+        "name",
+      ),
+    ),
     (rows) =>
       new Map(
         rows.map(({ id, hidePackageListings, name }) => [

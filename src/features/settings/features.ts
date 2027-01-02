@@ -5,23 +5,22 @@ import {
 } from "#db/admin-features.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { warehouseBlockingOrders } from "#db/stock/reservation-orders.ts";
-import { withAuth } from "#features/auth.ts";
-import { applyFlash } from "#features/csrf.ts";
+import { withAuth } from "#features/auth/index.ts";
 import {
   errorRedirect,
   htmlResponse,
   notFoundResponse,
   redirect,
-} from "#features/response.ts";
-import { formPolicyAt, pageGuardRun } from "#features/route-gates.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
+} from "#features/http/response.ts";
+import { formPolicyAt, pageGuardRun } from "#features/http/route-gates.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
 import { t } from "#i18n";
 import {
   type AdminFeatureDefinition,
   enabledFeaturesWithUsage,
   featureBySlug,
-} from "#shared/admin-features.ts";
-import type { FormParams } from "#shared/form-data.ts";
+} from "#shared/admin/features.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { adminFeaturePage, featureInUseHelp } from "./features.tsx";
 
 const withAdminFeature = (
@@ -56,22 +55,17 @@ const saveFeatureChoice = async (
 export const handleFeatureGet: TypedRouteHandler<
   "GET /admin/features/:slug"
 > = (request, { slug }) =>
-  pageGuardRun("/admin/features/:slug", request, (session) =>
+  pageGuardRun("/admin/features/:slug", request, () =>
     withAdminFeature(slug, async (feature) => {
       const usage = await getAdminFeatureUsage();
       const enabled = enabledFeaturesWithUsage(settingsRead.features, usage)[
         feature.key
       ];
-      const flash = applyFlash(request);
       return htmlResponse(
         adminFeaturePage({
           enabled,
-          error: flash.error,
           feature,
           inUse: usage[feature.key],
-          session,
-          success: flash.success,
-          theme: settingsRead.theme,
           warehouse:
             feature.key === "warehouse" &&
             settingsRead.features.warehouse &&
@@ -86,6 +80,6 @@ export const handleFeatureGet: TypedRouteHandler<
 export const handleFeaturePost: TypedRouteHandler<
   "POST /admin/features/:slug"
 > = (request, { slug }) =>
-  withAuth(request, formPolicyAt("/admin/features/:slug"), (_session, form) =>
+  withAuth(request, formPolicyAt("/admin/features/:slug"), (form) =>
     withAdminFeature(slug, (feature) => saveFeatureChoice(feature, form)),
   );

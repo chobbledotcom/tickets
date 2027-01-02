@@ -15,10 +15,11 @@ import {
   CatalogExportError,
   exportListing,
 } from "#features/catalog-transfer/export.ts";
-import { importCatalog } from "#features/catalog-transfer/import.ts";
 import { t } from "#i18n";
+import { withAdminRole } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import {
+  importCatalogAsOwner,
   importedListing,
   requireEntityImport,
   unwrapExport,
@@ -34,7 +35,7 @@ import { placed } from "#test-utils/sql-text.ts";
 /** Import a listing that asks for a built site and assert the import refuses
  * it with the translated refusal that names the listing. */
 const expectPlanImportRefused = async (name: string): Promise<void> => {
-  const result = await importCatalog({
+  const result = await importCatalogAsOwner({
     kind: "listing",
     listing: {
       assignBuiltSite: true,
@@ -58,13 +59,15 @@ const editorExportCopy = async () => {
     useDefaults: true,
     webhookUrl: "https://example.com/hook",
   });
-  const blob = unwrapExport(await exportListing(source.id, "editor"));
+  const blob = unwrapExport(
+    await withAdminRole("editor", () => exportListing(source.id)),
+  );
   blob.listing.name = "Editor Listing copy";
   return blob;
 };
 
 const importLogisticsListing = async (name: string): Promise<boolean> => {
-  const result = await importCatalog({
+  const result = await importCatalogAsOwner({
     kind: "listing",
     listing: { maxAttendees: 1, name, usesLogistics: true },
     version: 1,
@@ -249,7 +252,7 @@ describeWithEnv(
     for (const [name, arrange, blob, fragment] of REFUSED_IMPORTS) {
       it(name, async () => {
         await arrange();
-        const result = await importCatalog({ ...blob, version: 1 });
+        const result = await importCatalogAsOwner({ ...blob, version: 1 });
         if (result.ok) throw new Error(`${name}: the import was accepted`);
         assertStringIncludes(result.error, fragment);
       });
@@ -299,7 +302,7 @@ describeWithEnv(
     it("refuses package overrides for a non-package group membership", async () => {
       await createTestGroup({ name: "Regular Group" });
       const message = importRefusal(
-        await importCatalog({
+        await importCatalogAsOwner({
           groups: [{ group: "Regular Group", packagePrice: 500, quantity: 3 }],
           kind: "listing",
           listing: { maxAttendees: 1, name: "Joiner", unitPrice: 900 },
@@ -317,7 +320,7 @@ describeWithEnv(
     it("refuses member overrides when importing a non-package group", async () => {
       await createTestListing({ name: "Plain Member", unitPrice: 800 });
       const message = importRefusal(
-        await importCatalog({
+        await importCatalogAsOwner({
           group: { name: "Plain Group" },
           kind: "group",
           members: [
@@ -347,7 +350,9 @@ describeWithEnv(
         slug: "stale-day-price",
         slugIndex: await hmacHash("stale-day-price"),
       });
-      const result = await exportListing(listing.id, "owner");
+      const result = await withAdminRole("owner", () =>
+        exportListing(listing.id),
+      );
       expect(result instanceof CatalogExportError).toBe(true);
       if (result instanceof CatalogExportError) {
         assertStringIncludes(
@@ -359,7 +364,7 @@ describeWithEnv(
 
     it("imports a plain membership in a group that is not a package", async () => {
       const group = await createTestGroup({ name: "Plain Group" });
-      const result = await importCatalog({
+      const result = await importCatalogAsOwner({
         groups: [{ group: "Plain Group" }],
         kind: "listing",
         listing: { maxAttendees: 1, name: "Plain Joiner", unitPrice: 900 },
@@ -387,7 +392,7 @@ describeWithEnv(
           maxPrice: 0,
         }),
       );
-      const result = await importCatalog({
+      const result = await importCatalogAsOwner({
         kind: "listing",
         listing: { maxAttendees: 1, name: "Many Kids" },
         parents: parentNames,
@@ -409,7 +414,7 @@ describeWithEnv(
       const groupNames = await storeThirty("Group", (row) =>
         records.groups.insert(newGroupValues(row)),
       );
-      const result = await importCatalog({
+      const result = await importCatalogAsOwner({
         groups: groupNames.map((group) => ({ group })),
         kind: "listing",
         listing: { maxAttendees: 1, name: "Joins Many" },
@@ -427,7 +432,7 @@ describeWithEnv(
       // no package and let the parent edge through.
       await createTestListing({ name: "Edge Parent" });
       await createTestGroup({ name: "Plain Joiner Group" });
-      const result = await importCatalog({
+      const result = await importCatalogAsOwner({
         groups: [{ group: "Plain Joiner Group" }],
         kind: "listing",
         listing: { maxAttendees: 1, name: "Grouped Kid" },
@@ -451,11 +456,13 @@ describeWithEnv(
       // The editor blob drops the field outright; it does not carry a
       // nullish placeholder for it.
       const editorBlob = unwrapExport(
-        await exportListing(listing.id, "editor"),
+        await withAdminRole("editor", () => exportListing(listing.id)),
       );
       expect(Object.hasOwn(editorBlob.listing, "webhookUrl")).toBe(false);
       // …but staff still round-trip it.
-      const ownerBlob = unwrapExport(await exportListing(listing.id, "owner"));
+      const ownerBlob = unwrapExport(
+        await withAdminRole("owner", () => exportListing(listing.id)),
+      );
       expect(ownerBlob.listing.webhookUrl).toBe("https://example.com/hook");
     });
 

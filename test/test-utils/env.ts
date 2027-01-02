@@ -9,8 +9,8 @@ import {
   processEnvironment,
   setEnvironmentValue,
 } from "#scripts/environment-values.ts";
-import { setSuppressDebugLogs } from "#shared/log-settings.ts";
-import { setSuppressRequestLogs } from "#shared/logger.ts";
+import { setSuppressRequestLogs } from "#shared/logger/index.ts";
+import { setSuppressDebugLogs } from "#shared/logger/settings.ts";
 import { setRethrowErrors, setSkipLoginDelay } from "#shared/test-overrides.ts";
 import { TEST_ENCRYPTION_KEY } from "#test-utils/internal.ts";
 

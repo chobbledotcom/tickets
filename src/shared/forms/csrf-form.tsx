@@ -1,16 +1,12 @@
 // effects: pure
 import { settingsRead } from "#db/settings/read.ts";
 import type { Child } from "#jsx/jsx-runtime.ts";
-import {
-  flashConsumed,
-  getFlash,
-  getFlashFormId,
-} from "#shared/flash-context.ts";
+import { getFlashFormId } from "#shared/flash/context.ts";
 import {
   appendIframeParam,
   getCurrentCsrfToken,
-} from "#shared/request-context.ts";
-import { Flash } from "./flash.tsx";
+} from "#shared/request/context.ts";
+import { requestFlash } from "./flash.tsx";
 
 export const CsrfForm = ({
   action,
@@ -39,9 +35,7 @@ export const CsrfForm = ({
         value={settingsRead.version}
       />
     )}
-    {rest.id && rest.id === getFlashFormId() && !flashConsumed() && (
-      <Flash error={getFlash().error} success={getFlash().success} />
-    )}
+    {rest.id && rest.id === getFlashFormId() && requestFlash()}
     {children}
   </form>
 );

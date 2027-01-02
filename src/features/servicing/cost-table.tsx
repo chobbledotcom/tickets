@@ -1,14 +1,14 @@
 // effects: pure
 
 import { settingsRead } from "#db/settings/read.ts";
-import type { AuthSession } from "#features/auth.ts";
 import { map } from "#fp";
 import { t } from "#i18n";
-import { formatCurrency, toMajorUnits } from "#shared/currency.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
+import { formatCurrency, toMajorUnits } from "#shared/currency/index.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
-import { serviceCostLedgerHref } from "#shared/ledger-links.ts";
+import { serviceCostLedgerHref } from "#shared/ledger/links.ts";
 import { defineTable } from "#shared/tables/definition.ts";
-import { utcToLocalInput } from "#shared/timezone.ts";
+import { utcToLocalInput } from "#shared/timezone/index.ts";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { PriceInput } from "#templates/components/price-input.tsx";
@@ -31,7 +31,6 @@ import {
 type ServicingCostTableContext = {
   eventId: number;
   listingNames: ReadonlyMap<number, string>;
-  session: AuthSession;
 };
 
 type CostRow = {
@@ -43,7 +42,7 @@ type CostRow = {
 
 const costListingDisplay = (
   cost: ServicingCostRecord,
-  { eventId, listingNames, session }: ServicingCostTableContext,
+  { eventId, listingNames }: ServicingCostTableContext,
 ): CostRow => {
   const listingName =
     cost.listingId === null
@@ -52,7 +51,7 @@ const costListingDisplay = (
   return {
     amount: formatCurrency(cost.amount),
     cost,
-    ledgerHref: isOwnerRole(session.adminLevel)
+    ledgerHref: isOwnerRole(currentAdminSurface().adminLevel)
       ? serviceCostLedgerHref(
           eventId,
           cost.listingId,

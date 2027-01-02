@@ -8,9 +8,9 @@ import type { AnswerAggregateRecalculation } from "#db/questions/aggregates.ts";
 import { map } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { adminPath, adminPattern } from "#shared/admin-surface.ts";
+import { adminPath, adminPattern } from "#shared/admin-surface/index.ts";
 import { flatField, flatText } from "#shared/flat-text.ts";
-import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { ORDERED_LISTS } from "#shared/ordered-lists/lists.ts";
 import { RunningTotalsSection } from "#templates/admin/aggregate-owners.tsx";
 import { childEditPage } from "#templates/admin/child-edit-page.tsx";
 import {
@@ -30,7 +30,7 @@ import {
   reorderableListPage,
 } from "#templates/components/reorder-list.tsx";
 import { SelectField } from "#templates/components/select-field.tsx";
-import type { AdminSession, NamedRecord } from "#types";
+import type { NamedRecord } from "#types";
 import { answerTextForm } from "./forms.ts";
 
 /** A question's text on one line: the name its pages show. */
@@ -45,11 +45,7 @@ type QuestionListRow = QuestionLabel & {
   listingNames: string[] | null;
 };
 
-export const adminQuestionsPage = (
-  questions: QuestionListRow[],
-  session: AdminSession,
-  error: string | undefined,
-): string =>
+export const adminQuestionsPage = (questions: QuestionListRow[]): string =>
   reorderableListPage<QuestionListRow>({
     columns: [
       ...parentCountColumns<QuestionListRow>({
@@ -72,11 +68,9 @@ export const adminQuestionsPage = (
       },
     ],
     emptyText: t("questions.no_questions"),
-    error,
     items: questions,
     reorder: ORDERED_LISTS.question.column(),
     route: "questions",
-    session,
     title: t("questions.title"),
   });
 
@@ -96,13 +90,11 @@ const renderAnswerEditPage = childEditPage({
 export const adminAnswerEditPage = (
   question: QuestionWithAnswers,
   answer: Answer,
-  session: AdminSession,
-  error: string | undefined,
   aggregateRecalculation: AnswerAggregateRecalculation,
   modifiers: NamedRecord[],
   modifierId: number | null,
 ): string =>
-  renderAnswerEditPage(question, answer, session, error, {
+  renderAnswerEditPage(question, answer, {
     extraFields: (
       <>
         <label>

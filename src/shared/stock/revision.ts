@@ -1,5 +1,5 @@
 // effects: pure
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { integerAtLeast, parseSignedInt } from "#shared/validation/number.ts";
 
 export const REVISION_FIELD = "revision";

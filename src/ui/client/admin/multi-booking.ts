@@ -1,8 +1,8 @@
 // effects: pure
 /// <reference lib="dom" />
 /// <reference lib="dom.iterable" />
-import { buildEmbedSnippets } from "#shared/embed.ts";
-import { stateCell } from "#shared/fp-cells.ts";
+import { buildEmbedSnippets } from "#shared/embed/index.ts";
+import { stateCell } from "#shared/fp/cells.ts";
 import {
   forEachMatch,
   requiredAttribute,

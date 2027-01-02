@@ -7,16 +7,17 @@
  */
 
 import { hmacHash } from "#crypto/hashing.ts";
-import { datelessGroupRemainingForListingsPart } from "#db/attendees/capacity/groups.ts";
-import { readPage } from "#db/fill-together.ts";
-import { listingLinkParts } from "#db/listing-parents.ts";
+import { primeBookingLinks } from "#db/listing-parents.ts";
 import { getBuiltSiteByRenewalTokenIndex } from "#features/built-sites/db.ts";
-import { notFoundResponse, publicPageResponse } from "#features/response.ts";
-import { formatDateLabel } from "#shared/date-labels.ts";
-import { listingDateToCalendarDate } from "#shared/dates.ts";
+import {
+  notFoundResponse,
+  publicPageResponse,
+} from "#features/http/response.ts";
+import { listingDateToCalendarDate } from "#shared/dates/index.ts";
+import { formatDateLabel } from "#shared/dates/labels.ts";
 import { encodedAfter } from "#shared/encoded-after.ts";
-import { getQualifyingTierListings } from "#shared/renewal-tier.ts";
-import { renewalErrorPage } from "#templates/public/renewal.tsx";
+import { getQualifyingTierListings } from "#shared/renewal/tier.ts";
+import { renewalErrorPage } from "./renewal-templates.tsx";
 import { renderTicketFlow } from "./ticket-submit.ts";
 import { applyNoindex } from "./types.ts";
 
@@ -39,11 +40,7 @@ export const handleRenewal = async (request: Request): Promise<Response> => {
     );
   }
 
-  const ids = tiers.map((tier) => tier.id);
-  const { groupRemaining } = await readPage({
-    groupRemaining: datelessGroupRemainingForListingsPart(ids),
-    ...listingLinkParts(ids),
-  });
+  await primeBookingLinks(tiers);
 
   const deadlineDate = site.readOnlyFrom
     ? listingDateToCalendarDate(site.readOnlyFrom)
@@ -51,7 +48,6 @@ export const handleRenewal = async (request: Request): Promise<Response> => {
 
   return applyNoindex(
     await renderTicketFlow(request, [], {
-      groupRemaining,
       overrides: {
         actionUrl: renewalActionUrl(token),
         groupDescription: deadlineDate

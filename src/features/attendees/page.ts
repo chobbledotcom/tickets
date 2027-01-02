@@ -32,11 +32,10 @@ import {
 import { AttendeeLogisticsPanel } from "#features/logistics/attendee-tab-template.tsx";
 import { refundReferenceProblemMessage } from "#features/refunds/readiness-problem.ts";
 import type { PaymentWorkStatus } from "#payment/admit-move.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
-import { adminRecordPath } from "#shared/admin-surface.ts";
-import { getEffectiveDomain } from "#shared/config.ts";
+import { adminRecordPath } from "#shared/admin-surface/index.ts";
 import { withReturnUrl } from "#shared/return-url-field.tsx";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { isOwnerRole } from "#types";
 import { AttendeeFormPanel } from "./form.tsx";
 import { bookingsFromExisting } from "./form-dates.ts";
@@ -97,16 +96,15 @@ const actionWhen =
     action: AttendeeActionName,
     allowed: ActionVisibility = alwaysAllow,
   ): ActionVisibility =>
-  (entity, session) =>
-    attendeeActions[action].isAvailable(hasBooking(entity)) &&
-    allowed(entity, session);
+  (entity) =>
+    attendeeActions[action].isAvailable(hasBooking(entity)) && allowed(entity);
 
 /** Show an owner action for one named durable payment state. The owner gate
  * comes from the action's destination. This keeps only the state check. */
 const ownerPaymentStatusWhen =
   (status: PaymentWorkStatus, allowed: ActionVisibility): ActionVisibility =>
-  (entity, _session) =>
-    entity.paymentMove.work.status === status && allowed(entity, _session);
+  (entity) =>
+    entity.paymentMove.work.status === status && allowed(entity);
 
 /** Gate an attendee route on its action scope and durable payment state. */
 const ownerPaymentWhen = (
@@ -186,14 +184,12 @@ const ATTENDEE_ACTIONS: readonly ActionDef<ActionCustomer>[] = [
 
 const editPanel = twoStagePanelPart({
   render: (data: AttendeeFormTemplateData) => AttendeeFormPanel({ data }),
-  stage1: async (id: number) => {
-    const key = await requireRequestPrivateKey();
-    return combinePageParts({
+  stage1: (id: number) =>
+    combinePageParts({
       listings: allListingsPart(),
       paths: packagePathsPart(),
-      selection: questionsForAttendeePart(id, key),
-    });
-  },
+      selection: questionsForAttendeePart(id),
+    }),
   stage2: (
     entity: CustomerMoneyRecord,
     ctx,
@@ -223,21 +219,18 @@ const editPanel = twoStagePanelPart({
 
 const overviewPanel = postPanelPart(
   attendeeOverviewPart,
-  (details, entity: CustomerMoneyRecord, ctx) => {
+  (details, entity: CustomerMoneyRecord) => {
     const { attendee, existing, bookedListings, invoices, paymentReferences } =
       entity;
     return AttendeeOverviewRecordSheet({
       ...details,
       attendee,
       bookings: bookingsFromExisting(existing, bookedListings),
-      isOwner: isOwnerRole(ctx.session.adminLevel),
       paymentRefresh: paymentRefreshControl(attendee.id, paymentReferences),
       ...attendeeSummaryRows({
-        allowedDomain: getEffectiveDomain(),
         attendee,
         hasRealLine: hasBooking(entity),
         invoices,
-        phonePrefix: settingsRead.phonePrefix,
       }),
     });
   },
@@ -298,7 +291,7 @@ export const attendeePage: EntityPage<CustomerMoneyRecord> = defineEntityPage({
       labelKey: "entity.tab.ledger",
       ...postPanelPart(attendeeLedgerPart, AttendeeLedgerPanel),
       slug: "ledger",
-      visibleWhen: (session) => isOwnerRole(session.adminLevel),
+      visibleWhen: () => isOwnerRole(currentAdminSurface().adminLevel),
     },
     {
       labelKey: "entity.tab.activity",

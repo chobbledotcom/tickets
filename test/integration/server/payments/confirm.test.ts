@@ -32,7 +32,7 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
   describe("ticket purchase confirmation", () => {
     it("an unsigned session for an unknown listing is ignored without refunding", async () => {
       const { spy } = await import("@std/testing/mock");
-      const { stripeApi } = await import("#shared/stripe.ts");
+      const { stripeApi } = await import("#shared/stripe/index.ts");
       await setupStripe();
 
       await withMocks(

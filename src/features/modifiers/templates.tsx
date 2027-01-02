@@ -4,7 +4,7 @@ import {
   EmbeddedAccountStatementSection,
 } from "#features/ledger/statement.tsx";
 import { t } from "#i18n";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { editPanel } from "#templates/admin/admin-page.tsx";
 import { RunningTotalsSection } from "#templates/admin/aggregate-owners.tsx";
@@ -17,7 +17,6 @@ import {
   groupedRecordFields,
 } from "#templates/admin/resource-pages.tsx";
 import { adminSaveFormComponent } from "#templates/components/admin-form.tsx";
-import type { SurfaceViewer } from "#templates/components/surface-link.tsx";
 import { fieldsToBoxes } from "#templates/fields/record-fields.ts";
 import type { Modifier } from "#types";
 import {
@@ -175,14 +174,12 @@ export const ModifierEditPanel = ({
   ledger,
   links,
   modifier,
-  surface,
   values,
 }: ModifierValuesProps & {
   answerLinks: AnswerLinks | null;
   error?: string;
   ledger?: AccountLedgerData;
   links: ScopeLinks | null;
-  surface: SurfaceViewer;
 }): JSX.Element =>
   editPanel(error)(
     <>
@@ -195,7 +192,6 @@ export const ModifierEditPanel = ({
         currentValue={modifier.totalRevenue}
         destination="modifierRevenue"
         id={modifier.id}
-        surface={surface}
       />
       {ledger && <ModifierLedgerSection ledger={ledger} />}
       {links && <ScopeLinksForm links={links} modifier={modifier} />}

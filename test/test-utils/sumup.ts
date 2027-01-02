@@ -10,14 +10,14 @@ import {
   setSumupCheckoutId,
   storeSumupCheckout,
 } from "#db/sumup-checkouts.ts";
+import { assembleCheckoutMetadata } from "#payment/helpers.ts";
+import type { CheckoutIntent } from "#payment/index.ts";
 import type { ProviderRead } from "#payment/provider-read.ts";
-import { priceCheckout } from "#shared/checkout-pricing.ts";
+import { priceCheckout } from "#shared/checkout/pricing.ts";
 import { setEffectiveDomainForTest } from "#shared/config.ts";
-import { assembleCheckoutMetadata } from "#shared/payment-helpers.ts";
-import type { CheckoutIntent } from "#shared/payments.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { sumupApi } from "#shared/sumup.ts";
-import type { SumupCheckout } from "#shared/sumup-observation.ts";
+import { sumupApi } from "#shared/sumup/index.ts";
+import type { SumupCheckout } from "#shared/sumup/observation.ts";
 import { tableRowCount } from "#test-utils/db/migration-test-helpers.ts";
 import { createTestDb, resetDb } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";

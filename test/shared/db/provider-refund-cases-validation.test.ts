@@ -17,7 +17,6 @@ import {
   markRefundObservationDue,
 } from "#payment/refund-authority.ts";
 import { markRefundProviderConflict } from "#payment/refund-authority-choice.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { historicalPaymentReferenceStorage } from "#test-utils/historical-payment-references.ts";
 import {
@@ -26,6 +25,7 @@ import {
   readyRefundTestState,
 } from "#test-utils/provider-refund-cases.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
+import { withTestSession } from "#test-utils/session.ts";
 
 type CorruptibleCaseColumn =
   | "capability"
@@ -101,11 +101,8 @@ const expectDetailFailure = (
   value: number | string,
   message: string,
 ): Promise<void> =>
-  expectCorruptCaseFailure(
-    column,
-    value,
-    message,
-    async (id) => await loadProviderRefundCase(id, await getTestPrivateKey()),
+  expectCorruptCaseFailure(column, value, message, (id) =>
+    withTestSession(() => loadProviderRefundCase(id)),
   );
 
 describeWithEnv("provider refund case validation", { db: true }, () => {
@@ -226,7 +223,7 @@ describeWithEnv("provider refund case validation", { db: true }, () => {
     await corruptCase(id, "reference_index", old.index);
 
     await expect(
-      loadProviderRefundCase(id, await getTestPrivateKey()),
+      withTestSession(() => loadProviderRefundCase(id)),
     ).rejects.toThrow("Payment charge reference is not provider-qualified");
   });
 
@@ -240,7 +237,7 @@ describeWithEnv("provider refund case validation", { db: true }, () => {
     await corruptCase(id, "provider_reference", wrong.encrypted);
 
     await expect(
-      loadProviderRefundCase(id, await getTestPrivateKey()),
+      withTestSession(() => loadProviderRefundCase(id)),
     ).rejects.toThrow(
       "Payment charge reference does not match its blind index",
     );
@@ -251,20 +248,18 @@ describeWithEnv("provider refund case validation", { db: true }, () => {
     await corruptCase(id, "reference_index", "not-the-reference-index");
 
     await expect(
-      loadProviderRefundCase(id, await getTestPrivateKey()),
+      withTestSession(() => loadProviderRefundCase(id)),
     ).rejects.toThrow(
       "Payment charge reference does not match its blind index",
     );
   });
 
   it("treats malformed detail ids as absent", async () => {
-    const privateKey = await getTestPrivateKey();
-    expect(await loadProviderRefundCase(0, privateKey)).toBeNull();
-    expect(await loadProviderRefundCase(Number.NaN, privateKey)).toBeNull();
+    expect(await loadProviderRefundCase(0)).toBeNull();
+    expect(await loadProviderRefundCase(Number.NaN)).toBeNull();
   });
 
   it("rejects malformed resolution identities before querying", async () => {
-    const privateKey = await getTestPrivateKey();
     for (const input of [
       { id: 0, revision: 1 },
       { id: Number.NaN, revision: 1 },
@@ -276,7 +271,6 @@ describeWithEnv("provider refund case validation", { db: true }, () => {
           ...input,
           activityMessage: "Invalid refund case identity",
           choice: "provider_confirmed_returned",
-          privateKey,
         }),
       ).rejects.toThrow(
         "Refund-case id and revision must be positive safe integers",
@@ -290,7 +284,6 @@ describeWithEnv("provider refund case validation", { db: true }, () => {
         activityMessage: " ",
         choice: "provider_confirmed_returned",
         id: 1,
-        privateKey: await getTestPrivateKey(),
         revision: 1,
       }),
     ).rejects.toThrow("Refund-case activity message must not be empty");
@@ -301,13 +294,14 @@ describeWithEnv("provider refund case validation", { db: true }, () => {
     await corruptCase(id, "refunded_amount", -1);
 
     await expect(
-      resolveProviderRefundCase({
-        activityMessage: "Invalid returned money",
-        choice: "provider_confirmed_returned",
-        id,
-        privateKey: await getTestPrivateKey(),
-        revision: 1,
-      }),
+      withTestSession(() =>
+        resolveProviderRefundCase({
+          activityMessage: "Invalid returned money",
+          choice: "provider_confirmed_returned",
+          id,
+          revision: 1,
+        }),
+      ),
     ).rejects.toThrow("payment_charges refunded money is invalid");
   });
 
@@ -327,17 +321,17 @@ describeWithEnv("provider refund case validation", { db: true }, () => {
         31,
       ),
     );
-    const privateKey = await getTestPrivateKey();
 
     for (const id of [ready, retired]) {
       expect(
-        await resolveProviderRefundCase({
-          activityMessage: "Choice does not apply",
-          choice: "provider_confirmed_not_sent",
-          id,
-          privateKey,
-          revision: 1,
-        }),
+        await withTestSession(() =>
+          resolveProviderRefundCase({
+            activityMessage: "Choice does not apply",
+            choice: "provider_confirmed_not_sent",
+            id,
+            revision: 1,
+          }),
+        ),
       ).toBe("changed");
     }
   });
@@ -355,22 +349,24 @@ describeWithEnv("provider refund case validation", { db: true }, () => {
         },
       ),
     );
-    const privateKey = await getTestPrivateKey();
-    const before = await loadProviderRefundCase(id, privateKey);
+    const before = await withTestSession(() => loadProviderRefundCase(id));
 
     expect(before).toMatchObject({
       choices: ["provider_confirmed_not_sent"],
       state: "needs_owner_choice",
     });
     expect(
-      await resolveProviderRefundCase({
-        activityMessage: "Crafted refund choice",
-        choice: "provider_confirmed_returned",
-        id,
-        privateKey,
-        revision: 1,
-      }),
+      await withTestSession(() =>
+        resolveProviderRefundCase({
+          activityMessage: "Crafted refund choice",
+          choice: "provider_confirmed_returned",
+          id,
+          revision: 1,
+        }),
+      ),
     ).toBe("changed");
-    expect(await loadProviderRefundCase(id, privateKey)).toEqual(before);
+    expect(await withTestSession(() => loadProviderRefundCase(id))).toEqual(
+      before,
+    );
   });
 });

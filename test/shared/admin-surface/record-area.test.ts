@@ -6,7 +6,7 @@ import {
   imageWrites,
   recordArea,
 } from "#shared/admin-surface/record-area.ts";
-import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { ORDERED_LISTS } from "#shared/ordered-lists/lists.ts";
 
 const STAFF = ["owner", "manager"] as const;
 const OWNER = ["owner"] as const;

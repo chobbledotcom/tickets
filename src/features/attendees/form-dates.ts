@@ -9,16 +9,16 @@
  * attendee page shows.
  */
 
-import type { ListingAttendeeRow } from "#db/attendee-types.ts";
-import type { ExistingLine } from "#db/attendees/atomic-update.ts";
-import type { BookedListingMeta } from "#db/attendees/page-read.ts";
-import { mapNotNullish, requiredMapValue } from "#fp";
 import {
   type BookingPeriod,
   resolveBookingTimings,
   type SharedDates,
-} from "#shared/booking-timing.ts";
-import { countsPerDate } from "#shared/capacity-rules.ts";
+} from "#booking/timing.ts";
+import type { ListingAttendeeRow } from "#db/attendee-types.ts";
+import type { ExistingLine } from "#db/attendees/atomic-update.ts";
+import type { BookedListingMeta } from "#db/attendees/page-read.ts";
+import { mapNotNullish, requiredMapValue } from "#fp";
+import { countsPerDate } from "#shared/capacity/rules.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
 import type { ListingType } from "#types";
 

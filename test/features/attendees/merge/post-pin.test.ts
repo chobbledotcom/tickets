@@ -8,9 +8,9 @@ import { contactHash, forgetContact } from "#db/contact-preferences.ts";
 import { sql } from "#db/sql.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { mergePair, submitMerge } from "#test-utils/attendees/merge.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { attendeePiiOf } from "#test-utils/db-helpers/attendee-payments.ts";
+import { withTestSession } from "#test-utils/session.ts";
 import type { Attendee } from "#types";
 
 /** Pin an attendee at the given coordinates through the real edit path. */
@@ -25,9 +25,9 @@ const pinAttendee = async (
 const piiOfToken = async (token: string) => {
   const [row] = await getAttendeesByTokens([token]);
   if (!row) throw new Error("The merged attendee's token no longer resolves");
-  return decryptPiiBlob(row.pii_blob, await getTestPrivateKey(), {
-    paidListing: true,
-  });
+  return withTestSession(() =>
+    decryptPiiBlob(row.pii_blob, { paidListing: true }),
+  );
 };
 
 /** The number of contact records stored for one contact hash. */

@@ -8,7 +8,7 @@ import { listingGroups } from "#db/groups/table.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { t } from "#i18n";
-import { sitePlanMemberError } from "#shared/package-membership.ts";
+import { sitePlanMemberError } from "#shared/packages/membership.ts";
 import { expectErrorFlash } from "#test-utils/assertions/redirect.ts";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

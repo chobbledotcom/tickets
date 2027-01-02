@@ -7,7 +7,7 @@ import {
   type RefundAuthorityReceipt,
   recordProviderRefunds,
   requestProviderRefund,
-} from "#shared/provider-refunds.ts";
+} from "#shared/provider-refunds/index.ts";
 import { refundReadyCandidate } from "#test/features/refunds/provider/dispatch-helpers.ts";
 import {
   candidateWithReferences,

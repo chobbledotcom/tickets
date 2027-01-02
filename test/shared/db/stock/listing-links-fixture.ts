@@ -7,7 +7,7 @@ import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { itemListingLinks } from "#db/stock/item-listings.ts";
 import { t } from "#i18n";
-import { performListingDelete } from "#shared/listings-actions.ts";
+import { performListingDelete } from "#shared/listings/actions.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { errorResult, okResult } from "#shared/result.ts";
 import { testListingInput } from "#test-utils/factories.ts";

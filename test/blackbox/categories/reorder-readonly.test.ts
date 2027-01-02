@@ -8,16 +8,16 @@ import { createClient } from "@libsql/client";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { requireValue } from "#shared/required-value.ts";
+import { openShop } from "#test/blackbox/seed.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { withEnv } from "#test-utils/env.ts";
 import {
   CATEGORIES,
   makeCategory,
   NEW_CATEGORY,
   setListingsMode,
   shopWithListing,
-} from "#test/blackbox/categories/support.ts";
-import { openShop } from "#test/blackbox/seed.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { withEnv } from "#test-utils/env.ts";
+} from "./support.ts";
 
 /** Simulate another edge isolate inserting a category directly into the shared
  *  database without clearing this isolate's in-memory row cache. */

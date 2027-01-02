@@ -6,19 +6,20 @@ import { readPart } from "#db/fill-together.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
-import { type AuthSession, withAuth } from "#features/auth.ts";
+import { withAuth } from "#features/auth/index.ts";
 import { externalLinkReference } from "#features/external-sources/api-schema.ts";
 import { externalIdHeldRefusal } from "#features/external-sources/db.ts";
 import { holderOfExternalIdOrNull } from "#features/external-sources/new-record-link.ts";
-import { jsonResponse } from "#features/response.ts";
-import type { RouteHandlerFn } from "#features/router.ts";
+import { jsonResponse } from "#features/http/response.ts";
+import type { RouteHandlerFn } from "#features/http/router.ts";
 import { mapById } from "#fp";
 import {
   itemTargetOf,
   type WireItem,
   wireItemTargets,
-} from "#shared/admin-api-item-links.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api/item-links.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import type { ItemLinkTarget } from "#shared/item-links/target.ts";
 import type { Refusal } from "#shared/param-faults.ts";
 import { requireValue } from "#shared/required-value.ts";
@@ -32,7 +33,6 @@ import {
 import { apiFailureResponse } from "#shared/rest/record-failure.ts";
 import { featureOffMessage } from "#shared/rest/resource-feature.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
-import type { AdminSession } from "#types";
 import {
   type CreateReviewBody,
   createReviewInput,
@@ -105,9 +105,8 @@ const existingExternalReviewResponse = (link: {
 const withExternalLink = (
   input: ReviewInput,
   link: { readonly externalId: string; readonly sourceId: number },
-  session?: AdminSession,
 ): Result<ReviewInput> => {
-  if (session?.adminLevel !== "owner") {
+  if (currentAdminSurface().adminLevel !== "owner") {
     return errorResult(
       "Only the owner can link a review to an external source.",
     );
@@ -121,7 +120,6 @@ const withExternalLink = (
 const inputForCreate = (
   body: CreateReviewBody,
   _existing: null,
-  session?: AdminSession,
 ): Result<ReviewInput, Refusal> => {
   const input = createReviewInput(body, targetsOf(body.items));
   const link = externalLinkReference({
@@ -131,14 +129,11 @@ const inputForCreate = (
   if (!link.ok) return link;
   return link.value === undefined
     ? okResult(input)
-    : withExternalLink(input, link.value, session);
+    : withExternalLink(input, link.value);
 };
 
-const createOrReplayReview = async (
-  input: ReviewInput,
-  session: AuthSession,
-): Promise<Response> => {
-  const verdict = await reviewRecord.create(input, undefined, { session });
+const createOrReplayReview = async (input: ReviewInput): Promise<Response> => {
+  const verdict = await reviewRecord.create(input);
   if (verdict.kind === "written") return respondWithReview(verdict.row, 201);
   const recovered = input.externalLink
     ? await existingExternalReviewResponse(input.externalLink)
@@ -147,21 +142,18 @@ const createOrReplayReview = async (
 };
 
 const handleCreateReview: RouteHandlerFn = (request) =>
-  withAuth(request, recordJsonPolicy(reviewRecord.list), (session, rawBody) =>
+  withAuth(request, recordJsonPolicy(reviewRecord.list), (rawBody) =>
     answerParsed(
       parseApiBody(ADMIN_API_RESOURCES.reviews.createBodySchema, rawBody),
-      (body) =>
-        answerParsed(inputForCreate(body, null, session), (input) =>
-          createOrReplayReview(input, session),
-        ),
+      (body) => answerParsed(inputForCreate(body, null), createOrReplayReview),
     ),
   );
 
 const standardReviewRoutes = recordApi(reviewRecord, {
   hydrate: reviewHydration,
-  listExtras: ({ adminLevel }) =>
+  listExtras: () =>
     reviewListExtras(
-      adminLevel === "owner",
+      currentAdminSurface().adminLevel === "owner",
       settingsRead.features.externalSources,
     ),
   stripKeys: STRIP_KEYS,

@@ -3,7 +3,7 @@
  *  derive from this one list. So do the API check and read, the form read,
  *  and the catalogue transfer. The listing pages keep their own form. */
 
-import { VALID_DAY_NAMES } from "#shared/day-names.ts";
+import { VALID_DAY_NAMES } from "#shared/dates/day-names.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import type {
   FieldSpecs,

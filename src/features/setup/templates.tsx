@@ -11,7 +11,7 @@ import {
   isValidCountry,
 } from "#shared/countries.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
-import { Flash } from "#shared/forms/flash.tsx";
+import { Flash, requestFlash } from "#shared/forms/flash.tsx";
 import { savedFormValue } from "#shared/forms/saved-data.ts";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";
 import { SuccessCompletePage } from "#templates/components/success-complete-page.tsx";
@@ -86,7 +86,7 @@ export const AuthFormPage = ({
         <ProseHeading heading={heading}>
           <p>{intro}</p>
         </ProseHeading>
-        <Flash error={error} />
+        {error ? <Flash error={error} /> : requestFlash()}
         <Raw html={formHtml} />
         {children}
       </CsrfForm>

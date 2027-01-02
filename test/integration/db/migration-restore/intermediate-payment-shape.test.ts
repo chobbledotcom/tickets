@@ -18,14 +18,14 @@ import { createTableSql } from "#db/migrations/schema-sql.ts";
 import { verifyCurrentAppSchema } from "#db/migrations/schema-sync.ts";
 import { initDb, invalidateInitDbCache } from "#db/migrations.ts";
 import { sql } from "#db/sql.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { appliedMigrationIds } from "#test-utils/migrations.ts";
 import {
   markAppliedThrough,
   markSchemaMarkersStale,
   restoreSchemaBeforeMigrations,
   tableColumns,
-} from "#test/integration/db/migration-restore/helpers.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { appliedMigrationIds } from "#test-utils/migrations.ts";
+} from "./helpers.ts";
 
 const MIGRATIONS = await loadMigrations();
 

@@ -4,9 +4,9 @@ import {
   type LedgerNames,
   type LedgerPageData,
 } from "#features/ledger/templates.tsx";
-import type { AttendeeLinkRefs } from "#shared/attendee-links.ts";
+import type { AttendeeLinkRefs } from "#shared/attendees/links.ts";
 import { minorUnits, type Transfer } from "#shared/ledger/types.ts";
-import { OWNER_SESSION } from "#test-utils/admin-page-test.ts";
+import { withOwnerRole } from "#test-utils/admin-page-test.ts";
 import { makeTransfer } from "#test-utils/transfer-factory.ts";
 
 /** Attendee link lookups for the rows a rendering test names, defaulting each
@@ -69,7 +69,7 @@ export const renderLedger = (
     transfers,
     truncated: false,
   };
-  return adminLedgerPage(data, OWNER_SESSION);
+  return withOwnerRole(() => adminLedgerPage(data));
 };
 
 /** Rows from the Money table, excluding unrelated page tables. */

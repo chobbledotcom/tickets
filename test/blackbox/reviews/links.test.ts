@@ -3,12 +3,6 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import {
-  addLinkedReview,
-  fields,
-  linkedProduct,
-  withReviews,
-} from "#test/blackbox/reviews/support.ts";
 import { followed } from "#test/blackbox/settings.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -22,6 +16,12 @@ import {
   createTestSitePage,
 } from "#test-utils/db-helpers/misc.ts";
 import { setReviewsPageEnabled } from "#test-utils/settings.ts";
+import {
+  addLinkedReview,
+  fields,
+  linkedProduct,
+  withReviews,
+} from "./support.ts";
 
 const reviewUrl = (kind: string): string =>
   `https://example.com/reviews/${kind}`;

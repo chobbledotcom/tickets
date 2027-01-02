@@ -3,7 +3,7 @@ import { describe, it } from "@std/testing/bdd";
 import { withPaidBookingMetadata } from "#booking/place-order.ts";
 import type { ChildAllocation } from "#db/attendee-types.ts";
 import { parseQuantityPrefill } from "#features/public/ticket-submit.ts";
-import type { CheckoutIntent } from "#shared/payments.ts";
+import type { CheckoutIntent } from "#payment/index.ts";
 import { resolved } from "#test-utils/booking-model-fixtures.ts";
 
 const intent: CheckoutIntent = {

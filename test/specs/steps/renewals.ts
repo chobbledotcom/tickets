@@ -1,8 +1,7 @@
 import { expect } from "@std/expect";
 import { attendeeAccount } from "#accounting/accounts.ts";
 import { transfersByAccount } from "#accounting/queries.ts";
-import { minorUnits } from "#test/specs/support/money.ts";
-import { legsOfKind } from "#test/specs/support/money-reads.ts";
+import { legsOfKind, minorUnits } from "#test/specs/support/money-reads.ts";
 import {
   stripeRenews,
   subscriberOn,

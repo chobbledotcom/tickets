@@ -10,20 +10,19 @@
  * details/summary disclosure.
  */
 
+import type { BookingPeriod } from "#booking/timing.ts";
 import type { BookedAnswer } from "#db/question-types.ts";
 import type { BookingStock } from "#db/stock/booking-stock.ts";
 import { stockBookingId } from "#features/stock/booking-link.ts";
 import { compact, groupToMap, sumOf } from "#fp";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
-import type { BookingPeriod } from "#shared/booking-timing.ts";
 import {
   formatRecordBookingRange,
   formatRecordDate,
-} from "#shared/date-labels.ts";
+} from "#shared/dates/labels.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
-import { type AnswerRow, answerRows } from "#templates/admin/answer-rows.ts";
 import { noQuantityIndicator } from "#templates/attendee-table/status.tsx";
 import { Badge } from "#templates/components/badge.tsx";
 import { KeyValueList, Panel } from "#templates/components/dashboard.tsx";
@@ -35,6 +34,7 @@ import {
   statusColumn,
   translatedTableColumn,
 } from "#templates/components/translated-table-column.ts";
+import { type AnswerRow, answerRows } from "./answer-rows.ts";
 import type { AttendeeBooking } from "./form-dates.ts";
 import type { LineAnswerRow } from "./line-answers.ts";
 import type { PreviousBooking } from "./page.tsx";

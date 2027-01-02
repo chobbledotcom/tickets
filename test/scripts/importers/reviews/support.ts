@@ -4,7 +4,7 @@ import type {
   ReviewOptions,
 } from "#scripts/importers/reviews/flags.ts";
 import { runReviewImport } from "#scripts/importers/reviews/import.ts";
-import type { AdminApiTransport } from "#shared/admin-api-client.ts";
+import type { AdminApiTransport } from "#shared/admin-api/client.ts";
 import {
   answer,
   type Routes,

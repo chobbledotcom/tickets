@@ -7,12 +7,12 @@ import {
   adminApiList,
   adminApiListWithSchema,
   adminApiWrite,
-} from "#shared/admin-api-client.ts";
+} from "#shared/admin-api/client.ts";
 import {
   ADMIN_API_RESOURCES,
   type AdminApiAttribute,
   type GroupRowSchema,
-} from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api/resources.ts";
 import { matchKey } from "#shared/keys.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {

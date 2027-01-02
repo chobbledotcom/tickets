@@ -5,7 +5,7 @@
 import * as v from "valibot";
 import type { AdminApiExternalSourceLink } from "#features/external-sources/api-schema.ts";
 import type { SiteSource } from "#scripts/importers/site.ts";
-import type { AdminApiTransport } from "#shared/admin-api-client.ts";
+import type { AdminApiTransport } from "#shared/admin-api/client.ts";
 import type { ItemLinkTarget } from "#shared/item-links/target.ts";
 import { parseDateString } from "#shared/validation/date-string.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";

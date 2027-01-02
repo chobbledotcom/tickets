@@ -11,7 +11,7 @@ import * as v from "valibot";
 import {
   type TicketCacheEntry,
   TicketCachePageSchema,
-} from "#shared/ticket-cache.ts";
+} from "#shared/tickets/cache.ts";
 import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
 import { expectPrivateJson } from "#test/blackbox/headers.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";

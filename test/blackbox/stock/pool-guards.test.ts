@@ -1,13 +1,9 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
-import { errorOf, stockRoomWithListing } from "#test/blackbox/stock/items.ts";
-import {
-  addPool,
-  linkPoolListing,
-  POOLS_PATH,
-} from "#test/blackbox/stock/pools.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { errorOf, stockRoomWithListing } from "./items.ts";
+import { addPool, linkPoolListing, POOLS_PATH } from "./pools.ts";
 
 describeWithEnv("pool links on listing deletion", { db: true }, () => {
   it("protects only the linked listing when Warehouse is off, even for an empty pool", async () => {

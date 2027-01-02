@@ -12,10 +12,10 @@ import {
   defineAdminRoutes,
   recordRoutes,
 } from "#features/admin/route-tables.ts";
-import { htmlResponse } from "#features/response.ts";
-import { authPageAt, featureRoutes } from "#features/route-gates.ts";
-import { adminPath } from "#shared/admin-surface.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import { htmlResponse } from "#features/http/response.ts";
+import { authPageAt, featureRoutes } from "#features/http/route-gates.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { formInput } from "#shared/rest/field-reads.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { selectedIdsFromForm } from "#shared/selected-ids.ts";
@@ -45,9 +45,9 @@ const pages = recordPages(logisticsAgentRecord, {
     return { persist: (tx, id) => agentUsers.setIdsTx(tx, id, userIds) };
   },
   form: getLogisticsAgentForm(),
-  renderCreateError: async (session, form, error) =>
+  renderCreateError: async (form, error) =>
     htmlResponse(
-      adminLogisticsAgentsPage(session, await logisticsAgentRecord.getAll(), {
+      adminLogisticsAgentsPage(await logisticsAgentRecord.getAll(), {
         error,
         values: form,
       }),
@@ -60,16 +60,15 @@ const pages = recordPages(logisticsAgentRecord, {
   updateSavePath: (id) => adminPath("logisticsAgent", { id }),
 });
 
-const handleLogisticsAgentsGet = authPageAt(LOGISTICS_PATH)(async (session) =>
-  adminLogisticsAgentsPage(session, await logisticsAgentRecord.getAll()),
+const handleLogisticsAgentsGet = authPageAt(LOGISTICS_PATH)(async () =>
+  adminLogisticsAgentsPage(await logisticsAgentRecord.getAll()),
 );
 
-const handleLogisticsRunSheetGet = authPageAt(LOGISTICS_RUN_SHEET_PATH)(
-  (session) =>
-    adminLogisticsRunSheetPage(session, settingsRead.theme, {
-      logisticsRunSheetBody: settingsRead.logisticsRunSheetBody,
-      logisticsRunSheetHeading: settingsRead.logisticsRunSheetHeading,
-    }),
+const handleLogisticsRunSheetGet = authPageAt(LOGISTICS_RUN_SHEET_PATH)(() =>
+  adminLogisticsRunSheetPage({
+    logisticsRunSheetBody: settingsRead.logisticsRunSheetBody,
+    logisticsRunSheetHeading: settingsRead.logisticsRunSheetHeading,
+  }),
 );
 
 /** Logistics settings and agent routes. */

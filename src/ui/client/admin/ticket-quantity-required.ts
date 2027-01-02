@@ -9,7 +9,7 @@
  * Fails open: if anything unexpected happens the form is allowed through and
  * the server-side validation handles it. */
 import { sumOf } from "#fp";
-import { stateCell } from "#shared/fp-cells.ts";
+import { stateCell } from "#shared/fp/cells.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import {
   enhanceAll,

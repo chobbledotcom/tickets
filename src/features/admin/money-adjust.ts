@@ -10,9 +10,9 @@
  */
 
 import { logActivity } from "#db/activity-log.ts";
-import { createIdEntityHandler } from "#features/entity.ts";
-import { errorRedirect, redirect } from "#features/response.ts";
-import { formGuardAt } from "#features/route-gates.ts";
+import { createIdEntityHandler } from "#features/http/entity.ts";
+import { errorRedirect, redirect } from "#features/http/response.ts";
+import { formGuardAt } from "#features/http/route-gates.ts";
 import { t } from "#i18n";
 import { parseSignedMinorUnits } from "#shared/validation/money.ts";
 
@@ -41,7 +41,7 @@ export const makeMoneyAdjustHandler = <Entity>(
 ): ((request: Request, id: number) => Promise<Response>) => {
   const route = createIdEntityHandler<Entity>(config.load)(
     formGuardAt(config.pattern),
-  )(async (entity, _session, form, _request, { id }) => {
+  )(async (entity, form, _request, { id }) => {
     const target = parseSignedMinorUnits(form.getString(config.field));
     if (target === null) {
       return errorRedirect(config.editPath(id), t("fields.validation.amount"));

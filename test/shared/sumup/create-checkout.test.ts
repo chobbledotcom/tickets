@@ -6,9 +6,9 @@ import {
   getSealedSumupCheckout,
   openSumupCheckout,
 } from "#db/sumup-checkouts.ts";
+import type { ModifierSpec } from "#payment/index.ts";
 import { providerDetail, transportError } from "#payment/transport-error.ts";
-import type { ModifierSpec } from "#shared/payments.ts";
-import { sumupApi } from "#shared/sumup.ts";
+import { sumupApi } from "#shared/sumup/index.ts";
 import {
   expectClosedCheckoutFailure,
   expectSameThrown,
@@ -80,9 +80,7 @@ describe("sumup createCheckout", () => {
     settings.setForTest({ sumup_merchant_code: "" });
     const client = makeSumupClient({ create: () => Promise.resolve({}) });
     await withSumupClient(client, async () => {
-      expect(
-        await sumupApi.createCheckout(intent, "http://localhost"),
-      ).toBeNull();
+      expect(await sumupApi.createCheckout(intent)).toBeNull();
     });
   });
 
@@ -92,7 +90,7 @@ describe("sumup createCheckout", () => {
       url: "https://pay.sumup.com/x",
     });
     await withSumupClient(capture.client, async () => {
-      const result = await sumupApi.createCheckout(intent, "http://localhost");
+      const result = await sumupApi.createCheckout(intent);
       expect(result).not.toBeNull();
       expect(result!.url).toBe("https://pay.sumup.com/x");
       // 2 tickets * 1000 minor units = 2000 minor => 20 major units
@@ -127,22 +125,19 @@ describe("sumup createCheckout", () => {
       url: "https://pay.sumup.com/multi",
     });
     await withSumupClient(capture.client, async () => {
-      await sumupApi.createCheckout(
-        {
-          ...intent,
-          items: [
-            ...intent.items,
-            {
-              listingId: 2,
-              name: "Gala",
-              quantity: 3,
-              slug: "gala",
-              unitPrice: 500,
-            },
-          ],
-        },
-        "http://localhost",
-      );
+      await sumupApi.createCheckout({
+        ...intent,
+        items: [
+          ...intent.items,
+          {
+            listingId: 2,
+            name: "Gala",
+            quantity: 3,
+            slug: "gala",
+            unitPrice: 500,
+          },
+        ],
+      });
       // 2 tickets on the first listing + 3 on the second = 5 tickets: the
       // mixed order keeps the plain Tickets label with the ticket count.
       expect(capture.sent().description).toBe("Items (x5)");
@@ -155,13 +150,10 @@ describe("sumup createCheckout", () => {
       url: "https://pay.sumup.com/plan",
     });
     await withSumupClient(capture.client, async () => {
-      await sumupApi.createCheckout(
-        {
-          ...intent,
-          items: [oneMonthPlan(3)],
-        },
-        "http://localhost",
-      );
+      await sumupApi.createCheckout({
+        ...intent,
+        items: [oneMonthPlan(3)],
+      });
       // ×3 beside a plan buys three months of one site, not three sites.
       expect(capture.sent().description).toBe(
         "Site plan: (1 Month) — 3 months",
@@ -175,13 +167,10 @@ describe("sumup createCheckout", () => {
       url: "https://pay.sumup.com/mixed",
     });
     await withSumupClient(capture.client, async () => {
-      await sumupApi.createCheckout(
-        {
-          ...intent,
-          items: [oneMonthPlan(2), { ...intent.items[0]! }],
-        },
-        "http://localhost",
-      );
+      await sumupApi.createCheckout({
+        ...intent,
+        items: [oneMonthPlan(2), { ...intent.items[0]! }],
+      });
       // The plan's units are months, the plain listing's are tickets: one
       // description, each segment carrying its own unit.
       expect(capture.sent().description).toBe(
@@ -196,14 +185,11 @@ describe("sumup createCheckout", () => {
       url: "https://pay.sumup.com/split",
     });
     await withSumupClient(capture.client, async () => {
-      await sumupApi.createCheckout(
-        {
-          ...intent,
-          items: [oneMonthPlan(3)],
-          modifiers: [pennyOff([3])],
-        },
-        "http://localhost",
-      );
+      await sumupApi.createCheckout({
+        ...intent,
+        items: [oneMonthPlan(3)],
+        modifiers: [pennyOff([3])],
+      });
       // The £0.01 discount splits the charge into 2× £5.00 and 1× £4.99
       // lines. Each fragment repeats the item's whole quantity, so the
       // description must state the term once: three months, not six.
@@ -221,14 +207,11 @@ describe("sumup createCheckout", () => {
       url: "https://pay.sumup.com/split-mixed",
     });
     await withSumupClient(capture.client, async () => {
-      await sumupApi.createCheckout(
-        {
-          ...intent,
-          items: [oneMonthPlan(2), { ...intent.items[0]! }],
-          modifiers: [pennyOff([3])],
-        },
-        "http://localhost",
-      );
+      await sumupApi.createCheckout({
+        ...intent,
+        items: [oneMonthPlan(2), { ...intent.items[0]! }],
+        modifiers: [pennyOff([3])],
+      });
       expect(capture.sent().description).toBe(
         "Site plan: (1 Month) — 2 months + Evt (x2)",
       );
@@ -242,7 +225,7 @@ describe("sumup createCheckout", () => {
       url: "https://pay.sumup.com/x",
     });
     await withSumupClient(capture.client, async () => {
-      const result = await sumupApi.createCheckout(intent, "http://localhost");
+      const result = await sumupApi.createCheckout(intent);
       expect(
         loggedDebug(
           `Checkout created id=co_logged sessionId=${result!.sessionId}`,
@@ -260,7 +243,7 @@ describe("sumup createCheckout", () => {
     });
     let result: Promise<unknown> = Promise.resolve();
     await withSumupClient(client, async () => {
-      result = sumupApi.createCheckout(intent, "http://localhost");
+      result = sumupApi.createCheckout(intent);
       await result.catch(() => undefined);
     });
     return result;
@@ -335,7 +318,7 @@ describe("sumup createCheckout", () => {
       url: "https://pay.sumup.com/y",
     });
     await withSumupClient(capture.client, async () => {
-      await sumupApi.createCheckout(intent, "http://localhost");
+      await sumupApi.createCheckout(intent);
       expect(capture.sent().amount).toBe(2000);
       expect(capture.sent().currency).toBe("CLP");
     });
@@ -347,9 +330,9 @@ describe("sumup createCheckout", () => {
         Promise.resolve({ hosted_checkout_url: "https://pay.sumup.com/z" }),
     });
     await withSumupClient(client, async () => {
-      await expect(
-        sumupApi.createCheckout(intent, "http://localhost"),
-      ).rejects.toThrow("SumUp checkout response is missing its id");
+      await expect(sumupApi.createCheckout(intent)).rejects.toThrow(
+        "SumUp checkout response is missing its id",
+      );
     });
   });
 
@@ -358,17 +341,15 @@ describe("sumup createCheckout", () => {
       create: () => Promise.resolve({ id: "co_no_url" }),
     });
     await withSumupClient(client, async () => {
-      await expect(
-        sumupApi.createCheckout(intent, "http://localhost"),
-      ).rejects.toThrow("SumUp checkout response is missing its hosted URL");
+      await expect(sumupApi.createCheckout(intent)).rejects.toThrow(
+        "SumUp checkout response is missing its hosted URL",
+      );
     });
   });
 
   it("returns null when the client is unavailable", async () => {
     await withSumupClient(null, async () => {
-      expect(
-        await sumupApi.createCheckout(intent, "http://localhost"),
-      ).toBeNull();
+      expect(await sumupApi.createCheckout(intent)).toBeNull();
     });
   });
 });

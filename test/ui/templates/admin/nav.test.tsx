@@ -2,8 +2,17 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
-import { ADMIN_SURFACE, adminDestination } from "#shared/admin-surface.ts";
-import { AdminNav } from "#templates/admin/nav.tsx";
+import {
+  ensureAdminSurface,
+  withAdminSurface,
+} from "#shared/admin-surface/context.ts";
+import type { NavActive } from "#shared/admin-surface/faces.ts";
+import {
+  ADMIN_SURFACE,
+  adminDestination,
+} from "#shared/admin-surface/index.ts";
+import { AdminNav, StaffAdminNav } from "#templates/admin/nav.tsx";
+import { testAdminSurface } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -23,8 +32,8 @@ describeWithEnv("AdminNav", {}, () => {
       "site",
     ),
   );
-  const navHtml = (active: string, adminLevel: AdminLevel): string =>
-    String(AdminNav({ active, session: { adminLevel } }));
+  const navHtml = (active: NavActive, adminLevel: AdminLevel): string =>
+    ensureAdminSurface(adminLevel, () => String(AdminNav({ active })));
 
   /** Assert every role in `adminLevels` sees a nav link to `href` labelled
    *  `text` (rendered from the "/admin/" landing nav). */
@@ -45,22 +54,29 @@ describeWithEnv("AdminNav", {}, () => {
   const expectOwnerAndManagerLink = (href: string, text: string): void =>
     expectLinkForRoles(href, text, ["owner", "manager"]);
 
-  it("AdminNav passes session.settingsNagItems to SettingsNagBanner for owner sessions", () => {
+  it("AdminNav passes settingsNagItems from active surface to SettingsNagBanner for owner sessions", () => {
     const superuserNag = {
       href: "/admin/settings#settings-superuser",
       id: "superuser" as const,
       label: "Choose whether to enable a superuser recovery account.",
     };
-    const html = String(
-      AdminNav({
-        active: "/admin/",
-        session: { adminLevel: "owner", settingsNagItems: [superuserNag] },
-      }),
+    const html = withAdminSurface(
+      testAdminSurface("owner", { settingsNagItems: [superuserNag] }),
+      () => String(AdminNav({ active: "/admin/" })),
     );
     expectIncludesAll(html, [
       "Choose whether to enable a superuser recovery account.",
       'href="/admin/settings#settings-superuser"',
     ]);
+  });
+
+  it("AdminNav and StaffAdminNav throw outside an active admin surface", () => {
+    expect(() => AdminNav({ active: "/admin/" })).toThrow(
+      "Admin surface context is not active",
+    );
+    expect(() => StaffAdminNav({ active: "/admin/" })).toThrow(
+      "Admin surface context is not active",
+    );
   });
 
   it("AdminNav links to the attendees browser for owners and managers", () => {
@@ -94,9 +110,7 @@ describeWithEnv("AdminNav", {}, () => {
   // on every page. They must not appear at the top level any more — only inside
   // their own section's sub-nav.
   it("no 'Add X' create link shows on the top-level nav (away from its section)", () => {
-    const html = String(
-      AdminNav({ active: "/admin/", session: { adminLevel: "owner" } }),
-    );
+    const html = navHtml("/admin/", "owner");
     for (const { addHref } of addLinkSections) {
       assert(!html.includes(`href="${addHref}"`), addHref);
     }
@@ -105,9 +119,7 @@ describeWithEnv("AdminNav", {}, () => {
   it("each 'Add X' link shows inside its own section for the roles that reach it", () => {
     for (const { sectionActive, addHref, addText, roles } of addLinkSections) {
       for (const adminLevel of roles) {
-        const html = String(
-          AdminNav({ active: sectionActive, session: { adminLevel } }),
-        );
+        const html = navHtml(sectionActive, adminLevel);
         assertStringIncludes(
           html,
           `href="${addHref}"`,
@@ -121,9 +133,7 @@ describeWithEnv("AdminNav", {}, () => {
   // Regression: a section's create link must stay inside that section, not leak
   // into a sibling section's sub-nav.
   it("a section's 'Add X' link does not show in a different section", () => {
-    const listingsHtml = String(
-      AdminNav({ active: "/admin/listings", session: { adminLevel: "owner" } }),
-    );
+    const listingsHtml = navHtml("/admin/listings", "owner");
     for (const { addHref } of addLinkSections.filter(
       (s) => s.addHref !== "/admin/listing/new",
     )) {
@@ -137,9 +147,7 @@ describeWithEnv("AdminNav", {}, () => {
     for (const { createActive, addHref, roles } of addLinkSections) {
       const topRole = roles[0];
       if (!topRole) throw new Error(`section ${addHref} declares no roles`);
-      const html = String(
-        AdminNav({ active: createActive, session: { adminLevel: topRole } }),
-      );
+      const html = navHtml(createActive, topRole);
       assertStringIncludes(html, `class="active" href="${addHref}"`, addHref);
     }
   });
@@ -148,9 +156,7 @@ describeWithEnv("AdminNav", {}, () => {
   // section's own landing link (that already sits on the top-level bar).
   it("a section's sub-nav does not repeat its landing link", () => {
     for (const { sectionActive } of addLinkSections) {
-      const html = String(
-        AdminNav({ active: sectionActive, session: { adminLevel: "owner" } }),
-      );
+      const html = navHtml(sectionActive, "owner");
       const start = html.indexOf('class="admin-subnav"');
       expect(start, sectionActive).toBeGreaterThan(-1);
       const sub = html.slice(start, html.indexOf("</ul>", start));
@@ -160,9 +166,7 @@ describeWithEnv("AdminNav", {}, () => {
 
   // The catalog import lives as a plain "Import" link in the Listings sub-nav.
   it("the Listings sub-nav offers an Import link", () => {
-    const html = String(
-      AdminNav({ active: "/admin/listings", session: { adminLevel: "owner" } }),
-    );
+    const html = navHtml("/admin/listings", "owner");
     assertStringIncludes(html, 'href="/admin/catalog/import"');
     const start = html.indexOf('class="admin-subnav"');
     const sub = html.slice(start, html.indexOf("</ul>", start));
@@ -173,12 +177,7 @@ describeWithEnv("AdminNav", {}, () => {
     using _env = withEnv({
       READ_ONLY_FROM: "2020-01-01T00:00:00.000Z",
     });
-    const html = String(
-      AdminNav({
-        active: "/admin/listings",
-        session: { adminLevel: "owner" },
-      }),
-    );
+    const html = navHtml("/admin/listings", "owner");
     assert(!html.includes('href="/admin/catalog/import"'));
     // The section landing link stays.
     assertStringIncludes(html, 'href="/admin/listings"');
@@ -189,12 +188,7 @@ describeWithEnv("AdminNav", {}, () => {
       RENEWAL_URL: "https://example.com/renew/?t=abc",
       UPDATE_IN_PROGRESS: "1",
     });
-    const html = String(
-      AdminNav({
-        active: "/admin/listings",
-        session: { adminLevel: "owner" },
-      }),
-    );
+    const html = navHtml("/admin/listings", "owner");
     assertStringIncludes(html, "The site is being updated.");
     // A renewal is a blocked write during the update window, so the banner
     // carries no dead renew link.
@@ -214,21 +208,14 @@ describeWithEnv("AdminNav", {}, () => {
     // Rendered from inside each section (where the links live), the create
     // links drop out under read-only while the section landing links stay.
     for (const { sectionActive, addHref } of addLinkSections) {
-      const html = String(
-        AdminNav({ active: sectionActive, session: { adminLevel: "owner" } }),
-      );
+      const html = navHtml(sectionActive, "owner");
       assert(!html.includes(`href="${addHref}"`), addHref);
       assertStringIncludes(html, `href="${sectionActive}"`, sectionActive);
     }
   });
 
   it("AdminNav marks the section's top-level link active on its landing page", () => {
-    const html = String(
-      AdminNav({
-        active: "/admin/listings",
-        session: { adminLevel: "owner" },
-      }),
-    );
+    const html = navHtml("/admin/listings", "owner");
     assertStringIncludes(html, 'class="active" href="/admin/listings"');
   });
 
@@ -240,9 +227,7 @@ describeWithEnv("AdminNav", {}, () => {
   // stays clean on the landing route; the section shows as active on the top bar.
   it("a section sub-nav does not highlight its landing item from the section route", () => {
     for (const active of ["/admin/users", "/admin/settings"]) {
-      const html = String(
-        AdminNav({ active, session: { adminLevel: "owner" } }),
-      );
+      const html = navHtml(active, "owner");
       // Isolate the desktop sub-nav (the nested <ul class="admin-subnav">) and
       // confirm nothing inside it is marked active.
       const start = html.indexOf('class="admin-subnav"');
@@ -265,30 +250,18 @@ describeWithEnv("AdminNav", {}, () => {
       { active: "/admin/site/pages", href: "/admin/site/pages" },
     ];
     for (const { active, href } of deepPages) {
-      const html = String(
-        AdminNav({ active, session: { adminLevel: "owner" } }),
-      );
+      const html = navHtml(active, "owner");
       assertStringIncludes(html, `class="active" href="${href}"`, active);
     }
   });
 
   it("AdminNav marks Money active on its page", () => {
-    const html = String(
-      AdminNav({
-        active: "/admin/ledger",
-        session: { adminLevel: "owner" },
-      }),
-    );
+    const html = navHtml("/admin/ledger", "owner");
     assertStringIncludes(html, 'class="active" href="/admin/ledger"');
   });
 
   it("the Settings sub-nav lists flat pages alphabetically with Advanced last", () => {
-    const html = String(
-      AdminNav({
-        active: "/admin/settings",
-        session: { adminLevel: "owner" },
-      }),
-    );
+    const html = navHtml("/admin/settings", "owner");
     const start = html.indexOf('class="admin-subnav"');
     expect(start).toBeGreaterThan(-1);
     const sub = html.slice(start, html.indexOf("</ul>", start));
@@ -310,12 +283,7 @@ describeWithEnv("AdminNav", {}, () => {
   });
 
   it("marks the current flat settings link active", () => {
-    const html = String(
-      AdminNav({
-        active: "/admin/settings/features",
-        session: { adminLevel: "owner" },
-      }),
-    );
+    const html = navHtml("/admin/settings/features", "owner");
 
     assertStringIncludes(
       html,
@@ -324,24 +292,14 @@ describeWithEnv("AdminNav", {}, () => {
   });
 
   it("keeps index-footer diagnostic pages out of the sub-nav", () => {
-    const html = String(
-      AdminNav({
-        active: "/admin/settings",
-        session: { adminLevel: "owner" },
-      }),
-    );
+    const html = navHtml("/admin/settings", "owner");
     for (const href of ["/admin/debug", "/admin/schema"]) {
       assert(!html.includes(`href="${href}"`), href);
     }
   });
 
   it("the desktop sub-nav nests only under the one active section link", () => {
-    const html = String(
-      AdminNav({
-        active: "/admin/settings",
-        session: { adminLevel: "owner" },
-      }),
-    );
+    const html = navHtml("/admin/settings", "owner");
     // Exactly ONE nested sub-nav, and it sits directly after the active
     // Settings anchor — never under the other top-level items.
     expect((html.match(/admin-subnav/g) ?? []).length).toBe(1);
@@ -352,12 +310,7 @@ describeWithEnv("AdminNav", {}, () => {
   });
 
   it("AdminNav marks the attendees link active on the attendees page", () => {
-    const html = String(
-      AdminNav({
-        active: "/admin/attendees",
-        session: { adminLevel: "owner" },
-      }),
-    );
+    const html = navHtml("/admin/attendees", "owner");
     assertStringIncludes(html, 'class="active" href="/admin/attendees"');
   });
 
@@ -375,9 +328,7 @@ describeWithEnv("AdminNav", {}, () => {
 
   it("a page within a section highlights the section but shows no sub-nav", () => {
     for (const { section, addHref } of withinSectionCases) {
-      const html = String(
-        AdminNav({ active: { section }, session: { adminLevel: "owner" } }),
-      );
+      const html = navHtml({ section }, "owner");
       // The section's top-level link is highlighted…
       assertStringIncludes(html, `class="active" href="${section}"`, section);
       // …but its sub-nav (the "Add" create link, and the whole desktop
@@ -391,31 +342,19 @@ describeWithEnv("AdminNav", {}, () => {
   // as a bare route string (the landing list page), DOES open the sub-nav.
   it("the same section as a bare route string still opens its sub-nav", () => {
     for (const { section, addHref } of withinSectionCases) {
-      const html = String(
-        AdminNav({ active: section, session: { adminLevel: "owner" } }),
-      );
+      const html = navHtml(section, "owner");
       assertStringIncludes(html, `href="${addHref}"`, section);
       assertStringIncludes(html, "admin-subnav", section);
     }
   });
 
   it("AdminNav marks the servicing link active on servicing pages", () => {
-    const html = String(
-      AdminNav({
-        active: "/admin/servicing",
-        session: { adminLevel: "owner" },
-      }),
-    );
+    const html = navHtml("/admin/servicing", "owner");
     assertStringIncludes(html, 'class="active" href="/admin/servicing"');
   });
 
   it("AdminNav does NOT render SettingsNagBanner for non-owner sessions", () => {
-    const html = String(
-      AdminNav({
-        active: "/admin/",
-        session: { adminLevel: "manager" },
-      }),
-    );
+    const html = navHtml("/admin/", "manager");
     assert(!html.includes("Finish setting up your site"));
   });
 
@@ -424,12 +363,7 @@ describeWithEnv("AdminNav", {}, () => {
   });
 
   it("AdminNav uses SettingsNagBanner default (no items prop) when settingsNagItems is omitted", () => {
-    const html = String(
-      AdminNav({
-        active: "/admin/",
-        session: { adminLevel: "owner" },
-      }),
-    );
+    const html = navHtml("/admin/", "owner");
     // SettingsNagBanner receives items=undefined and falls back to base nags.
     // Since base nags may be empty in this env, we just verify it renders.
     assertStringIncludes(html, "nav");

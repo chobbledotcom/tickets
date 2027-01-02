@@ -1,8 +1,11 @@
 /** Check flash cookies and follow redirects with a caller-supplied handler. */
 import { assertExists, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { getSessionCookieName, parseFlashValue } from "#shared/cookies.ts";
-import type { Flash } from "#shared/flash-context.ts";
+import {
+  getSessionCookieName,
+  type ParsedFlashCookie,
+  parseFlashValue,
+} from "#shared/cookies.ts";
 import { expectRedirect } from "#test-utils/assertions.ts";
 import { mockRequest } from "#test-utils/request.ts";
 
@@ -22,12 +25,14 @@ export const expectDatabaseResetRedirect = (response: Response): Response => {
 };
 
 /** Parse the `flash_*` cookie off a redirect response into its message fields. */
-export const parseFlashCookie = (response: Response): Flash => {
+export const parseFlashCookie = (response: Response): ParsedFlashCookie => {
   const cookies = response.headers.getSetCookie();
   const flash = cookies.find((c) => c.startsWith("flash_"))!;
   const cookiePart = flash.split(";")[0]!;
   const value = cookiePart.split("=").slice(1).join("=");
-  return parseFlashValue(value);
+  const parsed = parseFlashValue(value);
+  assertExists(parsed);
+  return parsed;
 };
 
 export const expectFlash = (

@@ -27,7 +27,7 @@ import { tables } from "#db/select/tables.ts";
 import { type SqlSlot, type SqlStatement, sql, sqlRows } from "#db/sql.ts";
 import { deleteFrom } from "#db/write.ts";
 import { mapBy, requiredMapValue } from "#fp";
-import { mapMapValues } from "#shared/fp-records.ts";
+import { mapMapValues } from "#shared/fp/records.ts";
 
 /** Edits target booked rows only. Merge also carries answers on held rows
  * whose quantity is now zero. */

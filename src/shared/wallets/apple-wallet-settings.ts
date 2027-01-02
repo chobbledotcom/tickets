@@ -5,7 +5,7 @@
  * Extracted from settings.ts to keep wallet-specific logic separate.
  */
 
-import type { SigningCredentials } from "#shared/apple-wallet.ts";
+import type { SigningCredentials } from "#shared/apple-wallet/index.ts";
 import { createWalletSettingsKit } from "./wallet-settings-types.ts";
 
 /* jscpd:ignore-start -- declarative wallet field mapping data, not code */

@@ -13,7 +13,7 @@ import { map, mapNotNullish } from "#fp";
 import {
   CONTACT_INFO_FIELDS,
   type ContactInfoKey,
-} from "#shared/contact-info.ts";
+} from "#shared/contact/info.ts";
 import type { AccountRef } from "#shared/ledger/types.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { droppedSubscriptionErrors } from "./merge-subscription-rows.ts";

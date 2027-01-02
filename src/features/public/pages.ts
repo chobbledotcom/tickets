@@ -9,25 +9,28 @@ import {
   htmlResponse,
   notFoundResponse,
   redirect,
-} from "#features/response.ts";
+} from "#features/http/response.ts";
+import {
+  BOTPOISON_FIELD,
+  verifyBotpoisonSolution,
+} from "#features/public/botpoison.ts";
 import { t } from "#i18n";
-import { createFormRoute } from "#shared/app-forms.ts";
-import { BOTPOISON_FIELD, verifyBotpoisonSolution } from "#shared/botpoison.ts";
 import { getBotpoisonPublicKey, isBotpoisonEnabled } from "#shared/config.ts";
-import { sendContactMessage } from "#shared/contact-form.ts";
-import { isContactFormActive } from "#shared/contact-form-state.ts";
+import { sendContactMessage } from "#shared/contact/form.ts";
+import { isContactFormActive } from "#shared/contact/form-state.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
+import { createFormRoute } from "#shared/forms/app.ts";
 import { getContactForm } from "#shared/forms/contact.ts";
 import { messageFailureText } from "#shared/inbound-message.ts";
-import { publicListingsPageServes } from "#shared/public-listings-mode.ts";
-import { requirePublicSite } from "#shared/public-site.ts";
-import type { ResponseHandler } from "#shared/response-steps.ts";
+import { publicListingsPageServes } from "#shared/public/listings-mode.ts";
+import { requirePublicSite } from "#shared/public/site.ts";
+import type { ResponseHandler } from "#shared/response/steps.ts";
+import { homepagePage } from "#templates/public/homepage.tsx";
 import {
   contactPage,
   type PublicPageType,
   publicSitePage,
-} from "#templates/public/basic-pages.tsx";
-import { homepagePage } from "#templates/public/homepage.tsx";
+} from "./basic-pages.tsx";
 import { pageLayout } from "./page-media.ts";
 import { loadCatalogPageCards } from "./public-listing-cards.ts";
 import { definePageRead } from "./verified-page-read.ts";
@@ -50,12 +53,7 @@ const renderPublicPage = async (
   content: string | null,
 ): Promise<Response> =>
   htmlResponse(
-    publicSitePage(
-      pageType,
-      (await textMenus[pageType]()).nav,
-      settingsRead.websiteTitle,
-      content,
-    ),
+    publicSitePage(pageType, (await textMenus[pageType]()).nav, content),
   );
 
 /** Handle GET / (home page) - redirect to admin or show public site */
@@ -87,7 +85,6 @@ export const handlePublicListings: ResponseHandler<[request: Request]> = (
     return htmlResponse(
       homepagePage(
         cards.entries,
-        settingsRead.websiteTitle,
         cards.groupView.packages,
         cards.childStateOf,
         cards.dateFilter,
@@ -130,7 +127,6 @@ const renderContactPage = async (): Promise<Response> => {
       content,
       formActive,
       nav,
-      websiteTitle: settingsRead.websiteTitle,
     }),
   );
 };

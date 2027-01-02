@@ -6,8 +6,8 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { formatDateLabel } from "#shared/date-labels.ts";
-import { addDays } from "#shared/dates.ts";
+import { addDays } from "#shared/dates/index.ts";
+import { formatDateLabel } from "#shared/dates/labels.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import type { Page } from "#test/blackbox/driver.ts";

@@ -18,11 +18,8 @@ const toDesiredLines = (
     .map((entry) => desiredLineFor(entry, parsed, preserveStoredDates));
 
 import { validateParsedForm } from "#features/attendees/form-validation.ts";
-import {
-  line,
-  parsedBase,
-} from "#test/features/attendees/form-model/fixtures.ts";
 import { bookingRow, testListingWithCount } from "#test-utils/factories.ts";
+import { line, parsedBase } from "./fixtures.ts";
 
 describe("toCreateInput", () => {
   it("carries the status id through", () => {

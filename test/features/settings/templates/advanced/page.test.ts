@@ -11,8 +11,8 @@ import type {
 } from "#shared/settings/pages.ts";
 import { defaultSettingsState } from "#test/features/settings/templates/state.ts";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { advancedDefaultState } from "./state.ts";
@@ -22,14 +22,15 @@ const render = (
   updates: Partial<AdvancedSettingsPageState> = {},
   emailTab: SettingsEmailTab = "business",
 ): string =>
-  adminSettingsPage(
-    OWNER_SESSION,
-    page,
-    {
-      advanced: { ...advancedDefaultState, ...updates },
-      settings: defaultSettingsState(),
-    },
-    emailTab,
+  withOwnerRole(() =>
+    adminSettingsPage(
+      page,
+      {
+        advanced: { ...advancedDefaultState, ...updates },
+        settings: defaultSettingsState(),
+      },
+      emailTab,
+    ),
   );
 
 describe("adminSettingsPage", () => {

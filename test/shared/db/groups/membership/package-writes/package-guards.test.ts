@@ -16,7 +16,7 @@ import { listingChildren } from "#db/listing-parents.ts";
 import { sql } from "#db/sql.ts";
 import type { PackageMemberInput } from "#features/groups/fields.ts";
 import { t } from "#i18n";
-import { sitePlanMemberError } from "#shared/package-membership.ts";
+import { sitePlanMemberError } from "#shared/packages/membership.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createHiddenPackageGroup,

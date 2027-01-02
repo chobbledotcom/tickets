@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { STATUS_FIELDS } from "#features/statuses/fields.ts";
-import { RESERVATION_AMOUNT_HINT } from "#shared/reservation-amount-hint.ts";
+import { RESERVATION_AMOUNT_HINT } from "#shared/reservation/amount-hint.ts";
 
 describe("the attendee status fields", () => {
   it("hold the name, the three switches, and the reservation amount", () => {

@@ -12,8 +12,8 @@ import { ensureMessageGroups } from "#i18n";
 import { MESSAGE_GROUPS } from "#locales/message-groups.generated.ts";
 import { money } from "#payment/money.ts";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -78,8 +78,11 @@ describe("provider refund recovery templates", () => {
     assert(!html.includes("charge-17"));
   });
 
+  const casePage = (refundCase: ProviderRefundCase): string =>
+    withOwnerRole(() => adminProviderRefundCasePage(refundCase));
+
   it("requires an explicit owner choice and posts the seen revision", () => {
-    const html = adminProviderRefundCasePage(OWNER_SESSION, detail, {});
+    const html = casePage(detail);
 
     expectIncludesAll(html, [
       "charge-17",
@@ -106,14 +109,8 @@ describe("provider refund recovery templates", () => {
     };
 
     for (const [name, html] of [
-      [
-        "the returned choice",
-        adminProviderRefundCasePage(OWNER_SESSION, partialCase, {}),
-      ],
-      [
-        "the Money attestation",
-        adminProviderRefundCasePage(OWNER_SESSION, awaitingMoney, {}),
-      ],
+      ["the returned choice", casePage(partialCase)],
+      ["the Money attestation", casePage(awaitingMoney)],
     ] as const) {
       assertStringIncludes(html, "£25 GBP", name);
       assertStringIncludes(html, "Provider returned", name);
@@ -122,48 +119,32 @@ describe("provider refund recovery templates", () => {
       assertStringIncludes(html, "£21 GBP", name);
     }
 
-    const nothingReturned = adminProviderRefundCasePage(
-      OWNER_SESSION,
-      detail,
-      {},
-    );
+    const nothingReturned = casePage(detail);
     assertStringIncludes(nothingReturned, "£25 GBP");
     assert(!nothingReturned.includes("Provider returned"));
     assert(!nothingReturned.includes("Not returned"));
   });
 
   it("separates a partial provider check from conclusive owner choices", () => {
-    const partial = adminProviderRefundCasePage(
-      OWNER_SESSION,
-      {
-        ...detail,
-        choices: null,
-        reason: "provider_conflict",
-        state: "needs_provider_check",
-      },
-      {},
-    );
-    const returned = adminProviderRefundCasePage(
-      OWNER_SESSION,
-      {
-        ...detail,
-        choices: ["provider_confirmed_returned"],
-        reason: "provider_conflict",
-        refunded: captured,
-        state: "needs_owner_choice",
-      },
-      {},
-    );
-    const notSent = adminProviderRefundCasePage(
-      OWNER_SESSION,
-      {
-        ...detail,
-        choices: ["provider_confirmed_not_sent"],
-        reason: "provider_conflict",
-        state: "needs_owner_choice",
-      },
-      {},
-    );
+    const partial = casePage({
+      ...detail,
+      choices: null,
+      reason: "provider_conflict",
+      state: "needs_provider_check",
+    });
+    const returned = casePage({
+      ...detail,
+      choices: ["provider_confirmed_returned"],
+      reason: "provider_conflict",
+      refunded: captured,
+      state: "needs_owner_choice",
+    });
+    const notSent = casePage({
+      ...detail,
+      choices: ["provider_confirmed_not_sent"],
+      reason: "provider_conflict",
+      state: "needs_owner_choice",
+    });
 
     assertStringIncludes(
       partial,
@@ -179,16 +160,12 @@ describe("provider refund recovery templates", () => {
   });
 
   it("makes inconclusive conflict evidence reachable only by rechecking", () => {
-    const html = adminProviderRefundCasePage(
-      OWNER_SESSION,
-      {
-        ...detail,
-        choices: null,
-        reason: "provider_conflict",
-        state: "needs_provider_check",
-      },
-      {},
-    );
+    const html = casePage({
+      ...detail,
+      choices: null,
+      reason: "provider_conflict",
+      state: "needs_provider_check",
+    });
 
     expectIncludesAll(html, [
       'id="refund-check-conflict"',
@@ -208,7 +185,7 @@ describe("provider refund recovery templates", () => {
     const queueHtml = String(
       <ProviderRefundCaseQueue page={{ cases: [yenCase], nextCursor: null }} />,
     );
-    const detailHtml = adminProviderRefundCasePage(OWNER_SESSION, yenCase, {});
+    const detailHtml = casePage(yenCase);
 
     assertStringIncludes(queueHtml, "¥1,000 JPY");
     assertStringIncludes(detailHtml, "¥1,000 JPY");
@@ -217,11 +194,7 @@ describe("provider refund recovery templates", () => {
 
   it("labels provider checks as checks without offering another send", () => {
     for (const state of ["send_armed", "observing"] as const) {
-      const html = adminProviderRefundCasePage(
-        OWNER_SESSION,
-        automaticCase(state),
-        {},
-      );
+      const html = casePage(automaticCase(state));
 
       expectIncludesAll(html, [
         'action="/admin/privacy/refunds/17"',
@@ -235,11 +208,7 @@ describe("provider refund recovery templates", () => {
   });
 
   it("labels a ready refund as the one money-sending owner action", () => {
-    const html = adminProviderRefundCasePage(
-      OWNER_SESSION,
-      automaticCase("ready"),
-      {},
-    );
+    const html = casePage(automaticCase("ready"));
 
     expectIncludesAll(html, [
       'id="refund-send-ready"',
@@ -251,31 +220,23 @@ describe("provider refund recovery templates", () => {
   });
 
   it("marks a choice as a money action only when it can re-queue a send", () => {
-    const withNotSent = adminProviderRefundCasePage(OWNER_SESSION, detail, {});
+    const withNotSent = casePage(detail);
     assertStringIncludes(withNotSent, '<button class="danger" type="submit">');
 
     // Confirming money that already came back sends nothing, so the machine
     // says this settled-return decision is not a money action.
-    const returnedOnly = adminProviderRefundCasePage(
-      OWNER_SESSION,
-      {
-        ...detail,
-        choices: ["provider_confirmed_returned"],
-        reason: "provider_conflict",
-        refunded: captured,
-      },
-      {},
-    );
+    const returnedOnly = casePage({
+      ...detail,
+      choices: ["provider_confirmed_returned"],
+      reason: "provider_conflict",
+      refunded: captured,
+    });
     assertStringIncludes(returnedOnly, '<button type="submit">');
     assert(!returnedOnly.includes('<button class="danger" type="submit">'));
   });
 
   it("requires a specific Money-recorded confirmation for returned cash", () => {
-    const html = adminProviderRefundCasePage(
-      OWNER_SESSION,
-      automaticCase("completed"),
-      {},
-    );
+    const html = casePage(automaticCase("completed"));
 
     expectIncludesAll(html, [
       "matching entry in Money is still due",

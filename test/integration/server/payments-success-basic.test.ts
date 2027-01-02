@@ -3,7 +3,7 @@ import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
-import { stripeApi } from "#shared/stripe.ts";
+import { stripeApi } from "#shared/stripe/index.ts";
 import { twoListingsAttendees } from "#test/integration/server/attendee-read-helpers.ts";
 import { followRedirect } from "#test-utils/assertions/redirect.ts";
 import {
@@ -163,8 +163,8 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
       // tree revalidation must accept the tagged dated lines (no false drift)
       // and persist each member's row on that date.
       await setupStripe();
-      const { addDays } = await import("#shared/dates.ts");
-      const { todayInTz } = await import("#shared/timezone.ts");
+      const { addDays } = await import("#shared/dates/index.ts");
+      const { todayInTz } = await import("#shared/timezone/index.ts");
       const group = await createTestGroup({
         isPackage: true,
         name: "Dated Kit",
@@ -226,8 +226,8 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
       // expectedItemPrice must re-derive both from CURRENT config — a mismatch
       // would refund instead of booking.
       await setupStripe();
-      const { addDays } = await import("#shared/dates.ts");
-      const { todayInTz } = await import("#shared/timezone.ts");
+      const { addDays } = await import("#shared/dates/index.ts");
+      const { todayInTz } = await import("#shared/timezone/index.ts");
       const { setGroupPackageMembers } = await import("#db/groups.ts");
       const group = await createTestGroup({
         isPackage: true,

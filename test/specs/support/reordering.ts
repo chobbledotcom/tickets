@@ -15,17 +15,17 @@
  */
 
 import { requireValue } from "#shared/required-value.ts";
-import type { OpensAtOneRow } from "#test/specs/support/browser.ts";
-import type {
-  ActOnOneThing,
-  AsksAboutOneThing,
-  TicketsWorld,
-} from "#test/specs/support/world.ts";
 import {
   type SelectedForm,
   wayToPost,
 } from "#test-utils/test-browser/pressing.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
+import type { OpensAtOneRow } from "./browser.ts";
+import type {
+  ActOnOneThing,
+  AsksAboutOneThing,
+  TicketsWorld,
+} from "./world.ts";
 
 export type Direction = "up" | "down";
 

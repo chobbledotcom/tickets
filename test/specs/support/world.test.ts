@@ -8,7 +8,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { getEnv } from "#shared/env.ts";
-import { namedThings, putsThingsBack } from "#test/specs/support/memory.ts";
+import { namedThings, putsThingsBack } from "./memory.ts";
 import {
   asksIfThereIs,
   keepsAnswerAs,
@@ -23,7 +23,7 @@ import {
   whatTheyWereTold,
   whatWasKeptFor,
   worldWith,
-} from "#test/specs/support/world.ts";
+} from "./world.ts";
 
 /** A World that can remember things by name, for the lookups that read them
  * back. */

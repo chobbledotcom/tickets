@@ -1,3 +1,4 @@
+import type { BookingPeriod } from "#booking/timing.ts";
 import type { AttendeeCoreBundle } from "#db/attendees/page-read.ts";
 import {
   knownPart,
@@ -10,8 +11,7 @@ import type { BookingStock } from "#db/stock/booking-stock.ts";
 import { customerReservations } from "#db/stock/reservations.ts";
 import { bookingStockPath } from "#features/stock/booking-link.ts";
 import { requiredMapValue } from "#fp";
-import type { BookingPeriod } from "#shared/booking-timing.ts";
-import { todayInTz } from "#shared/timezone.ts";
+import { todayInTz } from "#shared/timezone/index.ts";
 
 export type CustomerReservation = BookingPeriod &
   Pick<BookingStock, "bookingId" | "listingName"> &

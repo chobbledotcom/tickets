@@ -3,7 +3,7 @@ import { IdGenerator, type Pickle } from "@cucumber/messages";
 import type { EvidenceCaptureDeclaration } from "#scripts/specs/evidence/schema.ts";
 import { parseGherkinSource } from "#scripts/specs/gherkin.ts";
 import { validateSpecSources } from "#scripts/specs/profile.ts";
-import { registry, source } from "#test/scripts/specs/profile-fixture.ts";
+import { registry, source } from "./profile-fixture.ts";
 
 /** The capture two of these tests both declare: a page the story leaves
  * behind, the part of it to show, and nothing about how it looks. */

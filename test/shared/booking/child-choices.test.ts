@@ -4,7 +4,7 @@ import {
   childChoicesFromForm,
   EMPTY_CHILD_CHOICES,
 } from "#booking/child-choices.ts";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 
 describe("childChoicesFromForm", () => {
   it("returns empty choices when the form has no child fields", () => {

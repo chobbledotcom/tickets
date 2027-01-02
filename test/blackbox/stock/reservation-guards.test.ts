@@ -20,6 +20,9 @@ import {
   type SeededListing,
 } from "#test/blackbox/seed.ts";
 import { followed, formToken, toggleFeature } from "#test/blackbox/settings.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { rawDbClient } from "#test-utils/raw-db.ts";
+import { testWithSetting } from "#test-utils/settings.ts";
 import {
   addItem,
   itemBody,
@@ -27,16 +30,9 @@ import {
   PATH,
   type StockRoom,
   stockRoom,
-} from "#test/blackbox/stock/items.ts";
-import { addLocation } from "#test/blackbox/stock/locations.ts";
-import {
-  cancelReservation,
-  reserve,
-  reserveForm,
-} from "#test/blackbox/stock/reservations.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { rawDbClient } from "#test-utils/raw-db.ts";
-import { testWithSetting } from "#test-utils/settings.ts";
+} from "./items.ts";
+import { addLocation } from "./locations.ts";
+import { cancelReservation, reserve, reserveForm } from "./reservations.ts";
 
 const problem = "Cancel the stock reservation";
 const attendeeApi = "/api/admin/attendees";

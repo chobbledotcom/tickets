@@ -7,11 +7,11 @@ import * as v from "valibot";
 import { ticketCount } from "#booking/ticket-moves.ts";
 import { moveTicketsAndLog, ticketsWord } from "#db/attendees/door-moves.ts";
 import { hasActiveBookingLine } from "#db/attendees/queries.ts";
-import { htmlResponse, redirect } from "#features/response.ts";
-import { pageGuardRun } from "#features/route-gates.ts";
-import { getSearchParam } from "#features/url.ts";
+import { htmlResponse, redirect } from "#features/http/response.ts";
+import { pageGuardRun } from "#features/http/route-gates.ts";
+import { getSearchParam } from "#features/http/url.ts";
 import { t } from "#i18n";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { PositiveIntSchema } from "#shared/validation/number.ts";
 import { parseParams, singleParam } from "#shared/validation/params.ts";
 import { attendeeCheckinQuantityPage } from "./checkin-quantity.tsx";
@@ -43,7 +43,7 @@ export const handleAttendeeCheckinGet = (
   request: Request,
   { attendeeId, listingId }: { attendeeId: number; listingId: number },
 ): Promise<Response> =>
-  pageGuardRun(CHECKIN_PATTERN, request, (session) =>
+  pageGuardRun(CHECKIN_PATTERN, request, () =>
     withAttendeeBooking(
       listingId,
       attendeeId,
@@ -54,7 +54,6 @@ export const handleAttendeeCheckinGet = (
           filter: getSearchParam(request, "return_filter"),
           listingName: listing.name,
           returnUrl: getSearchParam(request, "return_url"),
-          session,
         }),
       ),
     ),
@@ -90,7 +89,7 @@ const checkinFormSchema = () =>
  * pair owes, and release stops at zero. */
 export const handleAttendeeCheckin = attendeeBookingFormAction(
   CHECKIN_PATTERN,
-  async (data, _session, form, listingId, attendeeId) => {
+  async (data, form, listingId, attendeeId) => {
     // Refuse on a no-quantity ghost row (checked against the exact (attendee,
     // listing) pair). moveTickets no-ops anyway, but this keeps the message
     // honest.

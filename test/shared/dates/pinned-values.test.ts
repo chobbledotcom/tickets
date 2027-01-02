@@ -9,8 +9,8 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { bookedRangeLabel } from "#shared/booking-date-labels.ts";
-import { calendarGridDates, formatDateLabel } from "#shared/date-labels.ts";
+import { bookedRangeLabel } from "#booking/date-labels.ts";
+import { VALID_DAY_NAMES } from "#shared/dates/day-names.ts";
 import {
   addMonthsIso,
   bookedSpanDays,
@@ -18,8 +18,8 @@ import {
   getBookableStartDates,
   startOfHour,
   widestDatedEntry,
-} from "#shared/dates.ts";
-import { VALID_DAY_NAMES } from "#shared/day-names.ts";
+} from "#shared/dates/index.ts";
+import { calendarGridDates, formatDateLabel } from "#shared/dates/labels.ts";
 import { testDate } from "#test-utils/dates.ts";
 import { testListing } from "#test-utils/factories.ts";
 import { useSetting } from "#test-utils/settings.ts";

@@ -5,7 +5,6 @@
 import { linkTableSide } from "#db/link-table.ts";
 import { activeListingIdsQuery } from "#db/listing-ids.ts";
 import {
-  among,
   and,
   type Condition,
   equal,
@@ -35,9 +34,10 @@ export const listingGroups = {
 
 /** The read of the groups among `ids` where `also` holds. */
 export const groupsAmong = (
-  ids: readonly number[],
+  ids: IdFilter,
   also: (group: Node<"groups">) => Condition,
-) => from(tables.groups).where((group) => [among(group.id, ids), also(group)]);
+) =>
+  from(tables.groups).where((group) => [idAmong(group.id, ids), also(group)]);
 
 /** `group_listings` joined to its `groups`, filtered by `also`. The one shape
  * for a membership read that names its group. */

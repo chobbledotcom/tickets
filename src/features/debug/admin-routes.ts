@@ -1,5 +1,5 @@
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
 
 /**
  * Admin debug route - shows configuration status for troubleshooting
@@ -10,15 +10,15 @@ import { isValidRsaPrivateKey } from "#crypto/rsa-private-key.ts";
 import { databaseHostFor } from "#db/host.ts";
 import { SCHEMA_HASH } from "#db/migrations.ts";
 import { settings } from "#db/settings.ts";
-import { authPageAt, gatedPostAt } from "#features/route-gates.ts";
+import { authPageAt, gatedPostAt } from "#features/http/route-gates.ts";
 import { t } from "#i18n";
 import {
   isValidAppleCertificate,
   isValidCertificate,
 } from "#shared/apple-wallet/certificate.ts";
 import { isValidAppleSigningPair } from "#shared/apple-wallet/cms.ts";
-import { BUILD_COMMIT, BUILD_TIMESTAMP } from "#shared/build-info.ts";
-import { getCdnHostname } from "#shared/bunny-cdn.ts";
+import { BUILD_COMMIT, BUILD_TIMESTAMP } from "#shared/build/info.ts";
+import { getCdnHostname } from "#shared/bunny/cdn.ts";
 import {
   getBunnyDnsSubdomainSuffix,
   getEffectiveDomain,
@@ -28,7 +28,7 @@ import {
   isPaymentsEnabled,
   providerValue,
 } from "#shared/config.ts";
-import { hostEmail } from "#shared/email.ts";
+import { hostEmail } from "#shared/email/index.ts";
 import { getEnv } from "#shared/env.ts";
 import { LIMIT_ENTRIES } from "#shared/limits.ts";
 import { nowIso } from "#shared/now.ts";
@@ -44,10 +44,10 @@ import "#shared/square/limits.ts";
 import {
   type PaymentProviderMode,
   paymentProviderMode,
-} from "#shared/payment-provider-status.ts";
-import { fail, ok } from "#shared/response.ts";
+} from "#payment/provider-status.ts";
+import { fail, ok } from "#shared/response/index.ts";
 import { getRuntimeInfo } from "#shared/runtime.ts";
-import { sendSentryTest } from "#shared/sentry.ts";
+import { sendSentryTest } from "#shared/sentry/index.ts";
 import { getStorageBackend } from "#shared/storage/config.ts";
 import type { PaymentProviderType } from "#types";
 import type { DebugPageState } from "./state.ts";
@@ -288,7 +288,6 @@ const getDebugPageState = async (): Promise<DebugPageState> => {
       spamProtection: isBotpoisonEnabled(),
       timezone: settings.timezone,
     },
-    theme: settings.theme,
   };
 };
 
@@ -297,9 +296,9 @@ const getDebugPageState = async (): Promise<DebugPageState> => {
  */
 const handleAdminDebugGet: TypedRouteHandler<"GET /admin/debug"> = authPageAt(
   "/admin/debug",
-)(async (session) => {
+)(async () => {
   const state = await getDebugPageState();
-  return adminDebugPage(session, state);
+  return adminDebugPage(state);
 });
 
 /** Send an owner-requested Sentry test and report whether it was delivered. */

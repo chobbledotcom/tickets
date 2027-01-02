@@ -3,29 +3,23 @@
  * Shared admin navigation.
  *
  * The schema supplies the top links and the sub-nav for each active level.
- * This module reads the feature flags and passes the menu to `leveledNav`.
+ * This module reads the active admin surface context and passes the menu to `leveledNav`.
  */
 
-import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { isSupportEnabled } from "#shared/admin-email.ts";
-import { adminNavigation } from "#shared/admin-pages.ts";
-import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
+import { adminNavigation } from "#shared/admin/pages.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import type { NavActive } from "#shared/admin-surface/faces.ts";
-import { isBuilderEnabled, isDomainsEnabled } from "#shared/config.ts";
 import {
   getReadOnlyCutoffIso,
   getRenewalUrl,
   isReadOnlyWarning,
   type SiteMode,
-  siteMode,
 } from "#shared/read-only-mode.ts";
-import { isStorageEnabled } from "#shared/storage/config.ts";
 import { markAdminFooter } from "#templates/admin/footer.tsx";
 import { SettingsNagBanner } from "#templates/admin/settings-nag-banner.tsx";
 import { leveledNav, nodeLis } from "#templates/components/nav.tsx";
-import type { AdminLevel, AdminSession } from "#types";
 
 /** The " — Renew" link appended to a read-only/warning banner, or an empty
  *  string when there is no renewal URL to point at. */
@@ -69,37 +63,18 @@ const renderReadOnlyBanner = (
   return null;
 };
 
-/** Evaluate all feature flags once per nav render, producing the pure context
- * the schema folds consume. This is the thin IO shell around
- * `admin-pages.ts` — the schema knows nothing about settings, env, or storage. */
-export const navCtx = (adminLevel: AdminLevel): AdminSurfaceContext => ({
-  adminLevel,
-  builder: isBuilderEnabled(),
-  domains: isDomainsEnabled(),
-  enabledFeatures: settingsRead.features,
-  mode: siteMode(),
-  storage: isStorageEnabled(),
-  support: isSupportEnabled(),
-});
-
 interface AdminNavProps {
   active: NavActive;
-  session: AdminSession;
-  surface?: AdminSurfaceContext | undefined;
 }
 
 /**
  * The admin navigation derives the menu from the route that the page names.
  */
-export const AdminNav = ({
-  active,
-  session,
-  surface,
-}: AdminNavProps): JSX.Element => {
-  const ctx = surface ?? navCtx(session.adminLevel);
+export const AdminNav = ({ active }: AdminNavProps): JSX.Element => {
+  const ctx = currentAdminSurface();
   // Flag this render as an admin page so the Layout emits the admin footer
   // (Chobble link, optional debug menu, and the logout button).
-  markAdminFooter(ctx);
+  markAdminFooter();
   const { levels, root } = adminNavigation(active, ctx, t);
   return (
     <>
@@ -109,10 +84,10 @@ export const AdminNav = ({
         getReadOnlyCutoffIso(),
         getRenewalUrl(),
       )}
-      {session.adminLevel === "owner" && (
+      {ctx.adminLevel === "owner" && (
         <SettingsNagBanner
-          {...(session.settingsNagItems !== undefined
-            ? { items: session.settingsNagItems }
+          {...(ctx.settingsNagItems !== undefined
+            ? { items: ctx.settingsNagItems }
             : {})}
         />
       )}
@@ -127,11 +102,7 @@ export const AdminNav = ({
 };
 
 /** Staff navigation for pages that agents can also open with their own header. */
-export const StaffAdminNav = ({
-  active,
-  session,
-  surface,
-}: AdminNavProps): JSX.Element | null =>
-  session.adminLevel === "agent" ? null : (
-    <AdminNav active={active} session={session} surface={surface} />
+export const StaffAdminNav = ({ active }: AdminNavProps): JSX.Element | null =>
+  currentAdminSurface().adminLevel === "agent" ? null : (
+    <AdminNav active={active} />
   );

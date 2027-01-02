@@ -13,8 +13,8 @@ import type { KeyEncrypted, OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import { publicPageValue } from "#db/public-page-reads.ts";
 import { recordSettingRead } from "#db/settings-audit.ts";
 import { DEFAULT_COUNTRY } from "#shared/countries.ts";
-import { recordCell } from "#shared/fp-cells.ts";
-import { withoutKeys } from "#shared/fp-records.ts";
+import { recordCell } from "#shared/fp/cells.ts";
+import { withoutKeys } from "#shared/fp/records.ts";
 import { DEFAULT_ORPHAN_RETENTION } from "#shared/orphan-retention.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import {
@@ -26,7 +26,7 @@ import {
   VALUE_SETTING_DEFAULTS,
   type ValueSettings,
 } from "#shared/settings/values.ts";
-import { DEFAULT_TIMEZONE } from "#shared/timezone-default.ts";
+import { DEFAULT_TIMEZONE } from "#shared/timezone/default.ts";
 import type { PaymentProviderSetting, PaymentProviderType } from "#types";
 
 export type { StringSettingKey };

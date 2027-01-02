@@ -11,6 +11,7 @@
  * release can still be paid.
  */
 
+import type { CheckoutTextAnswers } from "#booking/intent.ts";
 import { decrypt } from "#crypto/encryption.ts";
 import { hmacHash } from "#crypto/hashing.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
@@ -19,9 +20,8 @@ import { among } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
 import { deleteFrom, update } from "#db/write.ts";
-import type { CheckoutTextAnswers } from "#shared/booking-intent.ts";
+import type { ValidatedPaymentSession } from "#payment/index.ts";
 import { nowIso } from "#shared/now.ts";
-import type { ValidatedPaymentSession } from "#shared/payments.ts";
 import { stringRecordJson } from "#shared/validation/stored-json.ts";
 import type { PaymentProviderType } from "#types";
 

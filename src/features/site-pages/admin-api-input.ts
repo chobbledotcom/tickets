@@ -8,14 +8,14 @@
 import type * as v from "valibot";
 import type { TxScope } from "#db/client.ts";
 import { t } from "#i18n";
-import type { ListingMode } from "#shared/listing-mode.ts";
-import { markdownSource } from "#shared/markdown-source.ts";
+import type { ListingMode } from "#shared/listings/mode.ts";
+import { markdownSource } from "#shared/markdown/source.ts";
 import {
   apiFaultText,
   paramFault,
   type Refusal,
 } from "#shared/param-faults.ts";
-import type { PublicListingsMode } from "#shared/public-listings-mode.ts";
+import type { PublicListingsMode } from "#shared/public/listings-mode.ts";
 import {
   CONTENT_BODY_FIELD,
   SITE_PAGE_FIELDS,

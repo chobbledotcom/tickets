@@ -12,10 +12,11 @@ import {
 } from "#features/settings/page-shell.tsx";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { adminPath } from "#shared/admin-surface.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { entityToFieldValues } from "#shared/forms/values.ts";
-import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { ORDERED_LISTS } from "#shared/ordered-lists/lists.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { recordEditPanel } from "#templates/admin/admin-page.tsx";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
@@ -30,7 +31,6 @@ import { ProseIntro } from "#templates/components/prose-heading.tsx";
 import { idOptions, SelectField } from "#templates/components/select-field.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import { fieldsForm } from "#templates/fields/record-fields.ts";
-import type { AdminSession } from "#types";
 import type { AttendeeStatus } from "./db.ts";
 import { STATUS_FIELDS } from "./fields.ts";
 
@@ -125,13 +125,12 @@ const retireParts = (
 export const retireStatusDeletePage = (
   status: AttendeeStatus,
   retire: StatusRetire | null,
-  session: AdminSession,
   error?: string,
 ): string =>
   recordDeletePage("statusDelete", {
     ...STATUS_DELETE,
     ...retireParts(retire),
-  })(status, session, error);
+  })(status, error);
 
 /** The entity page's Edit tab, including rejected submitted values. */
 export const AttendeeStatusEditPanel = ({
@@ -152,14 +151,13 @@ export const AttendeeStatusEditPanel = ({
 export const statusPages = {
   listPage: (
     statuses: AttendeeStatus[],
-    session: AdminSession,
     success?: string,
     error?: string,
     values?: FormParams,
   ): string =>
     renderAdminPageSpec({
-      body: (surface) => {
-        const writable = surface.mode === "normal";
+      body: () => {
+        const writable = currentAdminSurface().mode === "normal";
         return (
           <div
             class={
@@ -176,11 +174,7 @@ export const statusPages = {
             </section>
             {writable ? (
               <section>
-                <InlineCreateForm
-                  action="statuses"
-                  resource="statuses"
-                  surface={surface}
-                >
+                <InlineCreateForm action="statuses" resource="statuses">
                   {statusFields(undefined, values)}
                 </InlineCreateForm>
               </section>
@@ -191,7 +185,6 @@ export const statusPages = {
       flash: { error, success },
       guide: true,
       route: "statuses",
-      session,
       title: t("terms.statuses"),
     }),
 };

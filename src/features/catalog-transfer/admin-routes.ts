@@ -1,5 +1,5 @@
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
 
 /**
  * Admin routes for catalog import/export.
@@ -15,14 +15,14 @@ import {
   type ContentRecordLoad,
   contentRecordPage,
 } from "#features/admin/content-record.ts";
-import { contentMultipartRoute, contentPage } from "#features/auth.ts";
-import { requireUploadedFile } from "#features/csrf.ts";
+import { contentMultipartRoute, contentPage } from "#features/auth/index.ts";
+import { requireUploadedFile } from "#features/http/csrf.ts";
 import {
   downloadResponse,
   encodeBody,
   errorRedirect,
   redirect,
-} from "#features/response.ts";
+} from "#features/http/response.ts";
 import { t } from "#i18n";
 import { isDemoMode } from "#shared/demo/mode.ts";
 import { readJson } from "#shared/read-json.ts";
@@ -74,7 +74,7 @@ const handleListingExport: TypedRouteHandler<
   downloadExport<ListingTransfer>(
     request,
     id,
-    (listingId, session) => exportListing(listingId, session.adminLevel),
+    exportListing,
     "listing",
     (b) => b.listing.name,
   );
@@ -91,12 +91,10 @@ const handleGroupExport: TypedRouteHandler<
   );
 
 const handleImportGet: TypedRouteHandler<"GET /admin/catalog/import"> =
-  contentPage((session, _request, flash) =>
-    adminCatalogImportPage(session, flash.error, flash.success),
-  );
+  contentPage(() => adminCatalogImportPage());
 
 const handleImportPost: TypedRouteHandler<"POST /admin/catalog/import"> =
-  contentMultipartRoute(async (session, formData) => {
+  contentMultipartRoute(async (formData) => {
     // The interactive create paths scrub demo-mapped fields, and clear
     // webhook URLs, as they parse the form. A raw import blob bypasses all
     // of that. Disable catalog import entirely in demo mode rather than
@@ -115,7 +113,7 @@ const handleImportPost: TypedRouteHandler<"POST /admin/catalog/import"> =
       return errorRedirect(IMPORT_PATH, t("catalog_transfer.invalid_json"));
     }
 
-    const result = await importCatalog(parsed.value, session.adminLevel);
+    const result = await importCatalog(parsed.value);
     if (!result.ok) return errorRedirect(IMPORT_PATH, result.error);
     const imported = result.value;
 

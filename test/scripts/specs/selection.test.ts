@@ -2,11 +2,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { validateSpecSources } from "#scripts/specs/profile.ts";
 import { selectSpecCases } from "#scripts/specs/selection.ts";
-import {
-  outlineFeature,
-  registry,
-  source,
-} from "#test/scripts/specs/profile-fixture.ts";
+import { outlineFeature, registry, source } from "./profile-fixture.ts";
 
 describe("Cucumber case selection", () => {
   const taggedOutline = outlineFeature

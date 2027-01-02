@@ -62,7 +62,7 @@ const TEST_LEGS: { name: string; files: string[] }[] = [
       "test/integration/server/webhooks/price-signature-post-commit-recovery.test.ts",
       "test/integration/server/webhooks/signature-validation.test.ts",
       "test/shared/payment/refund-replay-window.test.ts",
-      "test/shared/payment-idempotency.test.ts",
+      "test/shared/payment/idempotency.test.ts",
     ],
     name: "webhook replay and idempotency",
   },

@@ -19,7 +19,7 @@ import type { TicketListing } from "#booking/model.ts";
 import type { ChildAllocation } from "#db/attendee-types.ts";
 import type { Holiday } from "#features/holidays/db.ts";
 import { t } from "#i18n";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import { resolved } from "#test-utils/booking-model-fixtures.ts";
 import { treePackage } from "#test-utils/package-cap-fixtures.ts";
 import type { ListingWithCount } from "#types";

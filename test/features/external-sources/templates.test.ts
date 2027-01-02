@@ -8,17 +8,11 @@ import type {
   ExternalSource,
   ExternalSourceLink,
 } from "#features/external-sources/types.ts";
+import { withOwnerRole } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { featureSetting, useSetting } from "#test-utils/settings.ts";
-
-const mockSession = {
-  adminLevel: "owner" as const,
-  token: "test-token",
-  userId: 1,
-  wrappedDataKey: null,
-};
 
 const source: ExternalSource = {
   created: "2026-11-03T09:00:00.000Z",
@@ -41,7 +35,7 @@ const link = (
 });
 
 const pageOf = (entries: readonly ExternalSourceEntry[]): string =>
-  adminExternalSourcesPage(mockSession, entries);
+  withOwnerRole(() => adminExternalSourcesPage(entries));
 
 describeWithEnv("external sources page", { encryptionKey: true }, () => {
   useSetting(featureSetting("externalSources"));

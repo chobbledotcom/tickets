@@ -5,45 +5,37 @@ import { defineAdminRoutes } from "#features/admin/route-tables.ts";
  */
 
 import { settingsRead } from "#db/settings/read.ts";
-import { authPageAt } from "#features/route-gates.ts";
-import { isBuilderEnabled } from "#shared/config.ts";
+import { guardedDestinationRoutes } from "#features/http/route-gates.ts";
+import { hostEmail } from "#shared/email/index.ts";
 import { EMAIL_PROVIDER_LABELS } from "#shared/email/providers.ts";
-import { hostEmail } from "#shared/email.ts";
-import { navCtx } from "#templates/admin/nav.tsx";
 import { adminFormattingHelpPage, adminGuidePage } from "./templates.tsx";
 
-/**
- * Handle GET /admin/guide
- */
-const handleAdminGuideGet = authPageAt("/admin/guide")((session) => {
+const renderAdminGuide = () => {
   const hostEmailConfig = hostEmail.getHostConfig();
-  return adminGuidePage(
-    session,
-    {
-      builderEnabled: isBuilderEnabled(),
-      hostAppleWalletPassTypeId:
-        settingsRead.appleWallet.hostConfig?.passTypeId ?? null,
-      hostEmailFromAddress: hostEmailConfig?.fromAddress ?? null,
-      hostEmailProvider: hostEmailConfig
-        ? EMAIL_PROVIDER_LABELS[hostEmailConfig.provider]
-        : null,
-      hostGoogleWalletIssuerId:
-        settingsRead.googleWallet.hostConfig?.issuerId ?? null,
+  return adminGuidePage({
+    hostAppleWalletPassTypeId:
+      settingsRead.appleWallet.hostConfig?.passTypeId ?? null,
+    hostEmailFromAddress: hostEmailConfig?.fromAddress ?? null,
+    hostEmailProvider: hostEmailConfig
+      ? EMAIL_PROVIDER_LABELS[hostEmailConfig.provider]
+      : null,
+    hostGoogleWalletIssuerId:
+      settingsRead.googleWallet.hostConfig?.issuerId ?? null,
+  });
+};
+
+export const adminHandlers = defineAdminRoutes(
+  guardedDestinationRoutes({
+    /**
+     * The markdown formatting help linked from markdown field hints. Content
+     * roles, editors included, can open it. It shows only the editor-safe Text
+     * Formatting section, never the full staff guide.
+     */
+    formatting: {
+      get: ({ page }) => page(() => adminFormattingHelpPage()),
     },
-    navCtx(session.adminLevel),
-  );
-});
-
-/**
- * The markdown formatting help linked from markdown field hints. Content
- * roles, editors included, can open it. It shows only the editor-safe Text
- * Formatting section, never the full staff guide.
- */
-const handleAdminFormattingGet = authPageAt("/admin/formatting")((session) =>
-  adminFormattingHelpPage(session),
+    guide: {
+      get: ({ page }) => page(renderAdminGuide),
+    },
+  }),
 );
-
-export const adminHandlers = defineAdminRoutes({
-  "GET /admin/formatting": handleAdminFormattingGet,
-  "GET /admin/guide": handleAdminGuideGet,
-});

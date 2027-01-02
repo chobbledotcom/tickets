@@ -32,7 +32,7 @@ import {
   STOCK_ITEM_ACTIVITY_NAME,
   UNIT_TRACKING_MODE,
 } from "#shared/stock/primitives.ts";
-import { todayDateInTz } from "#shared/timezone.ts";
+import { todayDateInTz } from "#shared/timezone/index.ts";
 import { reservationReads } from "./booking-availability.ts";
 import { liveHoldRows } from "./hold-reads.ts";
 import { warehouseReads } from "./holds.ts";

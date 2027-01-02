@@ -7,7 +7,6 @@ import {
   confirmRefund,
   type RefundConfirmation,
 } from "#features/refunds/confirmation.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import {
   bookAttendee,
   bookedAttendee,
@@ -30,7 +29,6 @@ type TaggedReference = Extract<RefundPaymentReference, { kind: "tagged" }>;
 
 export type ConfirmationFixture = ConfirmedRefund & {
   attendeeName: string;
-  privateKey: CryptoKey;
   reference: TaggedReference;
   references: TaggedReference[];
   sessionId: string;
@@ -83,8 +81,7 @@ export const setupConfirmation = async (
       ),
     ),
   );
-  const privateKey = await getTestPrivateKey();
-  const loaded = await refundReferencesFor(attendee.id, privateKey);
+  const loaded = await refundReferencesFor(attendee.id);
   assert(loaded !== undefined, "payment references were omitted");
   const references: TaggedReference[] = loaded.map((reference) => {
     assert(reference.kind === "tagged", "the payment provider was not stored");
@@ -106,7 +103,6 @@ export const setupConfirmation = async (
     claim,
     listingId: listing.id,
     paymentOnly: true,
-    privateKey,
     reference,
     references,
     sessionId: reference.rowSessionIds[0],

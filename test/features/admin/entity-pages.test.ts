@@ -11,8 +11,9 @@ import {
   postPanelPart,
   twoStagePanelPart,
 } from "#features/admin/entity-pages.ts";
-import type { AuthSession } from "#features/auth.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
+import { getRequestBaseUrl } from "#shared/request/context.ts";
+import { withOwnerRole } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { setupTestEncryptionKey, withEnv } from "#test-utils/env.ts";
@@ -22,13 +23,6 @@ import {
 } from "#test-utils/session.ts";
 
 type Fixture = { id: number; name: string; paid: boolean };
-
-const SESSION: AuthSession = {
-  adminLevel: "owner",
-  token: "t",
-  userId: 1,
-  wrappedDataKey: null,
-};
 
 const ACTIONS: readonly ActionDef<Fixture>[] = [
   {
@@ -76,7 +70,7 @@ const def: EntityPageDef<Fixture> = {
           load: (entity, ctx) =>
             Promise.resolve(
               Raw({
-                html: `<p data-from="${ctx.query.get("from") ?? ""}">${entity.name} @ ${ctx.returnUrl} from ${ctx.baseUrl}</p>`,
+                html: `<p data-from="${ctx.query.get("from") ?? ""}">${entity.name} @ ${ctx.returnUrl} from ${getRequestBaseUrl()}</p>`,
               }),
             ),
         },
@@ -100,6 +94,12 @@ const def: EntityPageDef<Fixture> = {
 };
 
 const page = defineEntityPage(def);
+const render = (
+  target: ReturnType<typeof defineEntityPage<Fixture>>,
+  id: number,
+  tab: string,
+  opts?: Parameters<typeof page.renderPage>[2],
+) => withOwnerRole(() => target.renderPage(id, tab, opts));
 
 describe("defineEntityPage", () => {
   beforeAll(() => {
@@ -112,22 +112,22 @@ describe("defineEntityPage", () => {
   });
 
   it("renderPage 404s for an unknown id", async () => {
-    const response = await page.renderPage(SESSION, 404, "");
+    const response = await render(page, 404, "");
     expect(response.status).toBe(404);
   });
 
   it("renderPage 404s for an unknown tab slug", async () => {
-    const response = await page.renderPage(SESSION, 7, "nonsense");
+    const response = await render(page, 7, "nonsense");
     expect(response.status).toBe(404);
   });
 
   it("renderPage 404s for a hidden tab named directly", async () => {
-    const response = await page.renderPage(SESSION, 7, "hidden");
+    const response = await render(page, 7, "hidden");
     expect(response.status).toBe(404);
   });
 
   it("the default tab renders title, strip, and only its own sections", async () => {
-    const response = await page.renderPage(SESSION, 7, "");
+    const response = await render(page, 7, "");
     expect(response.status).toBe(200);
     const html = await response.text();
     expectIncludesAll(html, [
@@ -173,7 +173,7 @@ describe("defineEntityPage", () => {
       ],
     });
 
-    const rendering = concurrentPage.renderPage(SESSION, 7, "");
+    const rendering = render(concurrentPage, 7, "");
     await firstStarted.promise;
     const startedBeforeAnyResolve = [...started];
     second.resolve(Raw({ html: "<p>section-beta-marker</p>" }));
@@ -187,7 +187,7 @@ describe("defineEntityPage", () => {
   });
 
   it("actions filter on their visible predicate and custom sections get ctx", async () => {
-    const html = await (await page.renderPage(SESSION, 7, "actions")).text();
+    const html = await (await render(page, 7, "actions")).text();
     // paid=false hides the refund action but keeps the danger delete.
     assert(!html.includes("/admin/holidays/7/refund"));
     expectIncludesAll(html, [
@@ -200,9 +200,9 @@ describe("defineEntityPage", () => {
 
   it("read-only mode hides write-form tabs and actions", async () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
-    const actions = await page.renderPage(SESSION, 7, "actions");
+    const actions = await render(page, 7, "actions");
     assert(!(await actions.text()).includes("/admin/holidays/7/delete"));
-    expect((await page.renderPage(SESSION, 7, "edit")).status).toBe(404);
+    expect((await render(page, 7, "edit")).status).toBe(404);
   });
 
   it("a panel override replaces the tab's content at the given status", async () => {
@@ -225,7 +225,7 @@ describe("defineEntityPage", () => {
         },
       ],
     });
-    const response = await panelPage.renderPage(SESSION, 7, "actions", {
+    const response = await render(panelPage, 7, "actions", {
       panel: () => {
         loaded.push("panel");
         return Promise.resolve(Raw({ html: "<p>override</p>" }));
@@ -242,13 +242,11 @@ describe("defineEntityPage", () => {
   });
 
   it("an invalid response status fails instead of becoming a success", async () => {
-    await expect(
-      page.renderPage(SESSION, 7, "actions", { status: 0 }),
-    ).rejects.toThrow();
+    await expect(render(page, 7, "actions", { status: 0 })).rejects.toThrow();
   });
 
   it("tab labels render translated, never as raw locale keys", async () => {
-    const html = await (await page.renderPage(SESSION, 7, "")).text();
+    const html = await (await render(page, 7, "")).text();
     expectIncludesAll(html, [">Overview</a>", ">Actions</a>", ">Edit</a>"]);
     assert(!html.includes("entity.tab."));
   });
@@ -258,30 +256,26 @@ describe("defineEntityPage", () => {
       ...def,
       tabs: [deleteActionTab<Fixture>("common.delete", "holidayDelete")],
     });
-    const html = await (await deletePage.renderPage(SESSION, 7, "")).text();
+    const html = await (await render(deletePage, 7, "")).text();
     expectIncludesAll(html, [
       'href="/admin/holidays/7/delete"',
       "Delete",
       "entity-danger-zone",
     ]);
-    expect((await deletePage.renderPage(SESSION, 7, "actions")).status).toBe(
-      200,
-    );
+    expect((await render(deletePage, 7, "actions")).status).toBe(200);
 
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
-    expect((await deletePage.renderPage(SESSION, 7, "")).status).toBe(404);
+    expect((await render(deletePage, 7, "")).status).toBe(404);
   });
 });
 
 describeWithEnv("an entity page serving a request", { db: true }, () => {
   it("passes the request origin and query to the active section", async () => {
     // renderTab is the route-facing entry: it runs the page's auth floor, then
-    // hands the section the origin and query string off the real request.
+    // hands the section the query string while origin comes from request scope.
     const response = await withTestSession(() =>
       page.renderTab(
-        new Request(
-          "https://tickets.example/admin/holidays/7/actions?from=queue",
-        ),
+        new Request("https://example.com/admin/holidays/7/actions?from=queue"),
         7,
         "actions",
       ),
@@ -289,7 +283,7 @@ describeWithEnv("an entity page serving a request", { db: true }, () => {
     expect(response.status).toBe(200);
     assertStringIncludes(
       await response.text(),
-      '<p data-from="queue">Widget @ /admin/holidays/7/actions from https://tickets.example</p>',
+      '<p data-from="queue">Widget @ /admin/holidays/7/actions from https://example.com</p>',
     );
   });
 
@@ -379,7 +373,7 @@ describe("batched entityPage", () => {
   it("batches Stage 1, skips hidden/unknown tabs, and handles 404/overrides", async () => {
     setupTestEncryptionKey();
     const { calls, page: batched } = batchedPage();
-    const ok = await batched.renderPage(SESSION, 7, "");
+    const ok = await render(batched, 7, "");
     expect(ok.status).toBe(200);
     expectIncludesAll(await ok.text(), [
       "<p>B:Item</p>",
@@ -389,17 +383,17 @@ describe("batched entityPage", () => {
     expect(calls).toEqual(["entity:7", "banner:7", "tab:7", "nav:7"]);
 
     const { calls: skipCalls, page: skip } = batchedPage();
-    expect((await skip.renderPage(SESSION, 7, "nope")).status).toBe(404);
-    expect((await skip.renderPage(SESSION, 7, "staff")).status).toBe(404);
+    expect((await render(skip, 7, "nope")).status).toBe(404);
+    expect((await render(skip, 7, "staff")).status).toBe(404);
     expect(skipCalls).toEqual([]);
-    expect((await skip.renderPage(SESSION, 404, "")).status).toBe(404);
-    expect((await skip.renderPage(SESSION, 7, "data-hidden")).status).toBe(404);
+    expect((await render(skip, 404, "")).status).toBe(404);
+    expect((await render(skip, 7, "data-hidden")).status).toBe(404);
 
-    const summary = await skip.renderPage(SESSION, 7, "actions");
+    const summary = await render(skip, 7, "actions");
     expect(summary.status).toBe(200);
     expectIncludesAll(await summary.text(), ['<th scope="row">Name</th>']);
-    expect((await skip.renderPage(SESSION, 7, "empty")).status).toBe(200);
-    const override = await skip.renderPage(SESSION, 7, "actions", {
+    expect((await render(skip, 7, "empty")).status).toBe(200);
+    const override = await render(skip, 7, "actions", {
       panel: postPanelPart(
         (e) => staticPart(`err-${e.id}`),
         (err, e) => Raw({ html: `<p>${e.name}:${err}</p>` }),
@@ -418,7 +412,7 @@ describe("batched entityPage", () => {
       tabs: [{ labelKey: "entity.tab.overview", sections: [], slug: "" }],
       titleOf: (e) => e.name,
     });
-    expect((await bare.renderPage(SESSION, 1, "")).status).toBe(200);
+    expect((await render(bare, 1, "")).status).toBe(200);
     const { calls, record } = recorder();
     const rec = <T>(key: string, value: T) => {
       record(key);
@@ -450,8 +444,7 @@ describe("batched entityPage", () => {
       ],
       titleOf: (e) => e.name,
     });
-    const textOf = async (tab: string) =>
-      (await staged.renderPage(SESSION, 9, tab)).text();
+    const textOf = async (tab: string) => (await render(staged, 9, tab)).text();
     expectIncludesAll(await textOf(""), [
       "<p>PB:Staged</p>",
       "<p>Staged:post-9</p>",
@@ -488,10 +481,10 @@ describe("batched entityPage", () => {
       ],
       titleOf: (e) => e.name,
     });
-    const html = await (await fallback.renderPage(SESSION, 7, "")).text();
+    const html = await (await render(fallback, 7, "")).text();
     expectIncludesAll(html, ["<p>RIGHT-7</p>"]);
     expect(html.includes("WRONG")).toBe(false);
-    const plain = await (await fallback.renderPage(SESSION, 8, "")).text();
+    const plain = await (await render(fallback, 8, "")).text();
     expect(plain.includes("WRONG")).toBe(false);
     expect(plain.includes("RIGHT-")).toBe(false);
   });

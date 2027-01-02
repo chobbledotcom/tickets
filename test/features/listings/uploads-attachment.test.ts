@@ -12,7 +12,7 @@ import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { processUploadsAndRedirect } from "#features/listings/uploads.ts";
 import { MAX_ATTACHMENT_SIZE } from "#shared/limits.ts";
-import { ATTACHMENT_ERROR_MESSAGES } from "#shared/storage.ts";
+import { ATTACHMENT_ERROR_MESSAGES } from "#shared/storage/index.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
 import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

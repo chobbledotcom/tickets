@@ -1,6 +1,6 @@
 // effects: pure
 import { lazyRef } from "#fp";
-import { createScope, type PromiseTask } from "#shared/request-scoped.ts";
+import { createScope, type PromiseTask } from "#shared/request/scoped.ts";
 
 const pageReads = createScope<Map<symbol, unknown>>();
 

@@ -16,22 +16,22 @@ import { expect } from "@std/expect";
 import { bookingError } from "#booking/form.ts";
 import { firstOf } from "#shared/required-value.ts";
 import {
+  checkboxValueOffered,
+  optionsOffered,
+} from "#test/specs/support/form-controls/reading.ts";
+import { expectCanReallySend } from "#test/specs/support/form-controls/rules.ts";
+import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
+import type { PageScope } from "#test-utils/test-browser/page.ts";
+import type { TestBrowser } from "#test-utils/test-browser.ts";
+import type { Listing } from "#types";
+import {
   CUSTOMER,
   definedFields,
   openAsNewcomer,
   rememberBrowser,
   requireGroup,
-} from "#test/specs/support/browser.ts";
-import {
-  checkboxValueOffered,
-  optionsOffered,
-} from "#test/specs/support/form-controls/reading.ts";
-import { expectCanReallySend } from "#test/specs/support/form-controls/rules.ts";
-import type { TicketsWorld } from "#test/specs/support/world.ts";
-import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
-import type { PageScope } from "#test-utils/test-browser/page.ts";
-import type { TestBrowser } from "#test-utils/test-browser.ts";
-import type { Listing } from "#types";
+} from "./browser.ts";
+import type { TicketsWorld } from "./world.ts";
 
 /** What somebody fills in to book a place — a visitor on the public page, or
  * an organiser adding one by hand. The same details either way, so both use

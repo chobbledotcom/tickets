@@ -1,6 +1,6 @@
 // effects: pure
 
-import { unfold } from "#shared/fp-cells.ts";
+import { unfold } from "#shared/fp/cells.ts";
 import type { BookingNode, BookingTree } from "./tree.ts";
 
 /**

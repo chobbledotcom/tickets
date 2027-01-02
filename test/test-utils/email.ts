@@ -9,7 +9,7 @@ import {
   type EmailMessage,
   hostEmail,
   sendEmail,
-} from "#shared/email.ts";
+} from "#shared/email/index.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { parseEmail, type ValidEmail } from "#shared/validation/email.ts";
 import { type EnvScope, withEnv } from "./env.ts";

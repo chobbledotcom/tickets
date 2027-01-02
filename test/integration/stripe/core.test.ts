@@ -8,10 +8,10 @@ import { providerDetail, transportError } from "#payment/transport-error.ts";
 import {
   extractSessionMetadata,
   hasRequiredSessionMetadata,
-} from "#shared/session-metadata.ts";
+} from "#shared/session/metadata.ts";
 import type { StripeCheckoutSessionCreateParams } from "#shared/stripe/client.ts";
+import { stripeApi } from "#shared/stripe/index.ts";
 import { stripeClientRuntime } from "#shared/stripe/runtime.ts";
-import { stripeApi } from "#shared/stripe.ts";
 import {
   expectClosedCheckoutFailure,
   expectSameThrown,
@@ -206,7 +206,6 @@ describeStripe("stripe", () => {
           items: [lineFor(listing)],
           name: "John Doe",
         }),
-        "http://localhost:3000",
       );
       expect(createdSession).not.toBeNull();
 
@@ -228,7 +227,6 @@ describeStripe("stripe", () => {
           items: [lineFor(listing, 2)],
           name: "John Doe",
         }),
-        "http://localhost:3000",
       );
 
       expect(session?.id).toMatch(/^cs_test_/u);
@@ -282,7 +280,6 @@ describeStripe("stripe", () => {
           items: [checkoutItem({ name: "Test", slug: "test-listing" })],
           name: "John",
         }),
-        "http://localhost",
       );
       expect(result).toBeNull();
     });
@@ -298,10 +295,7 @@ describeStripe("stripe", () => {
             Promise.reject(providerError),
           ),
         async () => {
-          result = stripeApi.createCheckoutSession(
-            checkoutIntent(),
-            "http://localhost",
-          );
+          result = stripeApi.createCheckoutSession(checkoutIntent());
           await result.catch(() => undefined);
         },
       );
@@ -383,7 +377,6 @@ describeStripe("stripe", () => {
               items: [lineFor(listing)],
               name: "Jane",
             }),
-            "http://localhost:3000",
           );
 
           const params = getParams();
@@ -426,7 +419,6 @@ describeStripe("stripe", () => {
               // Public-default reservation charges a 10% deposit up front.
               reservationAmount: "10%",
             }),
-            "http://localhost:3000",
           );
 
           const params = getParams();
@@ -486,7 +478,6 @@ describeStripe("stripe", () => {
               items: [checkoutItem({ name: "No email", slug: "no-email" })],
               name: "No Email User",
             }),
-            "http://localhost:3000",
           );
 
           const params = getParams();

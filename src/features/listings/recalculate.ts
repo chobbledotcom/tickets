@@ -18,7 +18,7 @@ import {
   recalculateRoute,
 } from "#features/admin/aggregate-recalculation.ts";
 import { withEntityFromParam } from "#features/admin/entity-handlers.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
 import { t } from "#i18n";
 import { aggregateRecalculatePage } from "#templates/admin/aggregate-owners.tsx";
 

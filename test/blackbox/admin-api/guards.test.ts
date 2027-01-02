@@ -13,18 +13,18 @@ import { handleRequest } from "#routes";
 import {
   ADMIN_FEATURES_BY_KEY,
   type AdminFeatureKey,
-} from "#shared/admin-features.ts";
-import { oneServedPath } from "#shared/admin-surface.ts";
+} from "#shared/admin/features.ts";
+import { oneServedPath } from "#shared/admin-surface/index.ts";
+import type { App, Target } from "#test/blackbox/driver.ts";
+import { loggedInWithFeatures, openApiKey } from "#test/blackbox/seed.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import {
   bodyFor,
   type DeclaredRoute,
   declaredRoutes,
   missingPath,
-} from "#test/blackbox/admin-api/routes.ts";
-import type { App, Target } from "#test/blackbox/driver.ts";
-import { loggedInWithFeatures, openApiKey } from "#test/blackbox/seed.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { mockRequest } from "#test-utils/request.ts";
+} from "./routes.ts";
 
 /** The path a route serves with a plausible id, for a guard that runs before
  *  any record lookup. */

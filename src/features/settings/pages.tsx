@@ -8,9 +8,9 @@ import {
   type SettingsPageKey,
   settingsDestinationId,
 } from "#shared/settings/pages.ts";
+import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";
 import { SettingsFormsBlock } from "#templates/components/settings-forms-block.tsx";
-import type { AdminSession } from "#types";
 import type { AdvancedSettingsPageState } from "./advanced-state.ts";
 import { ChangePasswordForm } from "./change-password.tsx";
 import { CustomDomainForm } from "./custom-domain.tsx";
@@ -20,7 +20,7 @@ import { AdminEmailTemplateForm } from "./email-tpl-admin.tsx";
 import { ConfirmationEmailTemplateForm } from "./email-tpl-confirmation.tsx";
 import { FeaturesTable } from "./features.tsx";
 import { HeaderImageForm } from "./header-image.tsx";
-import { EmailsTabStrip, SettingsAside, settingsPage } from "./page-shell.tsx";
+import { EmailsTabStrip, SettingsAside } from "./page-shell.tsx";
 import {
   PaymentProviderForm,
   ProviderCredentialsForm,
@@ -164,19 +164,20 @@ const PAGE_BODIES: Record<
 
 /** Render one flat settings page inside the settings shell. */
 export const adminSettingsPage = (
-  session: AdminSession,
   page: SettingsPageKey,
   state: SettingsViewState,
   emailTab: SettingsEmailTab = "business",
 ): string => {
   const label = t(SETTINGS_PAGES[page].labelKey);
-  return settingsPage(label, settingsDestinationId(page))(
-    session,
-    state.settings.theme,
-  )(
-    <>
-      <ProseHeading heading={label} />
-      {PAGE_BODIES[page](state, emailTab)}
-    </>,
-  );
+  return renderAdminPageSpec({
+    body: (
+      <>
+        <ProseHeading heading={label} />
+        {PAGE_BODIES[page](state, emailTab)}
+      </>
+    ),
+    guide: true,
+    route: settingsDestinationId(page),
+    title: label,
+  });
 };

@@ -13,14 +13,14 @@
 import { QUERY_LOG_SLOT, type QueryLogState } from "#db/query-log-read.ts";
 import { isReadSql } from "#db/sql-text.ts";
 import { addToTotal, lazyRef } from "#fp";
-import { withLazyLogger } from "#shared/lazy-logger.ts";
-import { shouldSuppressDebugLogs } from "#shared/log-settings.ts";
+import { withLazyLogger } from "#shared/logger/lazy.ts";
+import { shouldSuppressDebugLogs } from "#shared/logger/settings.ts";
 import {
   patchRequestSlot,
   requestSlot,
   requestSlotAction,
-} from "#shared/request-context.ts";
-import type { PromiseTask } from "#shared/request-scoped.ts";
+} from "#shared/request/context.ts";
+import type { PromiseTask } from "#shared/request/scoped.ts";
 import {
   BUNNY_SUBREQUEST_LIMIT,
   countSubrequest,
@@ -126,7 +126,7 @@ const notifyN1Violation = (detail: string): Promise<void> =>
  */
 export const logCompletedSql = async (sql: string): Promise<void> => {
   if (shouldSuppressDebugLogs()) return;
-  const { logDebug } = await import("#shared/logger.ts");
+  const { logDebug } = await import("#shared/logger/index.ts");
   logDebug("SQL", sql.replace(/\s+/g, " ").trim());
 };
 

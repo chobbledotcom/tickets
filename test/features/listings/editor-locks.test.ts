@@ -7,6 +7,7 @@ import { getStoredListingWithCount } from "#db/listings/records.ts";
 import { listingFormView } from "#features/listings/fields.ts";
 import { parseListingUpdateForm } from "#features/listings/form.ts";
 import { t } from "#i18n";
+import { withAdminRole } from "#test-utils/admin-page-test.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { baseListingForm } from "#test-utils/factories.ts";
@@ -30,7 +31,11 @@ const readEdit = async (
     unitPrice: "0",
     ...extra,
   });
-  return parseListingUpdateForm(stored, listingFormView(adminLevel), form);
+  return parseListingUpdateForm(
+    stored,
+    withAdminRole(adminLevel, () => listingFormView()),
+    form,
+  );
 };
 
 describeWithEnv("listing editor field locks", { db: true }, () => {

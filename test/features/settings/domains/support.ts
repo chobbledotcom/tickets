@@ -1,6 +1,6 @@
 import { afterEach } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
-import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
+import { bunnyCdnApi } from "#shared/bunny/cdn.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withMockBunnyCdnApi } from "#test-utils/mocks.ts";
 import { mockFormRequest } from "#test-utils/request.ts";

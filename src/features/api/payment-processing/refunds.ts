@@ -18,6 +18,7 @@ import type {
   PaymentFailureResult,
   PaymentResult,
 } from "#features/api/webhook-types.ts";
+import type { ValidatedPaymentSession } from "#payment/index.ts";
 import {
   type PlaceholderRefund,
   placeholderRefund,
@@ -27,24 +28,23 @@ import {
   taggedPaymentReference,
 } from "#payment/provider-reference.ts";
 import { refundCallbackReplayIndex } from "#payment/refund-request-identity.ts";
+import { reportWithheldRefund } from "#payment/refund-review.ts";
+import { verifiedPriceTotalOrNull } from "#payment/signature.ts";
 import {
   type MalformedRejection,
   paidPaymentReferenceOf,
   type SessionRejection,
 } from "#payment/validated-session.ts";
-import { ErrorCode, logDebug, logError } from "#shared/logger.ts";
+import { ErrorCode, logDebug, logError } from "#shared/logger/index.ts";
 import { nowMs } from "#shared/now.ts";
 import { sendNtfyError } from "#shared/ntfy.ts";
-import { reportWithheldRefund } from "#shared/payment-review.ts";
-import { verifiedPriceTotalOrNull } from "#shared/payment-signature.ts";
-import type { ValidatedPaymentSession } from "#shared/payments.ts";
 import { addPendingWork } from "#shared/pending-work.ts";
-import { initialRefundState } from "#shared/provider-refunds/state.ts";
 import {
   type ProviderRefundResult,
   type RefundAuthorityReceipt,
   requestProviderRefund,
-} from "#shared/provider-refunds.ts";
+} from "#shared/provider-refunds/index.ts";
+import { initialRefundState } from "#shared/provider-refunds/state.ts";
 
 /** User-facing message when the listing price changed between checkout and payment */
 const PRICE_CHANGED_MESSAGE =

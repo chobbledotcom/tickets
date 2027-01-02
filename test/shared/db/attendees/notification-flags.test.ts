@@ -22,7 +22,6 @@ import { deleteListing } from "#db/listings/delete.ts";
 import { sql } from "#db/sql.ts";
 import { emailBadgePendingOrNull } from "#shared/attendees/notification-flags.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   bookTestAttendeeWithFlags,
@@ -33,6 +32,7 @@ import {
 import { personOnCollectingAndStoppedListings } from "#test-utils/db-helpers/booking-shapes.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
+import { withTestSession } from "#test-utils/session.ts";
 
 const countAttendeesWithPendingFlags = () =>
   readTestPart(pendingNotificationsPart());
@@ -41,7 +41,7 @@ const countAttendeesWithPendingFlags = () =>
  * their rows: through the shared attendee read that resolves `email_owed`. */
 const readAttendeeBack = async (attendeeId: number) =>
   requireValue(
-    await getAttendeeOrNull(attendeeId, await getTestPrivateKey()),
+    await withTestSession(() => getAttendeeOrNull(attendeeId)),
     "the booked attendee",
   );
 

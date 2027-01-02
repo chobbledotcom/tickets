@@ -153,7 +153,7 @@ describeWithEnv(
 
         // Mock paymentsApi.getConfiguredProvider to return null so getActivePaymentProvider
         // returns null, while isPaymentsEnabled still returns true from the DB
-        const { paymentsApi } = await import("#shared/payments.ts");
+        const { paymentsApi } = await import("#payment/index.ts");
         using _mockConfigured = stub(
           paymentsApi,
           "getConfiguredProvider",

@@ -8,7 +8,7 @@ import {
   reviewReservation,
 } from "#db/stock/reservation-command.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
-import { jsonResponse } from "#features/response.ts";
+import { jsonResponse } from "#features/http/response.ts";
 import { t } from "#i18n";
 import { type CamelCased, camelCaseKeys } from "#shared/column-names.ts";
 import { readApiParams, requiredSingle } from "#shared/param-faults.ts";

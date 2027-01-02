@@ -2,7 +2,7 @@
  * Admin JSON API route table for attendee create and update endpoints.
  */
 
-import type { RouteHandlerFn } from "#features/router.ts";
+import type { RouteHandlerFn } from "#features/http/router.ts";
 import { handleCreateAttendee } from "./api-create.ts";
 import { handleUpdateAttendee } from "./api-update.ts";
 

@@ -8,8 +8,8 @@ import {
   stockItemApi,
   stockPoolApi,
 } from "#features/stock/api-schema.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import { generateQrSvg } from "#shared/qr.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
+import { generateQrSvg } from "#shared/qr/index.ts";
 import {
   DEFAULT_LABEL_PRESET,
   LABELS_PER_PAGE,

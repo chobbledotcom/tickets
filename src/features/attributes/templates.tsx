@@ -2,10 +2,11 @@
 
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { adminPath, adminPattern } from "#shared/admin-surface.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
+import { adminPath, adminPattern } from "#shared/admin-surface/index.ts";
 import { flatField, flatText } from "#shared/flat-text.ts";
-import type { SubmittedValueProps } from "#shared/form-data.ts";
-import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import type { SubmittedValueProps } from "#shared/forms/data.ts";
+import { ORDERED_LISTS } from "#shared/ordered-lists/lists.ts";
 import { REVISION_FIELD } from "#shared/stock/revision.ts";
 import { STOCK_TARGETS } from "#shared/stock/targets.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
@@ -36,7 +37,7 @@ import {
 } from "#templates/components/reorder-list.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
-import type { AdminSession } from "#types";
+import { isOwnerRole } from "#types";
 import type { AttributeOption, AttributeWithOptions } from "./db.ts";
 import { attributeOptionForm, getAttributeForm } from "./form.ts";
 import type { AttributeUsageGroup, AttributeUseRow } from "./page-data.ts";
@@ -125,8 +126,6 @@ const usageTable = (kind: AttributeTargetKind, showOptions: boolean) => {
 
 export const adminAttributesPage = (
   attributes: AttributeWithOptions[],
-  session: AdminSession,
-  error?: string,
 ): string =>
   /* jscpd:ignore-start -- declarative shared-factory page specs matching questions.tsx */
   reorderableListPage({
@@ -138,11 +137,9 @@ export const adminAttributesPage = (
       labelHeader: t("attributes.attribute_column"),
     }),
     emptyText: t("attributes.none"),
-    error,
     items: attributes,
     reorder: ORDERED_LISTS.attribute.column(),
     route: "attributes",
-    session,
     title: t("attributes.title"),
   });
 /* jscpd:ignore-end */
@@ -207,7 +204,6 @@ export type AttributePageData = {
 
 export const adminAttributePage = (
   attribute: AttributeWithOptions,
-  session: AdminSession,
   error: string | undefined,
   data: AttributePageData,
   values?: SubmittedValueProps["values"],
@@ -260,7 +256,6 @@ export const adminAttributePage = (
     ),
     flash: { error },
     route: "attribute",
-    session,
     title: t("attributes.detail_title", {
       name: flatText(attribute.name),
     }),
@@ -286,11 +281,9 @@ const renderOptionEditPage = childEditPage({
 export const adminAttributeOptionEditPage = (
   attribute: AttributeWithOptions,
   option: AttributeOption,
-  session: AdminSession,
-  error: string | undefined,
   usageGroups: AttributeUsageGroup[],
 ): string =>
-  renderOptionEditPage(attribute, option, session, error, {
+  renderOptionEditPage(attribute, option, {
     after: (
       <AttributeUsageSections showOptions={false} usageGroups={usageGroups} />
     ),
@@ -309,7 +302,6 @@ export const adminAttributeOptionDeletePage = rowDeletePage(
 type RecordAttributesPanelProps = {
   action: string;
   attributes: AttributeWithOptions[];
-  canManageAttributes: boolean;
   recordName: string;
   revision?: number;
   selectedOptionIds: Set<number>;
@@ -318,12 +310,12 @@ type RecordAttributesPanelProps = {
 export const RecordAttributesPanel = ({
   action,
   attributes,
-  canManageAttributes,
   recordName,
   revision,
   selectedOptionIds,
-}: RecordAttributesPanelProps): JSX.Element =>
-  listingChoicePanel(
+}: RecordAttributesPanelProps): JSX.Element => {
+  const canManageAttributes = isOwnerRole(currentAdminSurface().adminLevel);
+  return listingChoicePanel(
     t("attributes.listing.heading", { listing: recordName }),
     canManageAttributes ? (
       <p>
@@ -384,6 +376,7 @@ export const RecordAttributesPanel = ({
       </AdminSaveForm>
     ),
   );
+};
 
 type ListingAttributesPanelProps = ListingPanelProps & {
   attributes: AttributeWithOptions[];
@@ -398,7 +391,6 @@ export const ListingAttributesPanel = ({
   <RecordAttributesPanel
     action={`/admin/listing/${listing.id}/attributes`}
     attributes={attributes}
-    canManageAttributes={true}
     recordName={listing.name}
     selectedOptionIds={selectedOptionIds}
   />

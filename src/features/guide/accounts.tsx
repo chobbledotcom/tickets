@@ -11,7 +11,7 @@ import {
   MAX_LOGIN_ATTEMPTS,
   SESSION_MAX_AGE_S,
 } from "#shared/limits.ts";
-import { WEBHOOK_EXAMPLE_JSON } from "#shared/webhook-example.ts";
+import { WEBHOOK_EXAMPLE_JSON } from "#shared/webhook/example.ts";
 import { sectionHeading } from "./anchors.ts";
 import {
   custom,

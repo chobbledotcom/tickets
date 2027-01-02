@@ -9,7 +9,7 @@
 import type { Node } from "prosemirror-model";
 import type { NodeView } from "prosemirror-view";
 import * as v from "valibot";
-import { bindFirst } from "#shared/fp-bind.ts";
+import { bindFirst } from "#shared/fp/bind.ts";
 import { shortFormImageId } from "#shared/images/short-form.ts";
 import {
   createRequestGate,

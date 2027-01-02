@@ -11,9 +11,10 @@ import {
   scannerShell,
 } from "#features/scanner/templates.tsx";
 import { t, tWithHoles } from "#i18n";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import { guideOf } from "#shared/admin-surface/faces.ts";
 import { STOCK_SCANNER_JS_PATH } from "#shared/asset-paths.ts";
-import { getCurrentCsrfToken } from "#shared/request-context.ts";
+import { getCurrentCsrfToken } from "#shared/request/context.ts";
 import {
   canSendItemEvent,
   STOCK_ITEM_MACHINE,
@@ -23,22 +24,19 @@ import {
   STOCK_SCANNER_WORD_TABLE,
 } from "#shared/stock/scanner.ts";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";
-import { type AdminSession, isStaffRole } from "#types";
+import { isStaffRole } from "#types";
 
 export const stockScannerPage = ({
   initialQuery,
-  session,
 }: {
   readonly initialQuery: string;
-  readonly session: AdminSession;
 }): string => {
-  const isStaff = isStaffRole(session.adminLevel);
+  const isStaff = isStaffRole(currentAdminSurface().adminLevel);
   const selectableEvents = STOCK_ITEM_MACHINE.EventSchema.options.filter(
     (event) => canSendItemEvent(isStaff, event),
   );
 
   return scannerShell(
-    session,
     {
       active: isStaff ? "stockScanner" : "home",
       guide: guideOf("stockScanner"),

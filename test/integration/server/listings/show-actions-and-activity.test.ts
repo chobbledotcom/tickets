@@ -4,9 +4,8 @@ import { describe, it } from "@std/testing/bdd";
 import { attendeeAccount } from "#accounting/accounts.ts";
 import { createSystemNote } from "#db/notes/queries.ts";
 import { attendeeNotes } from "#db/notes/target.ts";
-import { addDays } from "#shared/dates.ts";
-import { todayInTz } from "#shared/timezone.ts";
-import { createDailyListing } from "#test/integration/server/listings/_shared-setup.ts";
+import { addDays } from "#shared/dates/index.ts";
+import { todayInTz } from "#shared/timezone/index.ts";
 import { logActivity } from "#test-utils/activity-log.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
@@ -23,6 +22,7 @@ import {
   adminGet,
   setupListingAndLogin,
 } from "#test-utils/session.ts";
+import { createDailyListing } from "./_shared-setup.ts";
 
 describeWithEnv(
   "server listings > show actions and activity",

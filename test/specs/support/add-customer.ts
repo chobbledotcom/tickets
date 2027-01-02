@@ -7,16 +7,12 @@
 import { assertStringIncludes } from "@std/assert";
 import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
 import { requireValue } from "#shared/required-value.ts";
-import {
-  openAdminPage,
-  requireGroup,
-  withAdminPage,
-} from "#test/specs/support/browser.ts";
-import { rosterPath } from "#test/specs/support/by-hand.ts";
-import { sessionCookie } from "#test/specs/support/evidence.ts";
-import { listingNamed } from "#test/specs/support/listings.ts";
-import type { StoryJourney, TicketsWorld } from "#test/specs/support/world.ts";
 import { attendeeLineIndex } from "#test-utils/assertions.ts";
+import { openAdminPage, requireGroup, withAdminPage } from "./browser.ts";
+import { rosterPath } from "./by-hand.ts";
+import { sessionCookie } from "./evidence.ts";
+import { listingNamed } from "./listings.ts";
+import type { StoryJourney, TicketsWorld } from "./world.ts";
 
 /** Add the customer through the form the dashboard's Add Customer link opens. */
 export const addCustomerByHand: StoryJourney<

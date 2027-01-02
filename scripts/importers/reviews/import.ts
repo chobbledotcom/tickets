@@ -40,9 +40,9 @@ import {
   type AdminApiTransport,
   adminApiList,
   adminApiWrite,
-} from "#shared/admin-api-client.ts";
-import { wireReviewItemTargets } from "#shared/admin-api-item-links.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api/client.ts";
+import { wireReviewItemTargets } from "#shared/admin-api/item-links.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import {
   type ItemLinkTarget,
   itemLinkTargets,

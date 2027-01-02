@@ -1,29 +1,26 @@
 import { assert } from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
 import { ConfirmPage } from "#templates/admin/confirm-page.tsx";
+import { withOwnerRole } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-import type { AdminSession } from "#types";
-
-const OWNER: AdminSession = {
-  adminLevel: "owner",
-};
 
 const renderConfirmation = (disabled = false): string =>
-  ConfirmPage({
-    action: "/admin/people/1/refund",
-    buttonText: "Send refund",
-    children: <p>Payment details</p>,
-    disabled,
-    error: disabled ? "A refund is already moving" : undefined,
-    heading: "Check payment",
-    label: "Person name",
-    name: "Alice Example",
-    returnUrl: "/admin/people/1/actions",
-    route: "users",
-    session: OWNER,
-    title: "Refund Alice Example",
-    warning: <p>Money will be returned.</p>,
-  });
+  withOwnerRole(() =>
+    ConfirmPage({
+      action: "/admin/people/1/refund",
+      buttonText: "Send refund",
+      children: <p>Payment details</p>,
+      disabled,
+      error: disabled ? "A refund is already moving" : undefined,
+      heading: "Check payment",
+      label: "Person name",
+      name: "Alice Example",
+      returnUrl: "/admin/people/1/actions",
+      route: "users",
+      title: "Refund Alice Example",
+      warning: <p>Money will be returned.</p>,
+    }),
+  );
 
 describe("ConfirmPage", () => {
   it("renders the real confirmation form while the action is available", () => {

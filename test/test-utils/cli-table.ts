@@ -2,11 +2,11 @@ import * as v from "valibot";
 import { parseCommand, type Table } from "#cli/commands.ts";
 import { CliError, EXIT_CODES } from "#cli/errors.ts";
 import type { RunDeps } from "#cli/run.ts";
-import type { AdminApiRequest } from "#shared/admin-api-client.ts";
+import type { AdminApiRequest } from "#shared/admin-api/client.ts";
 import {
   ADMIN_API_RESOURCES,
   type AdminApiResource,
-} from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api/resources.ts";
 
 const partBodySchema = v.object({ label: v.string() });
 

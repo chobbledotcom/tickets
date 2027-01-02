@@ -5,7 +5,10 @@ import { addDailyRig } from "#test/blackbox/bookings/edit-lines.ts";
 import { recordPanel, tableRows } from "#test/blackbox/record-pages.ts";
 import { addBooking, createdId } from "#test/blackbox/seed.ts";
 import { followed } from "#test/blackbox/settings.ts";
-import { HOLD_API, holdBody, placeHold } from "#test/blackbox/stock/holds.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { pageText } from "#test-utils/test-browser/parsing.ts";
+import { HOLD_API, holdBody, placeHold } from "./holds.ts";
 import {
   addBulkItem,
   bookTwoDates,
@@ -17,17 +20,14 @@ import {
   PATH,
   savedItem,
   stockRoom,
-} from "#test/blackbox/stock/items.ts";
-import { addPool } from "#test/blackbox/stock/pools.ts";
+} from "./items.ts";
+import { addPool } from "./pools.ts";
 import {
   cancelReservation,
   checkLink,
   reserveForm,
   results,
-} from "#test/blackbox/stock/reservations.ts";
-import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { pageText } from "#test-utils/test-browser/parsing.ts";
+} from "./reservations.ts";
 
 const setup = async () => {
   const room = await stockRoom();

@@ -15,13 +15,18 @@ import {
 import { enableQueryLog } from "#db/query-log.ts";
 import { settings } from "#db/settings.ts";
 import { assertSettingsReadsDeclared } from "#db/settings-audit.ts";
-import { isValidContentType } from "#features/content-type-rules.ts";
+import {
+  getPrefix,
+  SYSTEM_LAYOUT_SETTINGS,
+  settingsForPath,
+} from "#features/app/settings-bundles.ts";
+import { isValidContentType } from "#features/http/content-type-rules.ts";
 import {
   applyAdminApiCacheHeaders,
   applySecurityHeaders,
   contentTypeRejectionResponse,
-} from "#features/middleware.ts";
-import { requestScopedHandler } from "#features/request-scopes.ts";
+} from "#features/http/middleware.ts";
+import { requestScopedHandler } from "#features/http/request-scopes.ts";
 import {
   databaseBusyResponse,
   migrationInProgressResponse,
@@ -29,13 +34,8 @@ import {
   siteNotActivatedResponse,
   temporaryErrorResponse,
   withCookie,
-} from "#features/response.ts";
-import {
-  getPrefix,
-  SYSTEM_LAYOUT_SETTINGS,
-  settingsForPath,
-} from "#features/settings-bundles.ts";
-import { parseCookies, parseRequest } from "#features/url.ts";
+} from "#features/http/response.ts";
+import { parseCookies, parseRequest } from "#features/http/url.ts";
 import { once } from "#fp";
 import { withMessageGroups } from "#i18n";
 import { SETUP_MESSAGE_GROUPS } from "#locales/groups.ts";
@@ -46,27 +46,29 @@ import {
 import {
   clearFlashCookie,
   clearSessionCookie,
+  parseFlashId,
   parseFlashValue,
+  readFlashCookie,
 } from "#shared/cookies.ts";
-import { hasFlash, setFlashContext } from "#shared/flash-context.ts";
-import { FormParams } from "#shared/form-data.ts";
-import { takeForm } from "#shared/form-stash.ts";
+import { setFlashContext } from "#shared/flash/context.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import {
   clearSavedFormData,
   setSavedFormData,
 } from "#shared/forms/saved-data.ts";
+import { takeForm } from "#shared/forms/stash.ts";
 import {
   createRequestTimer,
   ErrorCode,
   formatRequestError,
   logError,
   logRequest,
-} from "#shared/logger.ts";
+} from "#shared/logger/index.ts";
 import { reportMaintenanceFailure } from "#shared/maintenance/report.ts";
-import { publicPageVariantOrNull } from "#shared/public-page-etag.ts";
+import { publicPageVariantOrNull } from "#shared/public/page-etag.ts";
 import { redactPath } from "#shared/redact-path.ts";
-import { detectIframeMode } from "#shared/request-context.ts";
-import { SessionKeyError } from "#shared/session-private-key.ts";
+import { detectIframeMode } from "#shared/request/context.ts";
+import { SessionKeyError } from "#shared/session/private-key.ts";
 import { getRethrowErrors } from "#shared/test-overrides.ts";
 import {
   finishResponse,
@@ -94,7 +96,7 @@ const loadSetupRoutes = once(async () =>
  * them. Keeping them out of the eager import graph avoids pulling the
  * sitemap's DB graph into every module that imports `#routes`. */
 const loadStaticRoutes = once(
-  async () => (await import("#features/static.ts")).routeStatic,
+  async () => (await import("#features/public/static.ts")).routeStatic,
 );
 
 const handleRequestInternal = defineAppRoute(
@@ -181,18 +183,20 @@ const logAndReturn = (
 };
 
 const applyFlashFromCookie = (request: Request, url: URL): string | null => {
-  const flashId = url.searchParams.get("flash");
-  const flashRaw = flashId
-    ? parseCookies(request).get(`flash_${flashId}`)
-    : null;
-  const flash = flashRaw ? parseFlashValue(flashRaw) : null;
-  if (flash) setFlashContext(flash);
-
-  if (flash?.formToken) {
-    const stashed = takeForm(flash.formToken);
-    if (stashed) setSavedFormData(new FormParams(stashed));
+  const flashId = parseFlashId(url.searchParams.get("flash"));
+  if (flashId === null) return null;
+  const flashRaw = readFlashCookie(parseCookies(request), flashId);
+  if (flashRaw === undefined) return null;
+  const parsed = parseFlashValue(flashRaw);
+  if (parsed) {
+    const { formToken, ...flash } = parsed;
+    setFlashContext(flash);
+    if (formToken) {
+      const stashed = takeForm(formToken);
+      if (stashed) setSavedFormData(new FormParams(stashed));
+    }
   }
-  return flash ? flashId : null;
+  return flashId;
 };
 
 const runOrganicMaintenanceAfterResponse = (
@@ -228,7 +232,7 @@ const routeAndFinalize: RequestStep<Response> = async (
   const consumedFlashId = applyFlashFromCookie(request, url);
   const response = await handleRequestInternal(request, path, method);
 
-  if (consumedFlashId && hasFlash()) {
+  if (consumedFlashId) {
     withCookie(response, clearFlashCookie(consumedFlashId));
   }
   return applySecurityHeaders(response, path);

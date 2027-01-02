@@ -3,9 +3,9 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
-import { formatDateLabel } from "#shared/date-labels.ts";
-import { addDays } from "#shared/dates.ts";
-import { todayInTz } from "#shared/timezone.ts";
+import { addDays } from "#shared/dates/index.ts";
+import { formatDateLabel } from "#shared/dates/labels.ts";
+import { todayInTz } from "#shared/timezone/index.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,
@@ -14,7 +14,6 @@ import { submitTicketForm } from "#test-utils/csrf.ts";
 import { testDate } from "#test-utils/dates.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
-import { setupTwoDailyBookingAttendees } from "#test-utils/db-helpers/daily-booking-pairs.ts";
 import {
   createDailyTestListing,
   createTestListing,
@@ -22,6 +21,7 @@ import {
 import { makeVan } from "#test-utils/deliveries.ts";
 import { assignBookingToAgent } from "#test-utils/logistics.ts";
 import { featureSetting, withSetting } from "#test-utils/settings.ts";
+import { setupTwoDailyBookingAttendees } from "./daily-booking-pairs.ts";
 import {
   bookDailyTicket,
   fetchCalendarHtml,

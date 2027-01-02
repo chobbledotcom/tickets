@@ -1,8 +1,9 @@
 /** A booking with two tickets and one question per ticket. Ticket zero stays
  * booked. Ticket one can leave the order and return with a different answer. */
 import { pick } from "@std/collections/pick";
-import { encrypt } from "#crypto/encryption.ts";
-import { generateKeyPair, importPrivateKey } from "#crypto/hybrid.ts";
+import { encrypt, encryptWithKey } from "#crypto/encryption.ts";
+import { generateKeyPair } from "#crypto/hybrid.ts";
+import { generateDataKey, wrapKeyWithToken } from "#crypto/keys.ts";
 import { execute, executeBatch, queryAll, requireOne } from "#db/client.ts";
 import { readPage } from "#db/fill-together.ts";
 import {
@@ -25,6 +26,9 @@ import {
   seedBooking,
 } from "#scripts/verify-models/fixtures/db.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { setCachedSession } from "#shared/session/context.ts";
+import { withRequestContext } from "#test-utils/request-context.ts";
+import { loadRawSetting } from "#test-utils/settings-load.ts";
 
 const attendeeId = 1;
 const lineId = 10;
@@ -81,8 +85,11 @@ export const seedTicketAnswers = async () => {
       ...(original === null ? [] : [originalRow(1, original)]),
     ]);
 
-  const key = await importPrivateKey(privateKey);
-  const readKey = () => Promise.resolve(key);
+  const dataKey = await generateDataKey();
+  const wrappedPrivateKey = await encryptWithKey(privateKey, dataKey);
+  await loadRawSetting("wrapped_private_key", wrappedPrivateKey);
+  const token = "hidden-fixture-token";
+  const wrappedDataKey = await wrapKeyWithToken(dataKey, token);
   const detail = (row: BookedLineAnswer) =>
     pick(row, ["answer", "answerAtBooking", "hidden", "stringId", "unit"]);
   const page = async () => {
@@ -91,10 +98,18 @@ export const seedTicketAnswers = async () => {
       counts: countHiddenLineAnswers([attendeeId]),
       hiddenRows: sealedLineAnswersPart(attendeeId, "hidden"),
     });
-    const [all, hidden] = await Promise.all([
-      openBookedLineAnswers(allRows, readKey),
-      openBookedLineAnswers(hiddenRows, readKey),
-    ]);
+    const [all, hidden] = await withRequestContext(() => {
+      setCachedSession({
+        adminLevel: "owner",
+        token,
+        userId: 1,
+        wrappedDataKey,
+      });
+      return Promise.all([
+        openBookedLineAnswers(allRows),
+        openBookedLineAnswers(hiddenRows),
+      ]);
+    });
     return {
       booked: all.filter((row) => !row.hidden).map(detail),
       counts,

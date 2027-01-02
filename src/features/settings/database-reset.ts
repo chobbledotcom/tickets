@@ -10,19 +10,19 @@ import {
   errorRedirect,
   notFoundResponse,
   redirect,
-} from "#features/response.ts";
-import { createRouter, defineRoutes } from "#features/router.ts";
+} from "#features/http/response.ts";
+import { createRouter, defineRoutes } from "#features/http/router.ts";
 import { t } from "#i18n";
-import { createFormRoute, publicFormPage } from "#shared/app-forms.ts";
 import { clearSessionCookie } from "#shared/cookies.ts";
 import { isDemoMode } from "#shared/demo/mode.ts";
+import { createFormRoute, publicFormPage } from "#shared/forms/app.ts";
 import { defineForm } from "#shared/forms/definition.ts";
-import { featureGate, type ResponseHandler } from "#shared/response-steps.ts";
-import { isStorageEnabled } from "#shared/storage/config.ts";
+import { featureGate, type ResponseHandler } from "#shared/response/steps.ts";
 import {
   deleteAllImageStorageFiles,
   deleteAllListingAttachmentFiles,
-} from "#shared/storage-cleanup.ts";
+} from "#shared/storage/cleanup.ts";
+import { isStorageEnabled } from "#shared/storage/config.ts";
 
 import {
   demoResetPage,
@@ -52,9 +52,7 @@ const demoResetRoute =
     withDemoResetAccess(() => handle(request));
 
 /** Handle GET /demo/reset - show reset confirmation page */
-const handleDemoResetGet = demoResetRoute((request) =>
-  publicFormPage(request, demoResetPage),
-);
+const handleDemoResetGet = demoResetRoute(() => publicFormPage(demoResetPage));
 
 export const deleteStorageAndResetDatabase = async (): Promise<void> => {
   if (isStorageEnabled()) {

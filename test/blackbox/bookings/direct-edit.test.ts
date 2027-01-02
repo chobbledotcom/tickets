@@ -2,17 +2,17 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { t } from "#i18n";
+import { selectedValue } from "#test/blackbox/record-pages.ts";
+import { addBooking, addListing } from "#test/blackbox/seed.ts";
+import { boxText, openBareApiShop } from "#test/blackbox/settings.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
 import {
   addDailyRig,
   editLineIndexFor,
   qtyOf,
   SAT,
   SUN,
-} from "#test/blackbox/bookings/edit-lines.ts";
-import { selectedValue } from "#test/blackbox/record-pages.ts";
-import { addBooking, addListing } from "#test/blackbox/seed.ts";
-import { boxText, openBareApiShop } from "#test/blackbox/settings.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
+} from "./edit-lines.ts";
 
 const FRI = "2026-12-18";
 

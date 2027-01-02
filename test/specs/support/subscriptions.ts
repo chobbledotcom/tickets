@@ -18,20 +18,8 @@ import type {
   StripeCheckoutLineItemParams,
   StripeCheckoutSessionCreateParams,
 } from "#shared/stripe/client.ts";
+import { stripeApi } from "#shared/stripe/index.ts";
 import type { StripeSubscription } from "#shared/stripe/schemas.ts";
-import { stripeApi } from "#shared/stripe.ts";
-import {
-  CUSTOMER,
-  openAsNewcomer,
-  rememberBrowser,
-} from "#test/specs/support/browser.ts";
-import { listingNamed } from "#test/specs/support/listings.ts";
-import {
-  oneListingOrder,
-  THANK_YOU,
-  visitorTriesToOrder,
-} from "#test/specs/support/public-booking.ts";
-import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { stripeClient } from "#test-utils/stripe/fixtures.ts";
 import {
   stripeCheckoutSession,
@@ -44,6 +32,14 @@ import {
   stubStripeRenewals,
   withSubscriptionStarted,
 } from "#test-utils/stripe/subscription-checkout.ts";
+import { CUSTOMER, openAsNewcomer, rememberBrowser } from "./browser.ts";
+import { listingNamed } from "./listings.ts";
+import {
+  oneListingOrder,
+  THANK_YOU,
+  visitorTriesToOrder,
+} from "./public-booking.ts";
+import type { TicketsWorld } from "./world.ts";
 
 const SESSION_ID = "cs_subscription_story";
 

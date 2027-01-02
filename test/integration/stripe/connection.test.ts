@@ -3,13 +3,13 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { providerDetail, transportError } from "#payment/transport-error.ts";
-import { getPaymentWebhookUrl } from "#shared/payment-webhook-url.ts";
+import { getPaymentWebhookUrl } from "#payment/webhook-url.ts";
 import type { StripeClient } from "#shared/stripe/client.ts";
 import type { StripeConnectionTestResult } from "#shared/stripe/endpoints.ts";
+import { detectStripeKeyMode, stripeApi } from "#shared/stripe/index.ts";
 import { sanitizeStripeError } from "#shared/stripe/runtime.ts";
 import type { StripeWebhookEndpoint } from "#shared/stripe/schemas.ts";
 import { verifyWebhookSignature } from "#shared/stripe/webhook.ts";
-import { detectStripeKeyMode, stripeApi } from "#shared/stripe.ts";
 import { withMocks } from "#test-utils/mocks.ts";
 import { activateStripe } from "#test-utils/settings.ts";
 import {

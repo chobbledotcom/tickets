@@ -7,13 +7,13 @@ import { tables } from "#db/select/tables.ts";
 import { sql, sqlList } from "#db/sql.ts";
 import { refusingTheWriteOn } from "#db/transaction.ts";
 import { firstProblem, requiredMapValue, unique } from "#fp";
-import { mapMapValues } from "#shared/fp-records.ts";
+import { mapMapValues } from "#shared/fp/records.ts";
 import {
   childBookingError,
   type EdgeBookingFacts,
   type EdgeBookingListing,
   type ParentChildEdge,
-} from "#shared/listing-parents-rules.ts";
+} from "#shared/listings/parents-rules.ts";
 import { requireValue } from "#shared/required-value.ts";
 
 type EdgeListingRow = Omit<EdgeBookingListing, "dayPrices">;

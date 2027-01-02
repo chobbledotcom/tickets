@@ -6,7 +6,7 @@ import {
 import type { Holiday } from "#features/holidays/db.ts";
 import { selectableCards } from "#features/public/discovery.ts";
 import { keepAndTake } from "#fp";
-import { getAvailableDates } from "#shared/dates.ts";
+import { getAvailableDates } from "#shared/dates/index.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { availableDayCounts, dayPriceFor, type ListingWithCount } from "#types";
 

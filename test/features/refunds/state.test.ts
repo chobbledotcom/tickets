@@ -2,12 +2,6 @@ import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { CLAIM_MIRROR } from "#payment/admit-move.ts";
-import {
-  createPaidListing,
-  createRefundableAttendee,
-  markAsRefunded,
-  setupRefundTest,
-} from "#test/features/refunds/helpers.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
@@ -32,6 +26,12 @@ import {
   withRefundMock,
 } from "#test-utils/refund-routes.ts";
 import { testCookie } from "#test-utils/session.ts";
+import {
+  createPaidListing,
+  createRefundableAttendee,
+  markAsRefunded,
+  setupRefundTest,
+} from "./helpers.ts";
 
 describeWithEnv("server (admin refund state)", { db: true }, () => {
   describe("already-refunded guard", () => {

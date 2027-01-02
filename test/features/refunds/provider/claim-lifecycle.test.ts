@@ -10,13 +10,7 @@ import type { ChargeMoney } from "#payment/resources.ts";
 import {
   recordProviderRefunds,
   requestProviderRefund,
-} from "#shared/provider-refunds.ts";
-import {
-  finishedCounts,
-  processRefundBatchAt,
-  provider,
-} from "#test/features/refunds/provider/helpers.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
+} from "#shared/provider-refunds/index.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   bookAttendee,
@@ -34,26 +28,28 @@ import {
   taggedPaymentReference,
 } from "#test-utils/processed-payments.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
+import { withTestSession } from "#test-utils/session.ts";
+import { finishedCounts, processRefundBatchAt, provider } from "./helpers.ts";
 
 const SESSION_ID = "sess_uncertain_claim_lifecycle";
 const PAYMENT_REFERENCE = "pi_uncertain_claim_lifecycle";
 
-const loadCandidate = async (attendeeId: number): Promise<RefundCandidate> => {
-  const privateKey = await getTestPrivateKey();
-  const attendee = await getAttendeeOrNull(attendeeId, privateKey);
-  if (attendee === null) {
-    throw new Error(`Attendee ${attendeeId} was not found`);
-  }
-  return {
-    attendee,
-    references: requireCompleteRefundReferences(
-      await getRefundPaymentReferencesForAttendee(
-        { currentPaymentId: attendee.payment_id, id: attendee.id },
-        privateKey,
+const loadCandidate = (attendeeId: number): Promise<RefundCandidate> =>
+  withTestSession(async () => {
+    const attendee = await getAttendeeOrNull(attendeeId);
+    if (attendee === null) {
+      throw new Error(`Attendee ${attendeeId} was not found`);
+    }
+    return {
+      attendee,
+      references: requireCompleteRefundReferences(
+        await getRefundPaymentReferencesForAttendee({
+          currentPaymentId: attendee.payment_id,
+          id: attendee.id,
+        }),
       ),
-    ),
-  };
-};
+    };
+  });
 
 describeWithEnv(
   "admin refund provider > uncertain claim lifecycle",

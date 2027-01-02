@@ -20,21 +20,19 @@ import {
   attendeeForListingPart,
   withAttendee,
 } from "#features/attendees/route-helpers.ts";
-import { type AuthSession, withAuth } from "#features/auth.ts";
+import { withAuth } from "#features/auth/index.ts";
 import {
   htmlResponse,
   notFoundResponse,
   redirect,
-} from "#features/response.ts";
-import { formPolicyAt, pageGuardRun } from "#features/route-gates.ts";
+} from "#features/http/response.ts";
+import { formPolicyAt, pageGuardRun } from "#features/http/route-gates.ts";
 import { t } from "#i18n";
-import { getFlash } from "#shared/flash-context.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { getSavedFormData } from "#shared/forms/saved-data.ts";
-import { bestEffort } from "#shared/logger.ts";
+import { bestEffort } from "#shared/logger/index.ts";
 import { firstOf } from "#shared/required-value.ts";
 import { tryResultAsync } from "#shared/result.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { PositiveIntSchema } from "#shared/validation/number.ts";
 import { parseParams, singleParam } from "#shared/validation/params.ts";
 import { setAttendeePhoneIndexIfEmpty } from "./attendee-phone-index.ts";
@@ -113,16 +111,13 @@ const smsQueueCountPart = () =>
 
 /** GET /admin/sms */
 const handleSmsGet = (request: Request): Promise<Response> =>
-  pageGuardRun("/admin/sms", request, async (session) => {
+  pageGuardRun("/admin/sms", request, async () => {
     const target = parseParams(request, SmsTargetSchema);
-    const flash = getFlash();
     const configured = getSmsGatewayConfig() !== null;
 
     if (!target.ok) {
       const queueCount = await countRows("sms_messages");
-      return htmlResponse(
-        smsPage(session, { configured, flash, history: [], queueCount }),
-      );
+      return htmlResponse(smsPage({ configured, history: [], queueCount }));
     }
 
     const loaded = await readWhenPresent(
@@ -134,10 +129,9 @@ const handleSmsGet = (request: Request): Promise<Response> =>
     );
     if (loaded === null) return notFoundResponse();
     return htmlResponse(
-      smsPage(session, {
+      smsPage({
         configured,
         draft: smsDraft(target.value),
-        flash,
         history: smsHistoryOf(loaded.activity),
         queueCount: loaded.queueCount,
         target: loaded.primary,
@@ -146,10 +140,7 @@ const handleSmsGet = (request: Request): Promise<Response> =>
   });
 
 /** Send the composed text to the targeted attendee. */
-const sendSms = (
-  _session: AuthSession,
-  form: FormParams,
-): Promise<Response> => {
+const sendSms = (form: FormParams): Promise<Response> => {
   const target = parseParams(form, SmsTargetSchema);
   if (!target.ok) {
     return Promise.resolve(
@@ -213,11 +204,7 @@ const sendSms = (
     // not report the send as failed. A failure prompt sends the operator to
     // retry, and the retry delivers a duplicate text.
     await bestEffort("SMS contact-history update", async () =>
-      recordContacts(
-        [await hashPhone(phone)],
-        message,
-        await requireRequestPrivateKey(),
-      ),
+      recordContacts([await hashPhone(phone)], message),
     );
     await logActivity(
       `${SMS_LOG_PREFIX} queued for ${data.attendee.name}: ${message}`,
