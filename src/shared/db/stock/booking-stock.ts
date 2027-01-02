@@ -4,7 +4,11 @@ import type { BookingPeriod } from "#booking/timing.ts";
 import type { AttendeeCoreBundle } from "#db/attendees/page-read.ts";
 import { attendeeNames } from "#db/attendees/queries.ts";
 import { sealedContactsOf } from "#db/attendees/reads.ts";
-import { knownPart, type PagePart, projectPart } from "#db/fill-together.ts";
+import {
+  combinePageParts,
+  knownPart,
+  type PagePart,
+} from "#db/fill-together.ts";
 import { primaryBatchPart, readBatchPrimary } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
@@ -39,6 +43,10 @@ import { ActiveAllocationStatusSchema } from "#shared/stock/machines.ts";
 import { todayDateInTz } from "#shared/timezone/index.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 import { availabilityReads } from "./booking-availability.ts";
+import {
+  type BookingLogisticsSummary,
+  bookingLogisticsPart,
+} from "./booking-logistics.ts";
 import { liveHoldRows } from "./hold-reads.ts";
 import { bookingCoverageReads } from "./kit-reads.ts";
 import type { LocationPathRow } from "./link-writes.ts";
@@ -51,6 +59,11 @@ type Order = Pick<
 >;
 
 const MAX_BLOCKER_NAMES = 25;
+
+export type {
+  BookingLogisticsLeg,
+  BookingLogisticsSummary,
+} from "./booking-logistics.ts";
 
 /** The attendee page already has the booking dates and the refund decision. */
 const stockLines = ({ attendee, existing, bookedListings }: Order) => {
@@ -78,6 +91,7 @@ export type BookingStock = BookingPeriod & {
   readonly checkDay: DateString | null;
   readonly handover: LineHandover;
   readonly listingName: string;
+  readonly logistics: BookingLogisticsSummary | null;
   readonly overdue: boolean;
   readonly quantity: number;
   readonly needs: BookingNeeds;
@@ -218,19 +232,28 @@ export const bookingStockPart = async (
       .pick("id", "path"),
     ...extra,
   ]);
-  return projectPart(
-    stock,
-    async ([
-      items,
-      direct,
-      parts,
-      pools,
-      claims,
-      competing,
-      holds,
-      bins,
-      ...choices
-    ]) => {
+  return combinePageParts(
+    {
+      logistics: bookingLogisticsPart(
+        bookingIds,
+        settingsRead.features.logistics,
+      ),
+      stock,
+    },
+    async ({
+      logistics: logisticsMap,
+      stock: [
+        items,
+        direct,
+        parts,
+        pools,
+        claims,
+        competing,
+        holds,
+        bins,
+        ...choices
+      ],
+    }) => {
       const returnBins = bins.length ? inTreeOrder(bins) : bins;
       const reservationsByBooking = Map.groupBy(claims, (row) => row.bookingId);
       const claimsByItem = groupToMap(
@@ -298,6 +321,7 @@ export const bookingStockPart = async (
           ...booking,
           checkDay: window?.day ?? null,
           handover: lineHandover,
+          logistics: logisticsMap.get(booking.bookingId) ?? null,
           needs,
           overdue,
           reservations: rows.map((row) => ({

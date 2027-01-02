@@ -476,5 +476,9 @@
   "stock.handover.blocker_claimed": "{sku} is reserved or held on",
   "stock.handover.blocker_ended": "{sku} booking ended on",
   "stock.handover.blocker_out": "{sku} is still checked out.",
-  "stock.handover.blocker_unavailable": "{sku} is not available."
+  "stock.handover.blocker_unavailable": "{sku} is not available.",
+  "stock.logistics.unassigned": "Unassigned",
+  "stock.logistics.done": "Done",
+  "stock.logistics.dropoff": "Drop-off",
+  "stock.logistics.collection": "Collection"
 }
