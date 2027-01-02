@@ -4,7 +4,6 @@ import { ListingGroupSelect } from "#features/groups/select.tsx";
 import { compact } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { renderFields } from "#shared/forms/rendering.tsx";
 import type { FieldValues } from "#shared/forms/values.ts";
@@ -266,7 +265,7 @@ export const listingFormState = (
   const isTemplated = template !== null;
   const defaults = settingsRead.listingDefaults;
   const view = {
-    ...listingFormView(currentAdminSurface().adminLevel, template?.id),
+    ...listingFormView(template?.id),
     ...(fields.nameAutofocus ? { nameAutofocus: true } : {}),
   };
   const showUseDefaults = showUseDefaultsToggle(view.closed, defaults);

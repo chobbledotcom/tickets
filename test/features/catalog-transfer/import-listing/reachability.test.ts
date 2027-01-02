@@ -6,10 +6,12 @@ import { assignListingsToGroup } from "#db/groups/membership/package-writes.ts";
 import { listingParents } from "#db/listing-parents.ts";
 import { requireListingWithCount } from "#db/listings/records.ts";
 import { sql, sqlLiteral } from "#db/sql.ts";
-import { importCatalog } from "#features/catalog-transfer/import.ts";
 import { modifierListings } from "#features/modifiers/db.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { requireEntityImport } from "#test-utils/catalog-import.ts";
+import {
+  importCatalogAsOwner,
+  requireEntityImport,
+} from "#test-utils/catalog-import.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -55,7 +57,7 @@ describeWithEnv(
         parent: "Base Parent",
       });
 
-      const result = await importCatalog({
+      const result = await importCatalogAsOwner({
         groups: [{ group: "Extra Group" }],
         kind: "listing",
         listing: { maxAttendees: 1, name: "Orphan Kid" },
@@ -82,7 +84,7 @@ describeWithEnv(
         parent: "Alone Base Parent",
       });
 
-      const result = await importCatalog({
+      const result = await importCatalogAsOwner({
         groups: [{ group: "Alone Group" }],
         kind: "listing",
         listing: { bookableAlone: true, maxAttendees: 1, name: "Alone Kid" },
@@ -110,7 +112,7 @@ describeWithEnv(
         true,
       );
 
-      const result = await importCatalog({
+      const result = await importCatalogAsOwner({
         groups: [{ group: "Shared Group" }],
         kind: "listing",
         listing: { maxAttendees: 1, name: "Fine Kid" },
@@ -145,7 +147,7 @@ describeWithEnv(
       );
       const before = await countRows("listings");
 
-      const result = await importCatalog({
+      const result = await importCatalogAsOwner({
         kind: "listing",
         listing: { maxAttendees: 1, name: "Race import child" },
         parents: ["Race import parent"],

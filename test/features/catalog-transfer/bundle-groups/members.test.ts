@@ -3,10 +3,12 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
-import { importCatalog } from "#features/catalog-transfer/import.ts";
 import type { CatalogBundle } from "#features/catalog-transfer/schema.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { requireBundleImport } from "#test-utils/catalog-import.ts";
+import {
+  importCatalogAsOwner,
+  requireBundleImport,
+} from "#test-utils/catalog-import.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 
@@ -54,7 +56,7 @@ const mixedPackage = (): CatalogBundle => ({
 describeWithEnv("bundle package member checks", { db: true }, () => {
   it("judges a stored member against its stored quantities", async () => {
     await createTestListing({ maxQuantity: 1, name: "Stored Member" });
-    const result = await importCatalog(mixedPackage());
+    const result = await importCatalogAsOwner(mixedPackage());
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error("unreachable");
     expectIncludesAll(result.error, ['"Mixed Pack"', "Stored Member"]);
@@ -67,7 +69,7 @@ describeWithEnv("bundle package member checks", { db: true }, () => {
       dayPrices: { "2": 300 },
       listing: "Planned Member",
     });
-    const result = await importCatalog(bundle);
+    const result = await importCatalogAsOwner(bundle);
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error("unreachable");
     assertStringIncludes(
@@ -84,7 +86,7 @@ describeWithEnv("bundle package member checks", { db: true }, () => {
       maxQuantity: 5,
       name: "Stored Member",
     });
-    const result = await importCatalog(mixedPackage());
+    const result = await importCatalogAsOwner(mixedPackage());
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error("unreachable");
     assertStringIncludes(
@@ -102,7 +104,7 @@ describeWithEnv("bundle package member checks", { db: true }, () => {
     await execute(
       sql`UPDATE listings SET assign_built_site = 1 WHERE id = ${member.id}`,
     );
-    const result = await importCatalog(mixedPackage());
+    const result = await importCatalogAsOwner(mixedPackage());
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error("unreachable");
     expect(result.error).toContain("Stored Member");
@@ -116,7 +118,7 @@ describeWithEnv("bundle package member checks", { db: true }, () => {
       { listing: "Stored Member", quantity: 1 },
       { listing: "Ghost Member" },
     ];
-    const result = await importCatalog(bundle);
+    const result = await importCatalogAsOwner(bundle);
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error("unreachable");
     expect(result.error).toContain(
@@ -129,7 +131,7 @@ describeWithEnv("bundle package member checks", { db: true }, () => {
       listing: "Planned Member",
       quantity: 1,
     });
-    const result = await importCatalog(bundle);
+    const result = await importCatalogAsOwner(bundle);
     expect(requireBundleImport(result).groups).toBe(1);
   });
 });

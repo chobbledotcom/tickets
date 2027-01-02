@@ -24,6 +24,7 @@ import { t } from "#i18n";
 import { VALID_DAY_NAMES } from "#shared/dates/day-names.ts";
 import { listingRecord } from "#shared/records/listings.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
+import { withOwnerRole } from "#test-utils/admin-page-test.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   assignTestAttributeOptions,
@@ -278,7 +279,7 @@ describeWithEnv("listings form", { db: true }, () => {
     it("one picture chosen on the form links to the new listing", async () => {
       const image = await makeImage("Chosen");
       const form = listingForm();
-      const view = listingFormView("owner");
+      const view = withOwnerRole(() => listingFormView());
       const result = await createListingFromForm(form, view, [image.id]);
       if (!result.ok) throw new Error(result.error);
       const linked = await getImagesForItem("listing", result.row.id);
@@ -305,7 +306,7 @@ describeWithEnv("listings form", { db: true }, () => {
       expect(
         await updateListingFromForm(
           stored,
-          listingFormView("owner"),
+          withOwnerRole(() => listingFormView()),
           listingForm({ slug: "kept-slug" }),
         ),
       ).toEqual({ kind: "not-found" });
@@ -451,7 +452,7 @@ describeWithEnv("listings form", { db: true }, () => {
         const [date] = await bookableStartDates(stored.id);
         const assign = confirmed ? { count: 1, date: date! } : undefined;
         const form = testFormParams(dailySwitchForm(stored, { groupIds }));
-        const view = listingFormView("owner");
+        const view = withOwnerRole(() => listingFormView());
         return {
           date: date!,
           id: stored.id,

@@ -5,7 +5,6 @@ import { settingsRead } from "#db/settings/read.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import { entityPageById } from "#features/http/entity.ts";
 import { htmlResponse } from "#features/http/response.ts";
-import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import { adminPattern } from "#shared/admin-surface/index.ts";
 import { parseItemLinkTargets } from "#shared/item-links/form.ts";
 import { readItemLinkChoices } from "#shared/item-links/options.ts";
@@ -30,7 +29,6 @@ import { reviewRecord } from "./record.ts";
 /** The linked records a review form offers, and the ones it already holds. */
 const linkContent = (reviewId?: number) =>
   readItemLinkChoices(
-    currentAdminSurface().adminLevel,
     reviewId === undefined ? [] : reviewTargetsPart(reviewId),
     ReviewItemLinkTypeSchema.options,
   );

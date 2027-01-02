@@ -74,7 +74,7 @@ const handleListingExport: TypedRouteHandler<
   downloadExport<ListingTransfer>(
     request,
     id,
-    (listingId, session) => exportListing(listingId, session.adminLevel),
+    exportListing,
     "listing",
     (b) => b.listing.name,
   );
@@ -94,7 +94,7 @@ const handleImportGet: TypedRouteHandler<"GET /admin/catalog/import"> =
   contentPage(() => adminCatalogImportPage());
 
 const handleImportPost: TypedRouteHandler<"POST /admin/catalog/import"> =
-  contentMultipartRoute(async (session, formData) => {
+  contentMultipartRoute(async (_session, formData) => {
     // The interactive create paths scrub demo-mapped fields, and clear
     // webhook URLs, as they parse the form. A raw import blob bypasses all
     // of that. Disable catalog import entirely in demo mode rather than
@@ -113,7 +113,7 @@ const handleImportPost: TypedRouteHandler<"POST /admin/catalog/import"> =
       return errorRedirect(IMPORT_PATH, t("catalog_transfer.invalid_json"));
     }
 
-    const result = await importCatalog(parsed.value, session.adminLevel);
+    const result = await importCatalog(parsed.value);
     if (!result.ok) return errorRedirect(IMPORT_PATH, result.error);
     const imported = result.value;
 

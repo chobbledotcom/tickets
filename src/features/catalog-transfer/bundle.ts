@@ -42,7 +42,6 @@ import { t } from "#i18n";
 import { matchKey } from "#shared/keys.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { SlugWithIndex } from "#shared/slug.ts";
-import type { AdminLevel } from "#types";
 import {
   type BundleFailure,
   type BundlePlan,
@@ -299,9 +298,8 @@ export const formatBundleFailures = (
  *  item. */
 export const importBundleItems = async (
   bundle: CatalogBundle,
-  adminLevel: AdminLevel | undefined,
 ): Promise<BundleOutcome> => {
-  const validation = await validateBundle(bundle, adminLevel);
+  const validation = await validateBundle(bundle);
   if (!validation.ok) return validation;
   const { plan } = validation;
   const slugs = await freshSlugs(

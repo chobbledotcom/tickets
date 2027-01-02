@@ -10,9 +10,9 @@ import { itemLinkOptionsPart } from "#shared/item-links/options.ts";
 import { ADMIN_API_MOUNT } from "./api-mount.ts";
 
 const handleItemLinks: RouteHandlerFn = (request) =>
-  withAuth(request, ADMIN_API_MOUNT, async (session) =>
+  withAuth(request, ADMIN_API_MOUNT, async () =>
     jsonResponse({
-      "item-links": await readPart(itemLinkOptionsPart(session.adminLevel)),
+      "item-links": await readPart(itemLinkOptionsPart()),
     }),
   );
 

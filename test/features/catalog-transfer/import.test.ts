@@ -4,11 +4,13 @@ import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { getListingsByGroupId } from "#db/groups.ts";
 import { sql, sqlLiteral } from "#db/sql.ts";
-import { importCatalog } from "#features/catalog-transfer/import.ts";
 import { t } from "#i18n";
 import { sitePlanMemberError } from "#shared/packages/membership.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { requireEntityImport } from "#test-utils/catalog-import.ts";
+import {
+  importCatalogAsOwner,
+  requireEntityImport,
+} from "#test-utils/catalog-import.ts";
 import { importRefusal } from "#test-utils/catalog-import-refusal.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -19,7 +21,7 @@ describeWithEnv("catalog group import", { db: true }, () => {
   it("creates a group with its named member", async () => {
     const member = await createTestListing({ name: "Group import member" });
 
-    const result = await importCatalog({
+    const result = await importCatalogAsOwner({
       group: { name: "Imported group" },
       kind: "group",
       members: [{ listing: member.name }],
@@ -39,7 +41,7 @@ describeWithEnv("catalog group import", { db: true }, () => {
   });
 
   it("reports a missing group member", async () => {
-    const result = await importCatalog({
+    const result = await importCatalogAsOwner({
       group: { name: "Missing member group" },
       kind: "group",
       members: [{ listing: "Missing group member" }],
@@ -55,7 +57,7 @@ describeWithEnv("catalog group import", { db: true }, () => {
 
   it("refuses a group name past the catalog length", async () => {
     const member = await createTestListing({ name: "Overlong import member" });
-    const result = await importCatalog({
+    const result = await importCatalogAsOwner({
       group: { name: "G".repeat(251) },
       kind: "group",
       members: [{ listing: member.name }],
@@ -92,7 +94,7 @@ describeWithEnv("catalog group import", { db: true }, () => {
     ];
     for (const [memberFields, parts] of cases) {
       const message = importRefusal(
-        await importCatalog({
+        await importCatalogAsOwner({
           group: { name: "Ordinary imported group" },
           kind: "group",
           members: [memberFields],
@@ -111,7 +113,7 @@ describeWithEnv("catalog group import", { db: true }, () => {
       listingType: "daily",
       name: "Package day member",
     });
-    const result = await importCatalog({
+    const result = await importCatalogAsOwner({
       group: { isPackage: true, name: "Package day group" },
       kind: "group",
       members: [{ dayPrices: { 5: 500 }, listing: member.name }],
@@ -143,7 +145,7 @@ describeWithEnv("in-tx member validation", { db: true }, () => {
     );
 
     expect(
-      await importCatalog({
+      await importCatalogAsOwner({
         group: { isPackage: true, name: "Tx missing member group" },
         kind: "group",
         members: [{ listing: member.name }],
@@ -188,7 +190,7 @@ async function expectPlanMemberImportRefused(
   member: { name: string },
 ): Promise<void> {
   expect(
-    await importCatalog({
+    await importCatalogAsOwner({
       group,
       kind: "group",
       members: [{ listing: member.name }],

@@ -26,11 +26,11 @@ import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { GROUP_FIELDS } from "#features/groups/fields.ts";
 import { mapNotNullish, requiredMapValue } from "#fp";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import { namedError } from "#shared/named-error.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
 import { closedFieldsFor } from "#shared/records/write-access.ts";
 import { transferValues } from "#shared/rest/field-reads.ts";
-import type { AdminLevel } from "#types";
 import { listingGroupMembershipsPart } from "./membership.ts";
 import {
   CATALOG_TRANSFER_VERSION,
@@ -100,7 +100,6 @@ const overrideFields = (
  */
 export const exportListing = async (
   id: number,
-  adminLevel?: AdminLevel,
 ): Promise<ListingTransfer | CatalogExportError | null> => {
   const groupIdsQuery = from(tables.group_listings)
     .where({ listingId: id })
@@ -130,7 +129,7 @@ export const exportListing = async (
     transferValues(
       LISTING_FIELDS,
       listing,
-      closedFieldsFor(LISTING_FIELDS, adminLevel),
+      closedFieldsFor(LISTING_FIELDS, currentAdminSurface().adminLevel),
     ),
     "listing",
   );

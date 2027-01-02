@@ -24,7 +24,6 @@ import { settingsRead } from "#db/settings/read.ts";
 import { withEntityFromParam } from "#features/admin/entity-handlers.ts";
 import { makeMoneyAdjustHandler } from "#features/admin/money-adjust.ts";
 import {
-  type AuthSession,
   CONTENT_MULTIPART,
   contentMultipartRoute,
   withAuth,
@@ -283,7 +282,7 @@ export const handleCreateListing: TypedRouteHandler<"POST /admin/listing"> =
 
     const result = await createListingFromForm(
       form,
-      listingFormView(session.adminLevel, chosenTemplateId),
+      listingFormView(chosenTemplateId),
       imageIds,
     );
     if (!result.ok) {
@@ -330,7 +329,7 @@ export const handleAdminListingDuplicateGet: TypedRouteHandler<"GET /admin/listi
 export const handleAdminListingEditPost: TypedRouteHandler<
   "POST /admin/listing/:id/edit"
 > = (request, { id }) =>
-  withAuth(request, CONTENT_MULTIPART, (session, formData) =>
+  withAuth(request, CONTENT_MULTIPART, (_session, formData) =>
     withEntityFromParam(id, getStoredListingWithCount, async (existing) => {
       // `existing` holds the listing's *stored* values (defaults not
       // overlaid), so a save preserves the listing's own columns.
@@ -341,7 +340,7 @@ export const handleAdminListingEditPost: TypedRouteHandler<
       if (!aggregates.ok) {
         return renderListingEditError(id, form, aggregates.error);
       }
-      return saveListingEdit(existing, id, session, form, aggregates, formData);
+      return saveListingEdit(existing, id, form, aggregates, formData);
     }),
   );
 
@@ -350,7 +349,6 @@ export const handleAdminListingEditPost: TypedRouteHandler<
 const saveListingEdit = async (
   existing: ListingWithCount,
   id: number,
-  session: AuthSession,
   form: ReturnType<typeof parseListingForm>,
   aggregates: { input: ListingAggregateValues | null; ok: true },
   formData: FormData,
@@ -359,7 +357,7 @@ const saveListingEdit = async (
   // cannot save. The POST serves the assign page (nothing written), or
   // carries the organiser's confirmed move into the save below.
   const template = inferTemplate(existing);
-  const view = listingFormView(session.adminLevel, template?.id ?? "custom");
+  const view = listingFormView(template?.id ?? "custom");
   const step = await planListingTypeSwitch(existing, form, view);
   if (step.kind === "invalid") {
     return renderListingEditError(id, form, step.error);

@@ -66,7 +66,7 @@ describeWithEnv("listing whole-number parity", { db: true }, () => {
       const form = listingForm(formExtra);
       const formResult = await createListingFromForm(
         form,
-        listingFormView("owner"),
+        withOwnerRole(() => listingFormView()),
       );
       expect(formResult.ok).toBe(false);
       if (!formResult.ok) expect(formResult.error).toBe(formError);
