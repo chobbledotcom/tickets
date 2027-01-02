@@ -12,6 +12,7 @@ import {
   twoStagePanelPart,
 } from "#features/admin/entity-pages.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
+import { getRequestBaseUrl } from "#shared/request/context.ts";
 import { withOwnerRole } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -69,7 +70,7 @@ const def: EntityPageDef<Fixture> = {
           load: (entity, ctx) =>
             Promise.resolve(
               Raw({
-                html: `<p data-from="${ctx.query.get("from") ?? ""}">${entity.name} @ ${ctx.returnUrl} from ${ctx.baseUrl}</p>`,
+                html: `<p data-from="${ctx.query.get("from") ?? ""}">${entity.name} @ ${ctx.returnUrl} from ${getRequestBaseUrl()}</p>`,
               }),
             ),
         },
@@ -271,12 +272,10 @@ describe("defineEntityPage", () => {
 describeWithEnv("an entity page serving a request", { db: true }, () => {
   it("passes the request origin and query to the active section", async () => {
     // renderTab is the route-facing entry: it runs the page's auth floor, then
-    // hands the section the origin and query string off the real request.
+    // hands the section the query string while origin comes from request scope.
     const response = await withTestSession(() =>
       page.renderTab(
-        new Request(
-          "https://tickets.example/admin/holidays/7/actions?from=queue",
-        ),
+        new Request("https://example.com/admin/holidays/7/actions?from=queue"),
         7,
         "actions",
       ),
@@ -284,7 +283,7 @@ describeWithEnv("an entity page serving a request", { db: true }, () => {
     expect(response.status).toBe(200);
     assertStringIncludes(
       await response.text(),
-      '<p data-from="queue">Widget @ /admin/holidays/7/actions from https://tickets.example</p>',
+      '<p data-from="queue">Widget @ /admin/holidays/7/actions from https://example.com</p>',
     );
   });
 

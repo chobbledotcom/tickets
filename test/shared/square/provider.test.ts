@@ -81,10 +81,7 @@ const expectCheckoutUserError = async (
         throw new PaymentUserError(message);
       }),
     async () => {
-      const result = await squarePaymentProvider.createCheckoutSession(
-        intent,
-        "http://localhost",
-      );
+      const result = await squarePaymentProvider.createCheckoutSession(intent);
       expect(result).not.toBeNull();
       expect(result).toHaveProperty("error");
       expect((result as { error: string }).error).toBe(message);
@@ -304,10 +301,7 @@ describe("square-provider", () => {
           }),
         async () => {
           await expect(
-            squarePaymentProvider.createCheckoutSession(
-              intent,
-              "http://localhost",
-            ),
+            squarePaymentProvider.createCheckoutSession(intent),
           ).rejects.toThrow("Network failure");
         },
       );

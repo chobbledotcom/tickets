@@ -39,6 +39,7 @@ export type RequestTrace = {
 
 /** The facts one request carries. Minted fresh by runWithRequestContext. */
 export type RequestStore = {
+  baseUrl: string;
   clientIp: string;
   iframe: boolean;
   locale: string;
@@ -134,6 +135,7 @@ export const runWithRequestContext = <T>(
     rawFormId && FORM_ID_PATTERN.test(rawFormId) ? rawFormId : null;
   return requestScope.run(
     {
+      baseUrl: `${url.protocol}//${url.host}`,
       cache: new Map(),
       clientIp: facts.clientIp,
       ...(formId ? { flash: { formId } } : {}),
@@ -267,6 +269,9 @@ const generateRequestId = (): string => {
 
 /** The current request's locale, or "en" outside a request. */
 export const getLocale = requestField((store) => store.locale, "en");
+
+/** The current request's origin (`protocol//host`), or "" outside a request. */
+export const getRequestBaseUrl = requestField((store) => store.baseUrl, "");
 
 /** The current request's client IP, or "direct" when not in a request scope. */
 export const getRequestClientIp = requestField(

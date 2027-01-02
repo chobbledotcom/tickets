@@ -55,7 +55,6 @@ import type { TicketPageOptions } from "./types.ts";
 
 type TicketHeaderInput = {
   attributesByListing: NonNullable<TicketPageOptions["attributesByListing"]>;
-  baseUrl: string | undefined;
   groupDescription: string | undefined;
   groupImage: ItemImageColumns | undefined;
   groupName: string | undefined;
@@ -78,7 +77,6 @@ interface TicketHeaderData {
 /** Resolve group-first header details and the single-listing fallback once. */
 const resolveTicketHeader = ({
   attributesByListing,
-  baseUrl,
   groupDescription,
   groupImage,
   groupName,
@@ -96,7 +94,6 @@ const resolveTicketHeader = ({
       headerName,
       headerDescription,
       slugs,
-      baseUrl,
     ),
     headerDescription,
     headerImage,
@@ -159,7 +156,6 @@ export const ticketPage = ({
   terms,
   questions,
   questionListingMap,
-  baseUrl,
   groupName,
   groupDescription,
   groupImage,
@@ -285,7 +281,6 @@ export const ticketPage = ({
     title,
   } = resolveTicketHeader({
     attributesByListing,
-    baseUrl,
     groupDescription,
     groupImage,
     groupName,

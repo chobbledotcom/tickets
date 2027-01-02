@@ -1,7 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import {
-  getBaseUrl,
   getSearchParam,
   parseCookies,
   parseRequest,
@@ -16,12 +15,6 @@ it("parses request cookies", () => {
       ["first", "one"],
       ["second", "two"],
     ]),
-  );
-});
-
-it("extracts the origin from a request", () => {
-  expect(getBaseUrl(new Request("https://example.test:8443/path"))).toBe(
-    "https://example.test:8443",
   );
 });
 

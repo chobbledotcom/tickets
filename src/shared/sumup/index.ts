@@ -32,6 +32,7 @@ import { toMajorUnits } from "#shared/currency/index.ts";
 import { errorMessage } from "#shared/error-message.ts";
 import { ErrorCode, logDebug, logError } from "#shared/logger/index.ts";
 import { monthsPerUnitOf } from "#shared/purchase-unit.ts";
+import { getRequestBaseUrl } from "#shared/request/context.ts";
 import {
   type SumupRefundSubmission,
   sumupReadFailure,
@@ -167,10 +168,7 @@ const failedSumupConnection = (
  */
 export const sumupApi: {
   getSumupClient: () => SumupTransport | null;
-  createCheckout: (
-    intent: CheckoutIntent,
-    baseUrl: string,
-  ) => Promise<SumupCheckoutResult>;
+  createCheckout: (intent: CheckoutIntent) => Promise<SumupCheckoutResult>;
   readCheckoutById: (id: string) => Promise<ProviderRead<SumupCheckout>>;
   refundTransaction: (transactionId: string) => Promise<SumupRefundSubmission>;
   readTransactionMoney: (
@@ -181,8 +179,8 @@ export const sumupApi: {
   /** Create a hosted checkout and persist booking metadata under its reference. */
   createCheckout: async (
     intent: CheckoutIntent,
-    baseUrl: string,
   ): Promise<SumupCheckoutResult> => {
+    const baseUrl = getRequestBaseUrl();
     const merchantCode = getMerchantCode();
     if (!merchantCode) return null;
 

@@ -59,7 +59,7 @@ describeWithEnv("checkout session creation", { db: true }, () => {
       })),
     };
 
-    expect(await square(subscribed, "https://site")).toEqual({
+    expect(await square(subscribed)).toEqual({
       error: t("payment.error.subscription_needs_stripe"),
     });
     expect(create.calls.length).toBe(0);
@@ -74,7 +74,6 @@ describeWithEnv("checkout session creation", { db: true }, () => {
       async ({ checkoutCreate }) => {
         const result = await squarePaymentProvider.createCheckoutSession(
           intent(textAnswers),
-          "https://site",
         );
         expect(result).toMatchObject({ sessionId: orderId });
         return (checkoutCreate.calls[0]!.args[0] as CreatePaymentLinkInput)

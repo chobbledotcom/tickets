@@ -99,7 +99,6 @@ describeStripe("stripe-provider", () => {
           expectClosedCheckoutFailure(
             stripePaymentProvider.createCheckoutSession(
               checkoutIntent({ email: "jane@example.com", name: "Jane" }),
-              "http://localhost:3000",
             ),
             { provider: "stripe", reason: "invalid_response" },
           ),
@@ -116,7 +115,6 @@ describeStripe("stripe-provider", () => {
       await expect(
         stripePaymentProvider.createCheckoutSession(
           checkoutIntent({ email: "john@example.com", name: "John" }),
-          "http://localhost:3000",
         ),
       ).rejects.toThrow("unexpected");
     });
@@ -133,7 +131,6 @@ describeStripe("stripe-provider", () => {
           await expect(
             stripePaymentProvider.createCheckoutSession(
               checkoutIntent({ email: "john@example.com", name: "John" }),
-              "http://localhost:3000",
             ),
           ).rejects.toBe(failure);
         },

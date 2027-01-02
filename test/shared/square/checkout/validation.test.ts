@@ -9,6 +9,7 @@ import {
   expectSameThrown,
 } from "#test-utils/checkout-failure.ts";
 import { checkoutIntent, checkoutItem } from "#test-utils/checkout-items.ts";
+import { withRequestContext } from "#test-utils/request-context.ts";
 import {
   expectOrderLines,
   expectOrderMetadata,
@@ -64,7 +65,6 @@ describeSquare(() => {
                 items: [checkoutItem({ name: "Listing 1" })],
                 name: "Bob Missing",
               }),
-              "http://localhost",
             ),
         ),
         { provider: "square", reason: "invalid_response" },
@@ -84,29 +84,32 @@ describeSquare(() => {
             }),
         },
         async ({ checkoutCreate }) => {
-          const result = await squareApi.createPaymentLink(
-            checkoutIntent({
-              email: "alice@example.com",
-              items: [
-                checkoutItem({
-                  listingId: 10,
-                  name: "Workshop A",
-                  quantity: 2,
-                  slug: "workshop-a",
-                  unitPrice: 1500,
+          const result = await withRequestContext(
+            () =>
+              squareApi.createPaymentLink(
+                checkoutIntent({
+                  email: "alice@example.com",
+                  items: [
+                    checkoutItem({
+                      listingId: 10,
+                      name: "Workshop A",
+                      quantity: 2,
+                      slug: "workshop-a",
+                      unitPrice: 1500,
+                    }),
+                    checkoutItem({
+                      listingId: 20,
+                      name: "Gala Dinner",
+                      quantity: 1,
+                      slug: "gala-dinner",
+                      unitPrice: 3000,
+                    }),
+                  ],
+                  name: "Alice Wonder",
+                  phone: "555-1111",
                 }),
-                checkoutItem({
-                  listingId: 20,
-                  name: "Gala Dinner",
-                  quantity: 1,
-                  slug: "gala-dinner",
-                  unitPrice: 3000,
-                }),
-              ],
-              name: "Alice Wonder",
-              phone: "555-1111",
-            }),
-            "https://tickets.example.com",
+              ),
+            { baseUrl: "https://tickets.example.com" },
           );
 
           expect(result).not.toBeNull();
@@ -171,7 +174,6 @@ describeSquare(() => {
               items,
               name: "Alice",
             }),
-            "https://tickets.example.com",
           );
 
           const { order } = checkoutCreate.calls[0]!
@@ -208,8 +210,7 @@ describeSquare(() => {
       );
     };
 
-    const makeLink = () =>
-      squareApi.createPaymentLink(validationIntent, "http://localhost");
+    const makeLink = () => squareApi.createPaymentLink(validationIntent);
 
     /** The SDK error should surface as a PaymentUserError with the exact
      * user-facing message built from the label (so a mutated label is caught). */

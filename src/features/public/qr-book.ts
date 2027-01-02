@@ -133,7 +133,6 @@ const buildCheckoutIntent = (
  * payment flow's error straight to the page so the visitor sees why it failed.
  * This covers both a provider 400 refusal and a failed session 500. */
 const skipToCheckout = async (
-  request: Request,
   listing: ListingWithCount,
   payload: QrBookPayload,
 ): Promise<Response> => {
@@ -163,12 +162,7 @@ const skipToCheckout = async (
     priceCheckout(intent).total,
   );
   if (refusal !== null) return onError(refusal, 400);
-  return runCheckoutFlow(
-    `qr-book listing=${listing.id}`,
-    request,
-    intent,
-    onError,
-  );
+  return runCheckoutFlow(`qr-book listing=${listing.id}`, intent, onError);
 };
 
 /** Whether the scanned parent has any required child. Its QR must not skip
@@ -211,7 +205,7 @@ const dispatchVerified = async (
     !(await parentHasChildren(listing)) &&
     (await canSkipToCheckout(listing, payload))
   ) {
-    return skipToCheckout(request, listing, payload);
+    return skipToCheckout(listing, payload);
   }
   const ticketListing = buildTicketListing(
     listing,

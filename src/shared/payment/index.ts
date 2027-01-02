@@ -298,10 +298,7 @@ export type SetupWebhookEndpoint = (
 /** Operations every configured payment provider supplies. */
 export interface PaymentProvider {
   /** Create a checkout for one or more listings. */
-  createCheckoutSession(
-    intent: CheckoutIntent,
-    baseUrl: string,
-  ): Promise<CheckoutSessionResult>;
+  createCheckoutSession(intent: CheckoutIntent): Promise<CheckoutSessionResult>;
 
   /**
    * Read what the provider says about the money on one charge: what it took,

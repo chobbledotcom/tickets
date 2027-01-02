@@ -93,7 +93,6 @@ const reserveApiOrder = async (
  *  store a free or provider-less reservation. Standalone, parent, and package
  *  API booking flows all complete through this one seam. */
 export const placeApiOrder = (params: {
-  baseUrl: string;
   dayCount?: number | undefined;
   hasSpots: () => Promise<boolean>;
   intent: CheckoutIntent;
@@ -116,7 +115,7 @@ export const placeApiOrder = (params: {
         },
         params.order,
       ),
-    startCheckout: () => startActiveCheckout(params.intent, params.baseUrl),
+    startCheckout: () => startActiveCheckout(params.intent),
     total: params.total,
   });
 
@@ -129,7 +128,6 @@ export const processBooking = (
   contact: ContactInfo,
   quantity: number,
   date: string | null,
-  baseUrl: string,
   customUnitPrice?: number,
 ): Promise<BookingResult> => {
   const unitPrice = customUnitPrice ?? listing.unitPrice;
@@ -140,7 +138,6 @@ export const processBooking = (
     items,
   };
   return placeApiOrder({
-    baseUrl,
     hasSpots: () => listingHasSpots(listing, quantity, date),
     intent,
     listings: [{ listing }],

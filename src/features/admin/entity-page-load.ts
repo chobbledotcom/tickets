@@ -161,7 +161,6 @@ const makeCtx = <E, Id extends EntityId>(
   req: PageLoadRequest<E, Id>,
 ): PageCtx => ({
   activeTabSlug: slug,
-  baseUrl: req.opts.baseUrl ?? "",
   query: req.opts.query ?? new URLSearchParams(),
   returnUrl: tabPath(base, slug),
   tabHref: (target) => tabPath(base, target),

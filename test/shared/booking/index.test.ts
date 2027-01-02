@@ -24,8 +24,6 @@ import type { ContactInfo } from "#types";
  * (`handleBook`) maps a {@link BookingResult} to a JSON response, so these tests
  * pin the discriminated-union contract the route depends on at the function
  * boundary rather than going through the HTTP/router stack. */
-const BASE_URL = "http://localhost";
-
 const contact: ContactInfo = {
   address: "",
   email: "alice@test.com",
@@ -55,7 +53,6 @@ const bookDirect = async (
     contact,
     quantity,
     null,
-    BASE_URL,
     customUnitPrice,
   );
   expect(result.kind).toBe("reserved");
@@ -113,7 +110,7 @@ describeWithEnv("processBooking", { db: true, triggers: true }, () => {
         unitPrice: 1000,
       });
       await createTestAttendeeDirect(listing.id, "First", "f@test.com");
-      const result = await processBooking(listing, contact, 1, null, BASE_URL);
+      const result = await processBooking(listing, contact, 1, null);
       expect(result).toEqual({ kind: "sold_out" });
     });
   });
@@ -128,13 +125,7 @@ describeWithEnv("processBooking", { db: true, triggers: true }, () => {
       const { checkout, getCaptured } = stubCheckout("sess_test");
       {
         using _checkout = checkout;
-        const result = await processBooking(
-          listing,
-          contact,
-          2,
-          null,
-          BASE_URL,
-        );
+        const result = await processBooking(listing, contact, 2, null);
         expect(result).toEqual({
           checkoutUrl: STUB_CHECKOUT_URL,
           kind: "checkout",
@@ -164,13 +155,7 @@ describeWithEnv("processBooking", { db: true, triggers: true }, () => {
       const { calls, checkout } = stubCheckout("sess_test");
       {
         using _checkout = checkout;
-        const result = await processBooking(
-          listing,
-          contact,
-          1,
-          null,
-          BASE_URL,
-        );
+        const result = await processBooking(listing, contact, 1, null);
         expect(result).toEqual({ kind: "sold_out" });
       }
       expect(calls()).toBe(0);
@@ -183,13 +168,7 @@ describeWithEnv("processBooking", { db: true, triggers: true }, () => {
         unitPrice: 1500,
       });
       await withCheckoutStub(null, async () => {
-        const result = await processBooking(
-          listing,
-          contact,
-          1,
-          null,
-          BASE_URL,
-        );
+        const result = await processBooking(listing, contact, 1, null);
         expect(result).toEqual({ kind: "checkout_failed" });
       });
     });
@@ -201,13 +180,7 @@ describeWithEnv("processBooking", { db: true, triggers: true }, () => {
         unitPrice: 1500,
       });
       await withCheckoutStub({ error: "Provider rejected" }, async () => {
-        const result = await processBooking(
-          listing,
-          contact,
-          1,
-          null,
-          BASE_URL,
-        );
+        const result = await processBooking(listing, contact, 1, null);
         expect(result).toEqual({
           error: "Provider rejected",
           kind: "checkout_refused",
@@ -223,7 +196,7 @@ describeWithEnv("processBooking", { db: true, triggers: true }, () => {
       });
       const { checkout } = stubCheckout("sess_penny");
       using _checkout = checkout;
-      const result = await processBooking(listing, contact, 1, null, BASE_URL);
+      const result = await processBooking(listing, contact, 1, null);
       expect(result).toEqual({
         checkoutUrl: STUB_CHECKOUT_URL,
         kind: "checkout",
@@ -247,7 +220,6 @@ describeWithEnv("processBooking", { db: true, triggers: true }, () => {
       ];
       await expect(
         placeApiOrder({
-          baseUrl: BASE_URL,
           hasSpots: () => Promise.resolve(true),
           intent: { ...contact, date: null, items },
           listings: [{ listing }],
@@ -268,14 +240,7 @@ describeWithEnv("processBooking", { db: true, triggers: true }, () => {
       const { checkout, getCaptured } = stubCheckout("sess_test");
       {
         using _checkout = checkout;
-        const result = await processBooking(
-          listing,
-          contact,
-          1,
-          null,
-          BASE_URL,
-          2000,
-        );
+        const result = await processBooking(listing, contact, 1, null, 2000);
         expect(result.kind).toBe("checkout");
       }
       expect(getCaptured()?.items[0]?.unitPrice).toBe(2000);
@@ -289,7 +254,7 @@ describeWithEnv("processBooking", { db: true, triggers: true }, () => {
         unitPrice: 0,
       });
       expect(await listingHasSpots(listing, 1, null)).toBe(true);
-      const booked = await processBooking(listing, contact, 1, null, BASE_URL);
+      const booked = await processBooking(listing, contact, 1, null);
       expect(booked.kind).toBe("reserved");
       expect(await listingHasSpots(listing, 1, null)).toBe(false);
     });
@@ -305,9 +270,7 @@ describeWithEnv("processBooking", { db: true, triggers: true }, () => {
         webhookUrl: "https://example.com/registration",
       });
 
-      await withRequestContext(() =>
-        processBooking(listing, contact, 1, null, BASE_URL),
-      );
+      await withRequestContext(() => processBooking(listing, contact, 1, null));
       await flushAsync();
 
       expect(fetchSpy.firstBody().source).toBe("public");

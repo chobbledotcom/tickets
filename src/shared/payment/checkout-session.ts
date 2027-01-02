@@ -44,18 +44,15 @@ const createdCheckout = (
 export const makeCreateCheckoutSession =
   <Result>(
     provider: PaymentProviderType,
-    create: (intent: CheckoutIntent, baseUrl: string) => Promise<Result | null>,
+    create: (intent: CheckoutIntent) => Promise<Result | null>,
     idOf: (result: Result) => string | undefined,
     urlOf: (result: Result) => string | null | undefined,
-  ): ((
-    intent: CheckoutIntent,
-    baseUrl: string,
-  ) => Promise<CheckoutSessionResult>) =>
-  (intent, baseUrl) =>
+  ): ((intent: CheckoutIntent) => Promise<CheckoutSessionResult>) =>
+  (intent) =>
     withCheckoutError(async () => {
       const refusal = subscriptionCheckoutError(provider, intent);
       if (refusal !== null) return { error: refusal };
-      const result = await create(intent, baseUrl);
+      const result = await create(intent);
       if (result === null) return null;
       return createdCheckout(provider, idOf(result), urlOf(result));
     });

@@ -5,7 +5,6 @@
 
 import type { TicketListing } from "#booking/model.ts";
 import { notFoundResponse } from "#features/http/response.ts";
-import { getBaseUrl } from "#features/http/url.ts";
 import type {
   BookingPrefill,
   TicketPrefill,
@@ -42,7 +41,7 @@ type BookingRequest = {
 /** Build the rendering context: derive the booking context from the listings
  * and mint a fresh CSRF token. */
 const buildTicketCtx = async (
-  { request, slugs, listings, selection, overrides, prefill }: BookingRequest,
+  { slugs, listings, selection, overrides, prefill }: BookingRequest,
   showPage: boolean,
 ): Promise<TicketCtx> => {
   const [sharedCtx] = await Promise.all([
@@ -50,7 +49,6 @@ const buildTicketCtx = async (
     signCsrfToken(),
   ]);
   return {
-    baseUrl: getBaseUrl(request),
     slugs,
     ...sharedCtx,
     ...overrides,

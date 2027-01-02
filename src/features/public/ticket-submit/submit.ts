@@ -40,16 +40,12 @@ import {
 /** A parsed-and-priced order (the ok branch of {@link prepareOrder}). */
 type PreparedOrder = Extract<PrepareResult, { ok: true }>;
 
-/** Parse-and-price the submitted form, or map its failure message to a response
- *  via `onError` (a flash redirect for submit, an HTML fragment for the quote).
- *  Returns the priced order on success, or the already-formed error Response. */
-const preparedOrderOr = async (
-  ctx: TicketCtx,
-  form: FormParams,
-  onError: (message: string) => Response,
-): Promise<PreparedOrder | Response> => {
-  const prepared = await prepareOrder(ctx, form);
-  return prepared.ok ? prepared : onError(prepared.error);
+/** Inputs handed to a booking-page POST route after CSRF and order preparation. */
+type PreparedTicketRoute = {
+  readonly ctx: TicketCtx;
+  readonly errorResponse: (message: string) => Response;
+  readonly form: FormParams;
+  readonly prepared: PreparedOrder;
 };
 
 /** Validate contact fields, price with the buyer's real visit count, and
@@ -86,16 +82,13 @@ const resolveContactAndPricing = async (
   };
 };
 
-/** Process submitted form after CSRF and demo overrides. */
-const processSubmission = async (
-  request: Request,
-  ctx: TicketCtx,
-  form: FormParams,
-): Promise<Response> => {
-  const errorResponse = ticketFormErrorResponse(ctx);
-
-  const prepared = await preparedOrderOr(ctx, form, errorResponse);
-  if (prepared instanceof Response) return prepared;
+/** Process submitted form after CSRF, demo overrides, and order preparation. */
+const processSubmission = async ({
+  ctx,
+  errorResponse,
+  form,
+  prepared,
+}: PreparedTicketRoute): Promise<Response> => {
   const { allocations, pricingParams, pricedOrder } = prepared;
   const { date, dayCount, hasCustomisable, info, quantities } = pricingParams;
   // The folded ctx carries the page listings plus the selected children, so it
@@ -139,7 +132,7 @@ const processSubmission = async (
         quantities,
       }),
     startCheckout: () =>
-      startTicketCheckout(request, {
+      startTicketCheckout({
         ctx: foldedCtx,
         info,
         intent: withPaidBookingMetadata(intent, {
@@ -157,22 +150,25 @@ const processSubmission = async (
   );
 };
 
-/** A booking-page POST route: check the CSRF token, then hand the submitted
- * form to `handle`. `onCsrfError` shapes the failure response for the route's
- * medium (a redirect for the full submit, an HTML fragment for the quote). */
+/** A booking-page POST route: check CSRF, prepare the order, then call
+ * `handle`. `onCsrfError` and `onPrepareError` shape failures for the route
+ * medium (redirect for submit, HTML fragment for quote). */
 const ticketFormRoute =
   (
     onCsrfError: (ctx: TicketCtx) => (message: string) => Response,
-    handle: (
-      request: Request,
-      ctx: TicketCtx,
-      form: FormParams,
-    ) => Promise<Response>,
+    onPrepareError: (ctx: TicketCtx) => (message: string) => Response,
+    handle: (route: PreparedTicketRoute) => Promise<Response>,
+    beforePrepare?: (form: FormParams) => void,
   ) =>
   (request: Request, ctx: TicketCtx): Promise<Response> =>
-    withCsrfForm(request, onCsrfError(ctx), (form) =>
-      handle(request, ctx, form),
-    );
+    withCsrfForm(request, onCsrfError(ctx), async (form) => {
+      beforePrepare?.(form);
+      const errorResponse = onPrepareError(ctx);
+      const prepared = await prepareOrder(ctx, form);
+      return prepared.ok
+        ? handle({ ctx, errorResponse, form, prepared })
+        : errorResponse(prepared.error);
+    });
 
 /** Handle POST for ticket registration */
 export const submitTicket = ticketFormRoute(
@@ -180,10 +176,9 @@ export const submitTicket = ticketFormRoute(
   // with — the page reloads with a fresh token). Field-level validation
   // errors instead re-render inline so the visitor keeps what they entered.
   (ctx) => (message) => errorRedirect(ticketPageUrl(ctx), message),
-  (request, ctx, form) => {
-    applyDemoOverrides(form, ATTENDEE_DEMO_FIELDS);
-    return processSubmission(request, ctx, form);
-  },
+  ticketFormErrorResponse,
+  processSubmission,
+  (form) => applyDemoOverrides(form, ATTENDEE_DEMO_FIELDS),
 );
 
 /**
@@ -195,17 +190,13 @@ export const submitTicket = ticketFormRoute(
  * order still owes its full value. The quote surfaces the amount owed and
  * never implies that the order is free.
  */
-const renderQuote = async (
-  ctx: TicketCtx,
-  form: FormParams,
-): Promise<Response> => {
-  const prepared = await preparedOrderOr(ctx, form, (message) =>
-    htmlResponse(orderSummaryMessage(message)),
-  );
-  if (prepared instanceof Response) return prepared;
+const renderQuote = async ({
+  errorResponse,
+  prepared,
+}: PreparedTicketRoute): Promise<Response> => {
   const { pricingParams, pricedOrder } = prepared;
   const soldOut = await checkSoldOutTiers(pricingParams, 0);
-  if (soldOut) return htmlResponse(orderSummaryMessage(soldOut));
+  if (soldOut) return errorResponse(soldOut);
   // Reject a cart that used up its capacity, as the booking submit does. For
   // example, a dated daily listing whose capped group is full for the chosen
   // day. The folded ctx (page listings ∪ selected children) drives the check,
@@ -217,7 +208,7 @@ const renderQuote = async (
     pricingParams.dayCount,
   );
   if (!available) {
-    return htmlResponse(orderSummaryMessage(TICKETS_UNAVAILABLE_MESSAGE));
+    return errorResponse(TICKETS_UNAVAILABLE_MESSAGE);
   }
   if (isPaymentsEnabled()) {
     return htmlResponse(
@@ -248,5 +239,6 @@ const renderQuote = async (
  */
 export const calculateTicket = ticketFormRoute(
   () => (message) => htmlResponse(orderSummaryMessage(message), 403),
-  (_request, ctx, form) => renderQuote(ctx, form),
+  () => (message) => htmlResponse(orderSummaryMessage(message)),
+  renderQuote,
 );

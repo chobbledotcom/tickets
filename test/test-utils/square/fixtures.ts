@@ -71,11 +71,8 @@ export const withSquareAnswer = async <Result>(
 };
 
 /** Asserts that creating a payment link for this intent yields no link. */
-export const expectNoLink = async (
-  intent: CheckoutIntent,
-  redirectUrl = "http://localhost",
-): Promise<void> => {
-  const result = await squareApi.createPaymentLink(intent, redirectUrl);
+export const expectNoLink = async (intent: CheckoutIntent): Promise<void> => {
+  const result = await squareApi.createPaymentLink(intent);
   expect(result).toBeNull();
 };
 
