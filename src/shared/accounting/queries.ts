@@ -17,6 +17,7 @@ import {
   desc,
   type Expr,
   equal,
+  inQuery,
   literal,
   or,
   type ValuesStatement,
@@ -35,8 +36,8 @@ import {
 } from "#db/sql.ts";
 import { groupToMap, unique, uniqueBy } from "#fp";
 import { accountKey } from "#shared/ledger/account.ts";
+import type { TransferListScope } from "#shared/ledger/scope.ts";
 import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
-import type { TransferListScope } from "#shared/ledger-scope.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
 import {
   ATTENDEE,
@@ -185,19 +186,26 @@ type OrderModifierRow = {
   name: string | null;
 };
 
+const modifierLegsFor = (
+  eventGroups: readonly string[] | ValuesStatement<string>,
+) =>
+  "sql" in eventGroups
+    ? ledgerLegs().where((leg) => inQuery(leg.eventGroup, eventGroups))
+    : orderLegs(unique([...eventGroups]));
+
 /** The modifiers that changed the price of each booking order, keyed by the
  *  order's event group. It reads the order's `modifier` legs, so each figure is
  *  the one the sale posted, and a discount keeps its minus sign. */
 export const orderModifierLinesPart = (
-  eventGroups: string[],
+  eventGroups: readonly string[] | ValuesStatement<string>,
   deletedName: string,
 ) => {
-  const groups = unique(eventGroups);
+  const hasGroups = "sql" in eventGroups || eventGroups.length > 0;
   const modifierId = (leg: Leg): Expr<number> =>
     valued(sql`CAST(${modifierLeg.accountId(leg)} AS INTEGER)`);
   return projectPageRows(
-    groups.length
-      ? orderLegs(groups)
+    hasGroups
+      ? modifierLegsFor(eventGroups)
           .where(modifierLeg.filter)
           // A deleted modifier keeps its own amount, even if several names are gone.
           .leftJoin("modifier", tables.modifiers, (leg) =>

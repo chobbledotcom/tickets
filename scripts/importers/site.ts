@@ -7,8 +7,8 @@ import {
   adminApiCustomRoute,
   adminApiList,
   adminApiWrite,
-} from "#shared/admin-api-client.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api/client.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import type { ItemLinkOption } from "#shared/item-links/target.ts";
 
 export type SiteSource = {

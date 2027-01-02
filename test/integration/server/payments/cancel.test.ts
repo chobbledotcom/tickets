@@ -35,7 +35,7 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
 
     it("returns error when session not found", async () => {
       const { stub } = await import("@std/testing/mock");
-      const { stripeApi } = await import("#shared/stripe.ts");
+      const { stripeApi } = await import("#shared/stripe/index.ts");
       await setupStripe();
 
       await withMocks(
@@ -86,7 +86,7 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
       await setupStripe();
 
       const { stripePaymentProvider } = await import(
-        "#shared/stripe-provider.ts"
+        "#shared/stripe/provider.ts"
       );
       using refundSpy = stubRefundPayment("re_unusable", 500);
       await withMocks(

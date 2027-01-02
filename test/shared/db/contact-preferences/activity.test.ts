@@ -6,13 +6,13 @@ import {
   hashEmail,
   hashPhone,
 } from "#db/contact-preferences.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   bookTestAttendee,
   createTestAttendeeDirect,
 } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { withTestSession } from "#test-utils/session.ts";
 
 const rowExists = async (hash: string): Promise<boolean> =>
   (await getVisits(hash)) > 0;
@@ -56,23 +56,20 @@ describeWithEnv("contact activity from bookings", { db: true }, () => {
   });
 
   it("a default order counts as a public booking", async () => {
-    const pk = await getTestPrivateKey();
     const listing = await createTestListing({ maxAttendees: 5, name: "Pub" });
     await bookTestAttendee(
       [{ listingId: listing.id }],
       "Buyer",
       "public-buyer@example.com",
     );
-    const record = await getContactRecord(
-      await hashEmail("public-buyer@example.com"),
-      pk,
+    const record = await withTestSession(async () =>
+      getContactRecord(await hashEmail("public-buyer@example.com")),
     );
     expect(record.publicBookingCount).toBe(1);
     expect(record.adminBookingCount).toBe(0);
   });
 
   it("an admin-source order counts as an admin booking", async () => {
-    const pk = await getTestPrivateKey();
     const listing = await createTestListing({ maxAttendees: 5, name: "Adm" });
     const { attendeesApi } = await import("#db/attendees/api.ts");
     await attendeesApi.createAttendeeAtomic({
@@ -81,9 +78,8 @@ describeWithEnv("contact activity from bookings", { db: true }, () => {
       name: "Added",
       source: "admin",
     });
-    const record = await getContactRecord(
-      await hashEmail("admin-added@example.com"),
-      pk,
+    const record = await withTestSession(async () =>
+      getContactRecord(await hashEmail("admin-added@example.com")),
     );
     expect(record.adminBookingCount).toBe(1);
     expect(record.publicBookingCount).toBe(0);

@@ -32,7 +32,7 @@ const DependencySchema = v.object({
   // Present and `true` only when the dependency is a dynamic `import(...)`.
   // Static imports omit the key entirely.
   isDynamic: v.optional(v.boolean()),
-  // The specifier as written in the source (`"#features/auth.ts"`, `"./x.ts"`).
+  // The specifier as written in the source (`"#features/auth/index.ts"`, `"./x.ts"`).
   specifier: v.string(),
 });
 

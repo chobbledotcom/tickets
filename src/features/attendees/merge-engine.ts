@@ -31,8 +31,8 @@ import { tables } from "#db/select/tables.ts";
 import { type RowsStatement, sql, typedSql } from "#db/sql.ts";
 import { update } from "#db/write.ts";
 import { mapParallel, unique } from "#fp";
-import { CONTACT_INFO_KEYS } from "#shared/contact-info.ts";
-import { bindFirst } from "#shared/fp-bind.ts";
+import { CONTACT_INFO_KEYS } from "#shared/contact/info.ts";
+import { bindFirst } from "#shared/fp/bind.ts";
 import { nowIso } from "#shared/now.ts";
 import {
   mergedFreeTexts,
@@ -214,7 +214,7 @@ export const buildAttendeeMergeDiff = async (
 export const applyAttendeeMerge = async (
   input: ApplyAttendeeMergeInput,
 ): Promise<AttendeeMergeApplyResult> => {
-  const { targetId, sourceId, diff, decision, privateKey } = input;
+  const { targetId, sourceId, diff, decision } = input;
 
   const { answerIds, answersTakenFromSource, answersCleared } =
     applyAnswerDecisions(diff, decision);
@@ -230,12 +230,7 @@ export const applyAttendeeMerge = async (
   );
 
   // Read free-text answers before the batch deletes the source rows.
-  const freeTexts = await mergedFreeTexts(
-    targetId,
-    sourceId,
-    privateKey,
-    copiedRows,
-  );
+  const freeTexts = await mergedFreeTexts(targetId, sourceId, copiedRows);
 
   const {
     legs: moneyLegs,

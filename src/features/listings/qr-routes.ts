@@ -1,7 +1,7 @@
 import { bookingError } from "#booking/form.ts";
 import { belowMinError } from "#booking/min-refusal.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
 import { t } from "#i18n";
 
 /**
@@ -21,25 +21,28 @@ import { getListingWithCount } from "#db/listings/records.ts";
 import { listingQuestionsPart } from "#db/questions/queries.ts";
 import { withEntityLoader } from "#features/admin/entity-handlers.ts";
 import { activeHolidaysPart } from "#features/holidays/db.ts";
-import { keepParentDailyDatesChildrenCanServe } from "#features/public/booking-dates.ts";
-import { standalonePageServes } from "#features/public/page-listings.ts";
 import {
   htmlResponse,
   jsonResponse,
   notFoundResponse,
-} from "#features/response.ts";
-import { formPolicyAt, pageGuardRun } from "#features/route-gates.ts";
+} from "#features/http/response.ts";
+import { formPolicyAt, pageGuardRun } from "#features/http/route-gates.ts";
+import { keepParentDailyDatesChildrenCanServe } from "#features/public/booking-dates.ts";
+import { standalonePageServes } from "#features/public/page-listings.ts";
 import { identity } from "#fp";
+import { getEffectiveDomain } from "#shared/config.ts";
+import { getBookableStartDates } from "#shared/dates/index.ts";
 import {
   createAuthedFormRoute,
   type FormValidator,
-} from "#shared/app-forms.ts";
-import { getEffectiveDomain } from "#shared/config.ts";
-import { getBookableStartDates } from "#shared/dates.ts";
-import { FormParams } from "#shared/form-data.ts";
-import { bindFirst } from "#shared/fp-bind.ts";
-import { generateQrSvg, listingSupportsDirectCheckout } from "#shared/qr.ts";
-import { buildQrBookPayload, signQrBookToken } from "#shared/qr-token.ts";
+} from "#shared/forms/app.ts";
+import { FormParams } from "#shared/forms/data.ts";
+import { bindFirst } from "#shared/fp/bind.ts";
+import {
+  generateQrSvg,
+  listingSupportsDirectCheckout,
+} from "#shared/qr/index.ts";
+import { buildQrBookPayload, signQrBookToken } from "#shared/qr/token.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   parseOptionalMinorUnits,
@@ -50,7 +53,7 @@ import {
   checkUnlessBlank,
   validateName,
 } from "#templates/fields/validators.ts";
-import type { AdminSession, ListingWithCount } from "#types";
+import type { ListingWithCount } from "#types";
 import { loadListingOr } from "./load.ts";
 import {
   type AdminListingQrResult,
@@ -120,7 +123,6 @@ const loadQrContext = (id: number): Promise<QrContext | null> =>
 /** The result and any error show the same dates that the form checked. */
 const renderPage = (
   context: QrContext,
-  session: AdminSession,
   values: AdminListingQrValues,
   extras: { error?: string; result?: AdminListingQrResult },
 ): Promise<Response> =>
@@ -132,7 +134,6 @@ const renderPage = (
           bookableDates: context.bookableDates,
           canDirectCheckout,
           listing,
-          session,
           values,
           ...extras,
         }),
@@ -273,13 +274,12 @@ const signAndRenderQr = async (
 /** Process a validated QR form submission and render the result panel */
 const generateAndRender = (
   context: QrContext,
-  session: AdminSession,
   values: AdminListingQrValues,
 ): Promise<Response> =>
   unlessChild(context.listing, async () => {
     const parsed = parsedFromValues(values);
     const result = await signAndRenderQr(context.listing, parsed);
-    return renderPage(context, session, values, { result });
+    return renderPage(context, values, { result });
   });
 
 /** POST /admin/listing/:id/qr */
@@ -292,10 +292,9 @@ const handlePost = createAuthedFormRoute<
   form: ({ bookableDates, listing }) =>
     createQrFormValidator(listing, bookableDates),
   loadContext: ({ id }) => loadQrContext(id),
-  onInvalid: ({ context, error, form, session }) =>
-    renderPage(context, session, extractRawValues(form), { error }),
-  onValid: ({ context, session, values }) =>
-    generateAndRender(context, session, values),
+  onInvalid: ({ context, error, form }) =>
+    renderPage(context, extractRawValues(form), { error }),
+  onValid: ({ context, values }) => generateAndRender(context, values),
 });
 
 /**

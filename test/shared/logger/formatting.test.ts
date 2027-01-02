@@ -9,7 +9,7 @@ import {
   formatErrorMessage,
   formatOperatorMessage,
   formatRequestError,
-} from "#shared/logger.ts";
+} from "#shared/logger/index.ts";
 
 describe("errorCodeLabel", () => {
   it("has a label for every error code", () => {

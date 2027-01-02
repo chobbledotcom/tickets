@@ -15,7 +15,7 @@ import {
 } from "#features/external-sources/db.ts";
 import { groupRecord } from "#features/groups/record.ts";
 import { addPageItem, getItemsForPage } from "#features/site-pages/items-db.ts";
-import { groupInput } from "#test/features/admin/groups/helpers.ts";
+import { groupInput } from "#test/features/groups/helpers.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
 import { createTestExternalSource } from "#test-utils/db-helpers/external-sources.ts";

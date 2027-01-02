@@ -10,7 +10,7 @@ import {
 } from "#features/api/folded-booking.ts";
 import { handleBookPackage } from "#features/api/packages.ts";
 import { ListingBookingBodySchema } from "#features/api/request-schemas.ts";
-import { type CheckoutIntent, checkoutItem } from "#shared/payments.ts";
+import { type CheckoutIntent, checkoutItem } from "#payment/index.ts";
 import { flushAsync, stubWebhookFetch } from "#test/shared/webhook/helpers.ts";
 import type { BookResponseBody } from "#test-utils/api/helpers.ts";
 import {
@@ -39,15 +39,6 @@ import type { ListingWithCount } from "#types";
  * `completeFoldedBooking`/`foldedIntent` through their one exported entry point.
  * The pure child-selection tests live in `folded-booking.test.ts`. */
 
-/** A POST request carrying only a host header — {@link processParentApiBooking}
- * uses it solely for `getBaseUrl`, and receives the read body as a separate
- * record, so no body is attached here. */
-const bookRequest = (): Request =>
-  new Request("http://localhost/api/listings/x/book", {
-    headers: { host: "localhost" },
-    method: "POST",
-  });
-
 /** A one-unit parent booking body selecting `child`, with the standard test
  * contact merged in; `extra` adds paid/custom-price fields per scenario. */
 const parentBody = (
@@ -70,7 +61,6 @@ const bookParent = (
   date: string | null = null,
 ): Promise<Response> =>
   processParentApiBooking(
-    bookRequest(),
     parent,
     v.parse(ListingBookingBodySchema, body),
     1,
@@ -278,7 +268,6 @@ describeWithEnv("processParentApiBooking", { db: true, triggers: true }, () => {
       unitPrice: 0,
     });
     const response = await finishFoldedBooking(
-      bookRequest(),
       { email: "a@b.com", name: "Ada" },
       false,
       {
@@ -303,7 +292,6 @@ describeWithEnv("processParentApiBooking", { db: true, triggers: true }, () => {
     const { checkout, getCaptured } = stubCheckout("sess_single_fold");
     using _checkout = checkout;
     const response = await finishFoldedBooking(
-      bookRequest(),
       { email: "a@b.com", name: "Ada" },
       true,
       {
@@ -376,6 +364,23 @@ describeWithEnv(
       await flushAsync();
 
       expect(fetchSpy.firstBody().source).toBe("public");
+    });
+
+    it("rejects non-string contact fields while allowing customPrice", () => {
+      const base = { email: "a@b.com", name: "Ada", quantity: 1 };
+      expect(
+        v.safeParse(ListingBookingBodySchema, {
+          ...base,
+          name: { bad: 1 },
+        }).success,
+      ).toBe(false);
+      expect(
+        v.safeParse(ListingBookingBodySchema, { ...base, email: 123 }).success,
+      ).toBe(false);
+      expect(
+        v.safeParse(ListingBookingBodySchema, { ...base, customPrice: 20 })
+          .success,
+      ).toBe(true);
     });
   },
 );

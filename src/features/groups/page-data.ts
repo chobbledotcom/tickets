@@ -4,7 +4,7 @@ import { listingMoneyTotalsForIdQueryPart } from "#accounting/listing-money-tota
 import { emptyRange } from "#accounting/range.ts";
 import { rosterBookings } from "#booking/ticket-moves.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
-import { combinePageParts, primaryPageRows } from "#db/fill-together.ts";
+import { combinePageParts, primaryPart } from "#db/fill-together.ts";
 import {
   type GroupPricing,
   groupAnswerDataParts,
@@ -16,18 +16,15 @@ import {
   groupRosterParts,
 } from "#db/groups/candidates.ts";
 import { groupListingsPart } from "#db/groups.ts";
-import { settingsRead } from "#db/settings/read.ts";
 import { panelPart } from "#features/admin/entity-pages.ts";
 import { categoryGroupLinks } from "#features/categories/db.ts";
 import { itemImagesPart } from "#features/images/item-routes.ts";
 import { ItemImagesPanel } from "#features/images/templates.tsx";
 import { packageShareable } from "#features/public/group-liveness.ts";
 import { buyerSeesMember } from "#features/public/group-members.ts";
-import { getEffectiveDomain } from "#shared/config.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { sortListings } from "#shared/sort-listings.ts";
-import { type Group, isOwnerRole, type ListingWithCount } from "#types";
+import type { Group, ListingWithCount } from "#types";
 import { GroupAttendeesPanel } from "./attendees-panel.tsx";
 import { GroupEditPanel, type PackageMemberValues } from "./form-templates.tsx";
 import { GroupOverviewPanel } from "./overview-panel.tsx";
@@ -64,7 +61,7 @@ const overviewPart = (id: number, includeChoices: boolean) =>
 
 export const groupOverviewPanel = panelPart(
   (id: number) => overviewPart(id, !isReadOnly()),
-  async (overview, group: Group, ctx) => {
+  async (overview, group: Group) => {
     const pricing = groupPricingFrom(
       group,
       overview.listings,
@@ -73,10 +70,6 @@ export const groupOverviewPanel = panelPart(
     );
     return GroupOverviewPanel({
       ...(await overviewFlags(group, overview.listings, pricing)),
-      ...(isOwnerRole(ctx.session.adminLevel)
-        ? { ledgerHref: `/admin/ledger?group=${group.id}` }
-        : {}),
-      allowedDomain: getEffectiveDomain(),
       attendees: overview.attendees,
       group,
       listings: overview.includeChoices
@@ -94,18 +87,18 @@ export const groupOverviewPanel = panelPart(
   },
 );
 
-const rosterPart = (id: number, key: CryptoKey) =>
+const rosterPart = (id: number) =>
   combinePageParts(
     {
       ...groupRosterParts(id),
-      ...groupAnswerDataParts(id, key),
+      ...groupAnswerDataParts(id),
       ...groupPriceParts(id),
     },
-    (roster) => ({ ...roster, key }),
+    (roster) => roster,
   );
 
 export const groupRosterPanel = panelPart(
-  async (id: number) => rosterPart(id, await requireRequestPrivateKey()),
+  (id: number) => rosterPart(id),
   async (roster, group: Group) => {
     const pricing = groupPricingFrom(
       group,
@@ -123,29 +116,25 @@ export const groupRosterPanel = panelPart(
         }
       : undefined;
     return GroupAttendeesPanel({
-      allowedDomain: getEffectiveDomain(),
-      attendees: await decryptAttendees(
-        roster.raw,
-        roster.key,
-        pricing.hasPaidListing,
-      ),
+      attendees: await decryptAttendees(roster.raw, pricing.hasPaidListing),
       group,
       listings: roster.listings,
       // The display hides refunds on free listings. Check-in still excludes them.
       pairBookings: rosterBookings(roster.raw),
-      phonePrefix: settingsRead.phonePrefix,
       ...(questionData !== undefined ? { questionData } : {}),
     });
   },
 );
 
 /** The prices keep the whole edit form on the primary. */
-const groupEditPart = (id: number) =>
-  combinePageParts(
+const groupEditPart = (id: number) => {
+  const { dayPrices, rows } = groupPriceParts(id);
+  return combinePageParts(
     {
-      ...groupPriceParts(id, primaryPageRows),
       categories: categoryGroupLinks.choicesWhenEnabledPart(id),
+      dayPrices,
       listings: groupListingsPart(id),
+      rows: primaryPart(rows),
     },
     ({ categories, dayPrices, listings, rows }) => {
       // A null price leaves the box blank. Zero means free in this package.
@@ -167,6 +156,7 @@ const groupEditPart = (id: number) =>
       };
     },
   );
+};
 
 export const groupEditPanel = panelPart(groupEditPart, (data, group: Group) =>
   GroupEditPanel({ ...data, group }),

@@ -2,9 +2,9 @@
 /** Count each part after all the kits that need it. */
 import { byId, fieldById, filter, mapBy, once, requiredMapValue } from "#fp";
 import { sortedByString } from "#fp-strings";
-import { collectItemsWith } from "#shared/fp-cells.ts";
-import { mapDefinedBy, mapMapValues } from "#shared/fp-records.ts";
-import { addToTotal } from "#shared/fp-totals.ts";
+import { collectItemsWith } from "#shared/fp/cells.ts";
+import { mapDefinedBy, mapMapValues } from "#shared/fp/records.ts";
+import { addToTotal } from "#shared/fp/totals.ts";
 import { finishOrder } from "#shared/graph.ts";
 import { errorResult, okResult, parseEach } from "#shared/result.ts";
 import type { StockKitLink, StockMeasureItem } from "./calculators.ts";

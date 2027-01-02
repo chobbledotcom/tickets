@@ -19,7 +19,7 @@ import { wrapInList } from "prosemirror-schema-list";
 import { type Command, type EditorState, Plugin } from "prosemirror-state";
 import type { EditorView, NodeViewConstructor } from "prosemirror-view";
 import { range } from "#fp";
-import { stateCell } from "#shared/fp-cells.ts";
+import { stateCell } from "#shared/fp/cells.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   createElement,

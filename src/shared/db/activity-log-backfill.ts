@@ -17,7 +17,7 @@ import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import { update } from "#db/write.ts";
 import { ACTIVITY_LOG_BACKFILL_BATCH } from "#shared/limits.ts";
-import { logDebug } from "#shared/logger.ts";
+import { logDebug } from "#shared/logger/index.ts";
 
 /** Legacy env-key row awaiting re-encryption. */
 // The batch query filters on the env-key prefix, so every fetched message is

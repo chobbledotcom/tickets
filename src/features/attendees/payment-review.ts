@@ -2,7 +2,7 @@
 
 import { getFirstBooking } from "#db/attendees/queries.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import { adminRedirect, errorRedirect } from "#features/response.ts";
+import { adminRedirect, errorRedirect } from "#features/http/response.ts";
 import { t } from "#i18n";
 import type { PaymentWorkStatus } from "#payment/admit-move.ts";
 import {
@@ -42,7 +42,7 @@ const handlePaymentReviewGet = attendeeActions[ACTION].page(
     const messageKey = REVIEW_GUARD[paymentReview.status];
     return {
       reason: messageKey === null ? null : t(messageKey),
-      render: ({ attendee }, session, returnUrl, error) =>
+      render: ({ attendee }, returnUrl, error) =>
         adminPaymentReviewPage(
           {
             attendee,
@@ -51,7 +51,6 @@ const handlePaymentReviewGet = attendeeActions[ACTION].page(
                 ? paymentReview.identity
                 : null,
           },
-          session,
           returnUrl,
           error,
         ),

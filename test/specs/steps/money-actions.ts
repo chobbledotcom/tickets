@@ -7,7 +7,7 @@ import {
 } from "#accounting/accounts.ts";
 import { transfersByAccount } from "#accounting/queries.ts";
 import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
-import { formatSignedCurrency } from "#shared/currency.ts";
+import { formatSignedCurrency } from "#shared/currency/index.ts";
 import { listingIdNamed } from "#test/specs/support/listings.ts";
 import {
   askForRefund,
@@ -15,7 +15,6 @@ import {
   buyOnePlace,
   correctIncomeTo,
   expectRefundMessage,
-  minorUnits,
   sellPlacesAt,
   timesProviderWasAsked,
 } from "#test/specs/support/money.ts";
@@ -26,6 +25,7 @@ import {
   incomeOf,
   kindsOf,
   legsOfKind,
+  minorUnits,
   owedBy,
   sumOfAllBalances,
   worldBalance,

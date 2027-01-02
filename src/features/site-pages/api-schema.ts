@@ -6,17 +6,20 @@
  */
 
 import * as v from "valibot";
-import { resourceTableRow } from "#shared/admin-api-table-row.ts";
+import { resourceTableRow } from "#shared/admin-api/table-row.ts";
 import { SITE_PAGE_FIELDS } from "#shared/records/content-fields.ts";
 import {
   apiBodyPair,
   fieldViews,
-  textField,
+  issueMessage,
+  UPDATE_SLUG_FIELD,
 } from "#shared/rest/api-body-fields.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import type { StringAccessorName } from "#shared/settings/registry.ts";
 import { choiceValues } from "#shared/settings/values.ts";
+import { normalizedSlugSchema } from "#shared/slug.ts";
+import { positiveIntegerSchema } from "#shared/validation/number.ts";
 
 /** The fixed pages: not site_pages rows, but the public pages whose settings
  *  hold their content (and, for listings, its display modes). A client reads
@@ -102,13 +105,15 @@ const fixedPageRoutes = (putBodyFor: (page: FixedPage) => v.GenericSchema) =>
 
 const sitePageFields = {
   ...apiFieldsOf(SITE_PAGE_FIELDS),
-  slug: textField("slug", "Slug is required"),
+  slug: {
+    create: normalizedSlugSchema(
+      issueMessage("Slug is required", "slug must be a string"),
+    ),
+    update: UPDATE_SLUG_FIELD.slug,
+  },
 };
 const parentFieldSchema = v.nullable(
-  v.pipe(
-    v.number("parent must be a page id or null"),
-    v.integer("parent must be a page id or null"),
-  ),
+  positiveIntegerSchema("parent must be a page id or null"),
 );
 const sitePageBodies = apiBodyPair(sitePageFields, {
   updateOnly: {
@@ -121,13 +126,13 @@ export const UpdateSitePageBodySchema = sitePageBodies.update;
 
 /** The body a fixed-page update accepts: the content, which a silent body
  *  leaves as stored. A fixed page has no other writable field. */
-export const FixedPageBodySchema = v.object({
+export const FixedPageBodySchema = v.strictObject({
   content: sitePageFields.content.update,
 });
 
 /** The body `PUT /api/admin/site-pages/listings` accepts: intro content,
  *  listing card mode, and (when Categories is on) category menu links. */
-export const ListingsPageBodySchema = v.object({
+export const ListingsPageBodySchema = v.strictObject({
   ...FixedPageBodySchema.entries,
   listing_mode: v.optional(ListingModeSchema),
   public_listings_mode: v.optional(PublicListingsModeSchema),

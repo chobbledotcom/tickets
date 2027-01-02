@@ -4,7 +4,7 @@ import { stub } from "@std/testing/mock";
 import { executeWithoutCacheInvalidation } from "#db/client.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
-import { handleRobotsTxt } from "#features/robots-txt.ts";
+import { handleRobotsTxt } from "#features/public/robots-txt.ts";
 import { handleRequest } from "#routes";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { mockRequest } from "#test-utils/request.ts";

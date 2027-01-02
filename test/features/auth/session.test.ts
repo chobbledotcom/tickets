@@ -1,13 +1,13 @@
 import { expect } from "@std/expect";
 import { afterEach, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
-import { getAuthenticatedSession } from "#features/auth-session.ts";
+import { getAuthenticatedSession } from "#features/auth/session.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { createTestManagerSession, testCookie } from "#test-utils/session.ts";
 
 // ---------------------------------------------------------------------------
-// AdminSession.settingsNagItems population
+// AuthSession.settingsNagItems population
 // ---------------------------------------------------------------------------
 
 const SUPERUSER_NAG_HREF = "/admin/settings/account#settings-superuser";

@@ -2,7 +2,10 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
 import { tableRows } from "#test/blackbox/record-pages.ts";
-import { placeHold } from "#test/blackbox/stock/holds.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { rawDbClient } from "#test-utils/raw-db.ts";
+import { placeHold } from "./holds.ts";
 import {
   addBulkItem,
   addItem,
@@ -12,10 +15,7 @@ import {
   PATH,
   type StockRoom,
   stockRoom,
-} from "#test/blackbox/stock/items.ts";
-import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { rawDbClient } from "#test-utils/raw-db.ts";
+} from "./items.ts";
 
 /** Observe the IDs that cross the database boundary, not the SQL text. */
 const readWithHolds = async <T>(request: () => Promise<T>) => {

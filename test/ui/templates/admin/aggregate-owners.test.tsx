@@ -7,12 +7,12 @@ import {
   ownerMismatch,
   RunningTotalsSection,
 } from "#templates/admin/aggregate-owners.tsx";
+import { registerListingTemplateHooks } from "#test/features/listings/templates/helpers.ts";
 import {
   resetFeaturePageTest,
   setupFeaturePageTest,
 } from "#test/ui/templates/admin/feature-page-test.ts";
-import { registerListingTemplateHooks } from "#test/ui/templates/admin/listings/helpers.ts";
-import { OWNER_SESSION } from "#test-utils/admin-page-test.ts";
+import { withOwnerRole } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { testListingWithCount, testModifier } from "#test-utils/factories.ts";
@@ -39,13 +39,11 @@ describe("aggregateRecalculatePage", () => {
 
     it("shows current and attendee-derived totals with checkboxes", () => {
       const listing = testListingWithCount({ name: "Workshop" });
-      const html = aggregateRecalculatePage("listing")(
-        listing,
-        {
+      const html = withOwnerRole(() =>
+        aggregateRecalculatePage("listing")(listing, {
           bookedQuantity: { current: 9, recalculated: 4 },
           ticketsCount: { current: 5, recalculated: 2 },
-        },
-        OWNER_SESSION,
+        }),
       );
       expectIncludesAll(html, [
         "Recalculate: Workshop",
@@ -70,13 +68,14 @@ describe("aggregateRecalculatePage", () => {
     afterAll(resetFeaturePageTest);
 
     it("shows current and attendee-derived totals for the count aggregates", () => {
-      const html = aggregateRecalculatePage("modifier")(
-        testModifier({ id: 3, name: "Loyalty" }),
-        {
-          totalUses: { current: 9, recalculated: 4 },
-          usageCount: { current: 5, recalculated: 2 },
-        },
-        OWNER_SESSION,
+      const html = withOwnerRole(() =>
+        aggregateRecalculatePage("modifier")(
+          testModifier({ id: 3, name: "Loyalty" }),
+          {
+            totalUses: { current: 9, recalculated: 4 },
+            usageCount: { current: 5, recalculated: 2 },
+          },
+        ),
       );
       expectIncludesAll(html, [
         "Recalculate: Loyalty",
@@ -96,14 +95,15 @@ describe("aggregateRecalculatePage", () => {
     });
 
     it("passes an error message through to the recalculate page", () => {
-      const html = aggregateRecalculatePage("modifier")(
-        testModifier({ name: "Loyalty" }),
-        {
-          totalUses: { current: 1, recalculated: 1 },
-          usageCount: { current: 1, recalculated: 1 },
-        },
-        OWNER_SESSION,
-        "Something went wrong",
+      const html = withOwnerRole(() =>
+        aggregateRecalculatePage("modifier")(
+          testModifier({ name: "Loyalty" }),
+          {
+            totalUses: { current: 1, recalculated: 1 },
+            usageCount: { current: 1, recalculated: 1 },
+          },
+          "Something went wrong",
+        ),
       );
       assertStringIncludes(html, "Something went wrong");
     });
@@ -114,10 +114,8 @@ describe("aggregateRecalculatePage", () => {
     afterAll(resetFeaturePageTest);
 
     it("renders the recalculate form for the answer", () => {
-      const html = aggregateRecalculatePage("answer")(
-        answerRecord,
-        answerSnapshot,
-        OWNER_SESSION,
+      const html = withOwnerRole(() =>
+        aggregateRecalculatePage("answer")(answerRecord, answerSnapshot),
       );
       expectIncludesAll(html, [
         "Recalculate: Large",
@@ -134,12 +132,13 @@ describe("aggregateRecalculatePage", () => {
 
     it("renders a success flash", () => {
       assertStringIncludes(
-        aggregateRecalculatePage("answer")(
-          answerRecord,
-          answerSnapshot,
-          OWNER_SESSION,
-          undefined,
-          "Selection total recalculated",
+        withOwnerRole(() =>
+          aggregateRecalculatePage("answer")(
+            answerRecord,
+            answerSnapshot,
+            undefined,
+            "Selection total recalculated",
+          ),
         ),
         "Selection total recalculated",
       );

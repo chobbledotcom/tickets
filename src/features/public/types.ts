@@ -8,13 +8,13 @@ import type { PagePackage } from "#booking/page-packages.ts";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
 import type { QuestionListingMap } from "#db/questions/queries.ts";
 import type { AddOnOption } from "#features/modifiers/resolve-db.ts";
-import { splitParts } from "#shared/split.ts";
 import type {
   GroupAvailability,
   TicketAvailabilityData,
   TicketDisplayFields,
   TicketRenderExtras,
-} from "#templates/public/reservations/types.ts";
+} from "#features/public/reservations/types.ts";
+import { splitParts } from "#shared/split.ts";
 import type { ListingWithCount } from "#types";
 
 /** Parent listing id → its bookable-child candidates, each hydrated to a
@@ -24,6 +24,11 @@ import type { ListingWithCount } from "#types";
  * slugs). */
 export type ChildrenByParentId = Map<number, TicketListing[]>;
 
+/** The header entity whose image gallery the public page renders: the group
+ * on a group page, or the sole listing on a single-listing page. Null for a
+ * multi-listing combo. */
+export type GalleryTarget = { type: "group" | "listing"; id: number } | null;
+
 /** Ticket shared context shape */
 export type TicketSharedContext = TicketDisplayFields &
   TicketAvailabilityData & {
@@ -32,10 +37,6 @@ export type TicketSharedContext = TicketDisplayFields &
     questions: QuestionWithAnswers[];
     questionListingMap: QuestionListingMap;
     childrenByParentId: ChildrenByParentId;
-    /** The header entity whose image gallery the public page renders: the group
-     * on a group page, or the sole listing on a single-listing page. Null for a
-     * multi-listing combo. Only the displayed page needs the images. */
-    galleryTarget: { type: "group" | "listing"; id: number } | null;
     /** Whether the page root is hidden. A group is the root, not its members. */
     pageHidden: boolean;
     /** The package bundles sold on this page, in page order — each carrying its

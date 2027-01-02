@@ -19,7 +19,7 @@ import {
   tickBy,
   withClaimDir,
   writeClaim,
-} from "#test/scripts/stale-claim/helpers.ts";
+} from "./helpers.ts";
 
 describe("a holder whose touches stop landing or land elsewhere", () => {
   it("carries on when every touch fails but the claim stays its own", async () => {

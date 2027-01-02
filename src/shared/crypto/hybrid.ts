@@ -7,7 +7,7 @@
  */
 
 import { lazyRef, ttlCache } from "#fp";
-import { registerCache } from "#shared/cache-registry.ts";
+import { registerCache } from "#shared/cache/registry.ts";
 import { nowMs } from "#shared/now.ts";
 import {
   AES_KEY_BYTES,

@@ -11,7 +11,7 @@
  * pair reveals it and creates the map. Clearing the inputs hides it again.
  */
 
-import { stateCell } from "#shared/fp-cells.ts";
+import { stateCell } from "#shared/fp/cells.ts";
 import { findPinInputs } from "./pin-inputs.ts";
 
 /** A live map showing one pin. */

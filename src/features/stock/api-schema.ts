@@ -6,11 +6,11 @@
 
 import * as v from "valibot";
 import { CreateImageBodySchema } from "#features/images/api-schema.ts";
-import { DeleteBodySchema } from "#shared/admin-api-delete.ts";
+import { DeleteBodySchema } from "#shared/admin-api/delete.ts";
 import {
   readWriteCustomRoutes,
   resourceTableRow,
-} from "#shared/admin-api-table-row.ts";
+} from "#shared/admin-api/table-row.ts";
 import {
   apiBodyPair,
   fieldViews,

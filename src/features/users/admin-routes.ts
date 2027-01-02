@@ -3,8 +3,8 @@ import {
   entityTabHandler,
   entityTabRoutes,
 } from "#features/admin/route-tables.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
-import { fieldById, keepAndTake, requiredMapValue } from "#fp";
+import type { TypedRouteHandler } from "#features/http/router.ts";
+import { fieldById, requiredMapValue } from "#fp";
 
 /**
  * Admin user management routes - owner only
@@ -14,15 +14,22 @@ import { unwrapKeyWithToken, wrapKeyWithToken } from "#crypto/keys.ts";
 import type { WrappedKey } from "#crypto/sealed.ts";
 import { generateSecureToken } from "#crypto/utils.ts";
 import { logActivity } from "#db/activity-log.ts";
-import { combinePageParts, readPage, whenPart } from "#db/fill-together.ts";
+import {
+  combinePageParts,
+  type PagePart,
+  readPart,
+  whenPart,
+} from "#db/fill-together.ts";
+import { from } from "#db/select/query.ts";
+import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { userAgents } from "#db/user-agents.ts";
 import {
+  allUsersPart,
   createInvitedUser,
   decryptAdminLevel,
   decryptUsername,
   deleteUser,
-  getAllUsers,
   hashInviteCode,
   isInviteExpired,
   isUsernameTaken,
@@ -38,27 +45,29 @@ import {
   type TabDef,
 } from "#features/admin/entity-pages.ts";
 import { writeFormTab } from "#features/admin/entity-write-tab.ts";
-import type { AuthSession } from "#features/auth.ts";
-import { entityFormById } from "#features/entity.ts";
+import { entityFormById } from "#features/http/entity.ts";
+import {
+  adminRedirect,
+  htmlResponse,
+  redirect,
+} from "#features/http/response.ts";
+import { formPolicyAt } from "#features/http/route-gates.ts";
+import { getSearchParam } from "#features/http/url.ts";
 import {
   logisticsAgents,
   logisticsAgentsPart,
 } from "#features/logistics/agents-db.ts";
-import { adminRedirect, htmlResponse, redirect } from "#features/response.ts";
-import { formPolicyAt } from "#features/route-gates.ts";
-import { getSearchParam } from "#features/url.ts";
 import { t } from "#i18n";
-import { adminPattern } from "#shared/admin-surface.ts";
-import { createAuthedFormRoute } from "#shared/app-forms.ts";
+import { adminPattern } from "#shared/admin-surface/index.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
-import { getFlash } from "#shared/flash-context.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import { createAuthedFormRoute } from "#shared/forms/app.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { nowMs } from "#shared/now.ts";
 import { defineRecord, type RecordShapeOf } from "#shared/rest/record.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { selectedIdsFromForm } from "#shared/selected-ids.ts";
+import { requireRequestSession } from "#shared/session/context.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
-import { flashProps } from "#templates/admin/admin-page-spec.tsx";
 import {
   getInviteUserForm,
   type InviteUserFormValues,
@@ -88,9 +97,9 @@ const loadAssignableAgents = (): Promise<LogisticsAgent[]> =>
  * owner's session somehow lacks its own key, so editors (which skip this) never
  * pay that check. */
 const wrapInviteDataKey = async (
-  session: AuthSession,
   inviteCode: string,
 ): Promise<WrappedKey | Response> => {
+  const session = requireRequestSession();
   if (!session.wrappedDataKey) {
     return adminRedirect("userNew", {}, t("error.session_lacks_key"), false);
   }
@@ -135,80 +144,82 @@ const toDisplayUser = async (user: User): Promise<DisplayUser> => {
   };
 };
 
-/** Only drivers need assignment names. The Agents tab reuses both reads. */
-const displayUsers = async (rows: User[]): Promise<DisplayUser[]> => {
-  const users = await Promise.all(rows.map(toDisplayUser));
-  if (!settingsRead.features.logistics) return users;
-  const drivers = keepAndTake(
-    (user: DisplayUser) => user.adminLevel === "agent",
-    (user) => user.id,
-  )(users);
-  if (!drivers.length) return users;
-  const { agents, assignments } = await readPage({
-    agents: logisticsAgentsPart(),
-    assignments: userAgents.idsByKeyPart(drivers),
-  });
-  const names = fieldById("name")(agents);
-  return users.map((user) => {
-    if (user.adminLevel !== "agent") return user;
-    const ids = requiredMapValue(assignments, user.id);
-    return {
-      ...user,
-      agentNames: ids.map((id) => requiredMapValue(names, id)),
-    };
-  });
-};
+const withDriverAgents = <Users, Assignments, Result>(
+  usersPart: PagePart<Users>,
+  assignmentsPart: () => PagePart<Assignments>,
+  emptyAssignments: Assignments,
+  project: (
+    users: Users,
+    agents: LogisticsAgent[],
+    assignments: Assignments,
+  ) => Promise<Result>,
+) =>
+  combinePageParts(
+    {
+      agents: assignableAgentsPart(),
+      assignments: whenPart(
+        settingsRead.features.logistics,
+        assignmentsPart,
+        emptyAssignments,
+      ),
+      users: usersPart,
+    },
+    ({ agents, assignments, users }) => project(users, agents, assignments),
+  );
 
-const loadDisplayUsers = async () => displayUsers(await getAllUsers());
+const withAgentNames = (
+  user: DisplayUser,
+  names: ReadonlyMap<number, string>,
+  ids: readonly number[],
+): DisplayUser =>
+  user.adminLevel !== "agent"
+    ? user
+    : { ...user, agentNames: ids.map((id) => requiredMapValue(names, id)) };
+
+/** Only drivers need assignment names. The Agents tab reuses both reads. */
+const allDisplayUsersPart = () =>
+  withDriverAgents(
+    allUsersPart(),
+    () => userAgents.idsByKeyPart(from(tables.users).values((user) => user.id)),
+    new Map<number, number[]>(),
+    async (rows, agents, assignments): Promise<DisplayUser[]> => {
+      const users = await Promise.all(rows.map(toDisplayUser));
+      if (!settingsRead.features.logistics) return users;
+      const names = fieldById("name")(agents);
+      return users.map((user) =>
+        withAgentNames(user, names, assignments.get(user.id) ?? []),
+      );
+    },
+  );
 
 /** Render users page with an error message and return an HTML response */
 const usersErrorResponse = async (
-  session: AuthSession,
   error: string,
   status: number,
 ): Promise<Response> =>
   htmlResponse(
-    adminUsersPage(await loadDisplayUsers(), session, {
+    adminUsersPage(await readPart(allDisplayUsersPart()), {
       error,
       inviteLink: "",
     }),
     status,
   );
 
-/** Flash notices carried onto the users page. */
-const userPageOpts = (): { error?: string; success?: string } => {
-  const flash = getFlash();
-  return flashProps(flash.error, flash.success);
-};
-
 const assignableAgentsPart = () =>
   whenPart(settingsRead.features.logistics, logisticsAgentsPart, []);
 
 /** One user with decrypted fields and (for drivers) assigned agent names. */
 const displayUserPart = (id: number) =>
-  combinePageParts(
-    {
-      agents: assignableAgentsPart(),
-      assignments: whenPart(
-        settingsRead.features.logistics,
-        () => userAgents.idsPart(id),
-        [],
-      ),
-      user: userByIdPart(id),
-    },
-    async ({ agents, assignments, user }) => {
+  withDriverAgents(
+    userByIdPart(id),
+    () => userAgents.idsPart(id),
+    [] as number[],
+    async (user, agents, assignments) => {
       if (!user) return null;
       const display = await toDisplayUser(user);
-      if (display.adminLevel !== "agent" || !settingsRead.features.logistics) {
-        return display;
-      }
-      const names = fieldById("name")(agents);
-      return {
-        ...display,
-        agentNames: assignments.map((agentId) =>
-          requiredMapValue(names, agentId),
-        ),
-      };
+      return settingsRead.features.logistics
+        ? withAgentNames(display, fieldById("name")(agents), assignments)
+        : display;
     },
   );
 
@@ -231,7 +242,7 @@ const userOverviewTab: TabDef<DisplayUser> = overviewTab([
 
 const userActionsTab: TabDef<DisplayUser> = {
   ...deleteActionTab("users.delete.submit", "userDelete"),
-  visible: (user, session) => user.id !== session.userId,
+  visible: (user) => user.id !== requireRequestSession().userId,
 };
 
 /** The owner-only user management and agent-assignment page. */
@@ -245,13 +256,10 @@ const userPage: EntityPage<DisplayUser> = defineEntityPage({
       "users.agents.edit_link",
       panelPart(
         (id) =>
-          combinePageParts(
-            {
-              agents: assignableAgentsPart(),
-              selectedIds: userAgents.idsPart(id),
-            },
-            (data) => data,
-          ),
+          combinePageParts({
+            agents: assignableAgentsPart(),
+            selectedIds: userAgents.idsPart(id),
+          }),
         ({ agents, selectedIds }, user: DisplayUser) =>
           UserAgentsPanel({
             action: userPage.path(user.id, "agents"),
@@ -275,7 +283,7 @@ const handleUsersPost = createAuthedFormRoute<InviteUserFormValues>({
       getInviteUserForm(settingsRead.features.logistics).validate(form),
   },
   onInvalid: ({ error }) => adminRedirect("userNew", {}, error, false),
-  onValid: async ({ values, form, session }) => {
+  onValid: async ({ values, form }) => {
     const { username, adminLevel } = values;
 
     if (await isUsernameTaken(username)) {
@@ -293,9 +301,7 @@ const handleUsersPost = createAuthedFormRoute<InviteUserFormValues>({
     // password-bound (v2) KEK instead of an admin re-keying them from a
     // stored password hash.
     const inviteWrappedDataKey =
-      adminLevel === "editor"
-        ? null
-        : await wrapInviteDataKey(session, inviteCode);
+      adminLevel === "editor" ? null : await wrapInviteDataKey(inviteCode);
     if (inviteWrappedDataKey instanceof Response) return inviteWrappedDataKey;
 
     const user = await createInvitedUser(
@@ -324,13 +330,13 @@ const handleUsersPost = createAuthedFormRoute<InviteUserFormValues>({
 
 /** Handle POST /admin/users/:id/agents - save an agent user's logistics agents */
 const handleUserAgentsPost: TypedRouteHandler<"POST /admin/users/:id/agents"> =
-  entityFormById("/admin/users/:id/agents", async (id, session, form) => {
+  entityFormById("/admin/users/:id/agents", async (id, form) => {
     const user = await userRecord.load(id);
     if (!user) {
-      return usersErrorResponse(session, t("error.user_not_found"), 404);
+      return usersErrorResponse(t("error.user_not_found"), 404);
     }
     if (user.adminLevel !== "agent") {
-      return usersErrorResponse(session, t("error.not_agent_user"), 400);
+      return usersErrorResponse(t("error.not_agent_user"), 400);
     }
     await saveAgentSelection(user.id, form);
     await logActivity(`Agents updated for user '${user.username}'`);
@@ -343,7 +349,7 @@ const usernameOf = (user: DisplayUser): string => user.username;
 /** The user record: its display read, its name, and its delete. */
 const userRecord = defineRecord<RecordShapeOf<DisplayUser, DisplayUser>>()({
   activityName: "User",
-  getAll: loadDisplayUsers,
+  allPart: allDisplayUsersPart,
   logName: usernameOf,
   nameLabel: "users.name_label",
   nameOf: usernameOf,
@@ -354,26 +360,20 @@ const userRecord = defineRecord<RecordShapeOf<DisplayUser, DisplayUser>>()({
 
 /** The user page routes, bound from the user record's declaration. */
 const pages = recordPages(userRecord, {
-  deleteOnNotFound: (_id, session) =>
-    usersErrorResponse(session, t("error.user_not_found"), 404),
-  deletePreValidate: (id, session) =>
-    id === session.userId
-      ? usersErrorResponse(session, t("error.cannot_delete_self"), 400)
+  deleteOnNotFound: () => usersErrorResponse(t("error.user_not_found"), 404),
+  deletePreValidate: (id) =>
+    id === requireRequestSession().userId
+      ? usersErrorResponse(t("error.cannot_delete_self"), 400)
       : null,
   deleteSuccessMessage: t("success.user_deleted"),
   renderDelete: adminUserDeletePage,
-  renderListRequest: (users, session, _success, request) =>
-    adminUsersPage(users, session, {
-      ...userPageOpts(),
+  renderListRequest: (users, request) =>
+    adminUsersPage(users, {
       inviteLink: getSearchParam(request, "invite"),
     }),
-  renderNew: async (session, error) => {
+  renderNew: async () => {
     const agents = await loadAssignableAgents();
-    return adminUserNewPage(
-      session,
-      settingsRead.features.logistics ? agents : null,
-      error,
-    );
+    return adminUserNewPage(settingsRead.features.logistics ? agents : null);
   },
 });
 

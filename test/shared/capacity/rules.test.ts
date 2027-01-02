@@ -1,0 +1,193 @@
+import { expect } from "@std/expect";
+import { describe, it } from "@std/testing/bdd";
+import { valued } from "#db/select/expression.ts";
+import { sqlName } from "#db/sql.ts";
+import {
+  allCapacityFacets,
+  applicableCapacityRules,
+  assertCapacityRulesCoherent,
+  CAPACITY_RULES,
+  type CapacityFacet,
+  type CapacityRule,
+  type CapacityRuleKey,
+  capacityDateFor,
+  capacityRuleTypeSql,
+  countsPerDate,
+  hasDateLessCap,
+  listingTypesWithRule,
+} from "#shared/capacity/rules.ts";
+
+/** The checks that apply to every listing, whatever its facets. */
+const UNIVERSAL = [
+  "groupPoolCap",
+  "parentChildUnits",
+  "adminOverbookBypass",
+] as const;
+
+describe("capacity rules", () => {
+  describe("applicableCapacityRules", () => {
+    it("a standard listing counts its own cap as one running total", () => {
+      for (const customisableDays of [false, true]) {
+        expect(
+          applicableCapacityRules({
+            customisableDays,
+            listingType: "standard",
+          }),
+        ).toEqual(new Set(["dateLessCap", ...UNIVERSAL]));
+      }
+    });
+
+    it("a daily listing counts its own cap per occupied date", () => {
+      for (const customisableDays of [false, true]) {
+        expect(
+          applicableCapacityRules({ customisableDays, listingType: "daily" }),
+        ).toEqual(new Set(["perDateCap", ...UNIVERSAL]));
+      }
+    });
+  });
+
+  describe("hasDateLessCap", () => {
+    it("true exactly for the facets carrying the dateLessCap rule", () => {
+      for (const facet of allCapacityFacets()) {
+        expect(hasDateLessCap(facet)).toBe(facet.listingType === "standard");
+      }
+    });
+  });
+
+  describe("countsPerDate", () => {
+    it("true only for listing types with the perDateCap rule", () => {
+      expect(countsPerDate("daily")).toBe(true);
+      expect(countsPerDate("standard")).toBe(false);
+    });
+  });
+
+  describe("capacityDateFor", () => {
+    it("a per-date listing keeps the booking's date", () => {
+      expect(capacityDateFor("daily", "2026-05-01")).toBe("2026-05-01");
+    });
+
+    it("a per-date listing with no date checks date-lessly", () => {
+      expect(capacityDateFor("daily", null)).toBe(null);
+      expect(capacityDateFor("daily", undefined)).toBe(null);
+    });
+
+    it("only a missing date falls back — a present string passes through untouched", () => {
+      // Date validation lives upstream; this helper must not second-guess it.
+      expect(capacityDateFor("daily", "")).toBe("");
+    });
+
+    it("a running-total listing always drops the date", () => {
+      expect(capacityDateFor("standard", "2026-05-01")).toBe(null);
+      expect(capacityDateFor("standard", undefined)).toBe(null);
+    });
+  });
+
+  describe("listingTypesWithRule", () => {
+    it("maps each own-cap rule to its listing types", () => {
+      expect(listingTypesWithRule("perDateCap")).toEqual(["daily"]);
+      expect(listingTypesWithRule("dateLessCap")).toEqual(["standard"]);
+    });
+
+    it("a universal rule maps to every listing type", () => {
+      expect(listingTypesWithRule("groupPoolCap")).toEqual([
+        "standard",
+        "daily",
+      ]);
+    });
+
+    it("rejects a rule whose applicability depends on customisable days", () => {
+      const rules: CapacityRule[] = [
+        { appliesTo: (facet) => facet.customisableDays, key: "perDateCap" },
+      ];
+      expect(() => listingTypesWithRule("perDateCap", rules)).toThrow(
+        "cannot be keyed by listing type alone",
+      );
+    });
+  });
+
+  describe("capacityRuleTypeSql", () => {
+    it("emits the type predicate the SQL guard interpolates", () => {
+      expect(
+        capacityRuleTypeSql(
+          "perDateCap",
+          valued<string>(sqlName("listing.listing_type")),
+        ).sql,
+      ).toBe("listing.listing_type IN ('daily')");
+      expect(
+        capacityRuleTypeSql(
+          "dateLessCap",
+          valued<string>(sqlName("memberListing.listing_type")),
+        ).sql,
+      ).toBe("memberListing.listing_type IN ('standard')");
+      expect(
+        capacityRuleTypeSql("groupPoolCap", valued<string>(sqlName("t"))).sql,
+      ).toBe("t IN ('standard', 'daily')");
+    });
+  });
+
+  describe("assertCapacityRulesCoherent", () => {
+    /** The production table with some rules' applicability swapped out. */
+    const tableWith = (
+      over: Partial<Record<CapacityRuleKey, (facet: CapacityFacet) => boolean>>,
+    ): CapacityRule[] =>
+      CAPACITY_RULES.map((rule) => {
+        const appliesTo = over[rule.key];
+        return appliesTo ? { appliesTo, key: rule.key } : rule;
+      });
+
+    it("accepts the production table unchanged", () => {
+      expect(assertCapacityRulesCoherent(CAPACITY_RULES)).toBe(CAPACITY_RULES);
+    });
+
+    it("rejects a table missing one of the known checks", () => {
+      const missing = CAPACITY_RULES.filter(
+        (rule) => rule.key !== "perDateCap",
+      );
+      expect(() => assertCapacityRulesCoherent(missing)).toThrow(
+        'Capacity rule "perDateCap" must be declared exactly once, found 0',
+      );
+    });
+
+    it("rejects a table declaring the same check twice", () => {
+      const doubled = [
+        ...CAPACITY_RULES,
+        { appliesTo: () => true, key: "groupPoolCap" } as CapacityRule,
+      ];
+      expect(() => assertCapacityRulesCoherent(doubled)).toThrow(
+        'Capacity rule "groupPoolCap" must be declared exactly once, found 2',
+      );
+    });
+
+    it("rejects a table where a listing would be counted twice", () => {
+      const both = tableWith({ perDateCap: () => true });
+      expect(() => assertCapacityRulesCoherent(both)).toThrow(
+        "exactly one own-cap counting rule, found 2",
+      );
+    });
+
+    it("rejects a table where a listing would never be counted", () => {
+      const neither = tableWith({ dateLessCap: () => false });
+      expect(() => assertCapacityRulesCoherent(neither)).toThrow(
+        "exactly one own-cap counting rule, found 0",
+      );
+    });
+
+    it("rejects a rule no listing can ever match", () => {
+      const withDeadRule = tableWith({ groupPoolCap: () => false });
+      expect(() => assertCapacityRulesCoherent(withDeadRule)).toThrow(
+        'Capacity rule "groupPoolCap" applies to no listing',
+      );
+    });
+  });
+
+  describe("allCapacityFacets", () => {
+    it("covers every listing type × customisable days combination", () => {
+      expect(allCapacityFacets()).toEqual([
+        { customisableDays: false, listingType: "standard" },
+        { customisableDays: true, listingType: "standard" },
+        { customisableDays: false, listingType: "daily" },
+        { customisableDays: true, listingType: "daily" },
+      ]);
+    });
+  });
+});

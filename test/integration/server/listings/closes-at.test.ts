@@ -2,7 +2,7 @@ import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { getListingWithCount } from "#db/listings/records.ts";
-import { formatCountdown } from "#features/format.ts";
+import { formatCountdown } from "#features/http/format.ts";
 import { nowMs } from "#shared/now.ts";
 import { assertAdminHtml } from "#test-utils/assertions/html.ts";
 import {

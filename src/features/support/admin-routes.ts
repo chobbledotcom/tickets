@@ -13,15 +13,18 @@ import {
   adminRedirect,
   htmlResponse,
   notFoundResponse,
-} from "#features/response.ts";
-import { authResponsePageRoute, formPolicyAt } from "#features/route-gates.ts";
+} from "#features/http/response.ts";
+import {
+  authResponsePageRoute,
+  formPolicyAt,
+} from "#features/http/route-gates.ts";
 import { t } from "#i18n";
-import { isSupportEnabled } from "#shared/admin-email.ts";
-import { adminPattern } from "#shared/admin-surface.ts";
-import { createAuthedFormRoute } from "#shared/app-forms.ts";
+import { isSupportEnabled } from "#shared/admin/email.ts";
+import { adminPattern } from "#shared/admin-surface/index.ts";
+import { createAuthedFormRoute } from "#shared/forms/app.ts";
 import { getSupportForm } from "#shared/forms/contact.ts";
 import { messageFailureText } from "#shared/inbound-message.ts";
-import { bestEffort } from "#shared/logger.ts";
+import { bestEffort } from "#shared/logger/index.ts";
 import {
   getSupportPageText,
   isSupportFormActive,
@@ -34,23 +37,18 @@ import { adminSupportPage } from "./templates.tsx";
 const SUPPORT_PATH = adminPattern("support");
 
 /** GET /admin/support — the page answers 404 when support is off. */
-const supportGetRoute = authResponsePageRoute(SUPPORT_PATH)(
-  async (session, _request, flash) => {
-    if (!isSupportEnabled()) return notFoundResponse();
-    const supportText = getSupportPageText();
-    await addPageImageUrls([supportText]);
-    return htmlResponse(
-      adminSupportPage({
-        error: flash.error,
-        formActive: isSupportFormActive(),
-        nagLabel: supportNagLabel(),
-        session,
-        success: flash.success,
-        supportText,
-      }),
-    );
-  },
-);
+const supportGetRoute = authResponsePageRoute(SUPPORT_PATH)(async () => {
+  if (!isSupportEnabled()) return notFoundResponse();
+  const supportText = getSupportPageText();
+  await addPageImageUrls([supportText]);
+  return htmlResponse(
+    adminSupportPage({
+      formActive: isSupportFormActive(),
+      nagLabel: supportNagLabel(),
+      supportText,
+    }),
+  );
+});
 
 /** Only the site's business email can identify the sender. */
 const handleSupportPost = createAuthedFormRoute({

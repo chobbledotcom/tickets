@@ -11,8 +11,8 @@
 import { minWith } from "@std/collections/min-with";
 import type { Holiday } from "#features/holidays/db.ts";
 import { mapNotNullish } from "#fp";
-import { compareOptionalDates } from "#shared/attendee-list-controls.ts";
-import { getNextBookableDate } from "#shared/dates.ts";
+import { compareOptionalDates } from "#shared/attendees/list-controls.ts";
+import { getNextBookableDate } from "#shared/dates/index.ts";
 import type { Group, GroupWithMembers, Listing, SortableListing } from "#types";
 
 /** The values the order is built from: the place an operator chose, then

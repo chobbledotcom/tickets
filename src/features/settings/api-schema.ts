@@ -4,7 +4,7 @@
  */
 
 import * as v from "valibot";
-import { readWriteCustomRoutes } from "#shared/admin-api-table-row.ts";
+import { readWriteCustomRoutes } from "#shared/admin-api/table-row.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import { choiceValues } from "#shared/settings/values.ts";
 
@@ -25,7 +25,7 @@ const AppearanceSettingsResponseSchema = v.object({
   appearance: AppearanceSettingsSchema,
 });
 
-const UpdateAppearanceSettingsBodySchema = v.object({
+const UpdateAppearanceSettingsBodySchema = v.strictObject({
   custom_css: v.optional(v.string("custom_css must be a string")),
   site_footer: v.optional(v.string("site_footer must be a string")),
   theme: v.optional(ThemeSchema),

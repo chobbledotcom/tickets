@@ -6,7 +6,7 @@ import { KIND } from "#accounting/kinds.ts";
 import { listingMoneyTotalsPart } from "#accounting/listing-money-totals.ts";
 import { allTransfers, visibleTransfersPart } from "#accounting/queries.ts";
 import { emptyRange } from "#accounting/range.ts";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import { account } from "#shared/ledger/account.ts";
 import { accountBalance } from "#test-utils/account-balance.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";

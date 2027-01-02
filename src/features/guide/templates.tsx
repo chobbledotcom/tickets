@@ -6,10 +6,12 @@
 
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
-import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
-import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
-import type { AdminSession } from "#types";
+import {
+  type PageBody,
+  renderAdminPageSpec,
+  resolvePageBody,
+} from "#templates/admin/admin-page-spec.tsx";
 import { accountsSections } from "./accounts.tsx";
 import {
   type GuideHostConfig,
@@ -29,10 +31,7 @@ import { taxSection } from "./tax.tsx";
 import { ticketsSections } from "./tickets.tsx";
 
 /** The whole guide as one ordered list of sections. */
-export const guideSections = (
-  hostConfig?: GuideHostConfig,
-  ctx?: AdminSurfaceContext,
-): GuideSection[] => [
+export const guideSections = (hostConfig?: GuideHostConfig): GuideSection[] => [
   ...gettingStartedSections(),
   ...listingsSections(),
   ...importExportSections(),
@@ -41,7 +40,7 @@ export const guideSections = (
   ...ticketsSections(hostConfig),
   ...accountsSections(),
   ...emailSections(hostConfig),
-  ...domainsSections(hostConfig, ctx),
+  ...domainsSections(),
   ...integrationsSections(),
   externalSourcesSection,
   ...operationsSections(),
@@ -55,8 +54,7 @@ type GuideShellProps = {
   route: AdminDestinationId;
   heading: string;
   proseExtra?: Child;
-  sections: JSX.Element;
-  session: AdminSession;
+  sections: PageBody;
   title: string;
 };
 
@@ -65,37 +63,30 @@ const guideShell = ({
   heading,
   proseExtra,
   sections,
-  session,
   title,
 }: GuideShellProps): string =>
   renderAdminPageSpec({
-    body: (
+    body: () => (
       <>
         <div class="prose">
           <h2>{heading}</h2>
           {proseExtra}
         </div>
-        {sections}
+        {resolvePageBody(sections)}
       </>
     ),
     bodyClass: "guide",
     contentClassName: "guide-page",
     route,
-    session,
     title,
   });
 
-export const adminGuidePage = (
-  adminSession: AdminSession,
-  hostConfig?: GuideHostConfig,
-  ctx?: AdminSurfaceContext,
-): string =>
+export const adminGuidePage = (hostConfig?: GuideHostConfig): string =>
   guideShell({
     heading: t("guide.title"),
     proseExtra: <p class="search-hint">{t("guide.search_hint")}</p>,
     route: "guide",
-    sections: renderGuideSections(guideSections(hostConfig, ctx)),
-    session: adminSession,
+    sections: () => renderGuideSections(guideSections(hostConfig)),
     title: t("guide.title"),
   });
 
@@ -106,11 +97,10 @@ export const adminGuidePage = (
  * shows the "Formatting help" hint, this renders just the editor-safe Text
  * Formatting section so that link never dead-ends.
  */
-export const adminFormattingHelpPage = (adminSession: AdminSession): string =>
+export const adminFormattingHelpPage = (): string =>
   guideShell({
     heading: t("guide.sections.text_formatting"),
     route: "formatting",
     sections: renderGuideSections([textFormattingSection]),
-    session: adminSession,
     title: t("guide.sections.text_formatting"),
   });

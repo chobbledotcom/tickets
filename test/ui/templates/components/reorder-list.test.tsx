@@ -9,11 +9,12 @@ import {
   reorderableListPage,
 } from "#templates/components/reorder-list.tsx";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";
+import { withRequestContext } from "#test-utils/request-context.ts";
 
 type Item = { count: number; id: number; text: string };
 
@@ -53,17 +54,17 @@ const childSection = (items: Item[]): string =>
     }),
   );
 
-const listPage = (items: Item[], error?: string): string =>
-  reorderableListPage({
-    columns: COLUMNS,
-    emptyText: "Nothing here",
-    error,
-    items,
-    reorder: REORDER,
-    route: "questions",
-    session: OWNER_SESSION,
-    title: "Things",
-  });
+const listPage = (items: Item[]): string =>
+  withOwnerRole(() =>
+    reorderableListPage({
+      columns: COLUMNS,
+      emptyText: "Nothing here",
+      items,
+      reorder: REORDER,
+      route: "questions",
+      title: "Things",
+    }),
+  );
 
 describe("reorder list components", () => {
   beforeAll(setupAdminPageTest);
@@ -131,9 +132,11 @@ describe("reorder list components", () => {
     assert(!html.includes("data-sortable"));
   });
 
-  it("renders the list page empty note, error, and guide", () => {
+  it("renders the list page empty note, error, and guide", async () => {
     using _env = withEnv({ READ_ONLY_FROM: undefined });
-    const html = listPage([], "Name is required");
+    const html = await withRequestContext(() => listPage([]), {
+      flash: { error: "Name is required" },
+    });
 
     expectIncludesAll(html, [
       "Name is required",

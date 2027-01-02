@@ -4,7 +4,7 @@
  * and the status back to the client, which validates the envelope.
  */
 
-import type { AdminApiResponse } from "#shared/admin-api-client.ts";
+import type { AdminApiResponse } from "#shared/admin-api/client.ts";
 import { apiRequest } from "./session.ts";
 
 export const adminApiTestTransport = async (options: {

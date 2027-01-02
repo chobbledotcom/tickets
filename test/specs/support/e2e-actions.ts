@@ -8,7 +8,7 @@ import { invalidateListingsCache } from "#db/listings/records.ts";
 import { settings } from "#db/settings.ts";
 import { invalidateUsersCache } from "#db/users.ts";
 import { holidays } from "#features/holidays/db.ts";
-import { invalidateCachesForWrite } from "#shared/cache-registry.ts";
+import { invalidateCachesForWrite } from "#shared/cache/registry.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { attendeeLineIndex } from "#test-utils/assertions.ts";
 import { extractFormEntries } from "#test-utils/test-browser/forms.ts";

@@ -3,15 +3,9 @@ import { it } from "@std/testing/bdd";
 import { stockHoldApi } from "#features/stock/api-schema.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { expectJson } from "#test/blackbox/api.ts";
-import { HOLD_API, holdBody } from "#test/blackbox/stock/holds.ts";
-import {
-  addBulkItem,
-  historyOf,
-  PATH,
-  savedItem,
-  stockRoom,
-} from "#test/blackbox/stock/items.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { HOLD_API, holdBody } from "./holds.ts";
+import { addBulkItem, historyOf, PATH, savedItem, stockRoom } from "./items.ts";
 
 describeWithEnv("competing stock holds", { db: true }, () => {
   it("sets the whole batch aside once and leaves all units on hand", async () => {

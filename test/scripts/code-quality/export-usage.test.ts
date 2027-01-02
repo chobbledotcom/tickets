@@ -9,7 +9,7 @@ import {
   isUsedInProductionCode,
   isUsedInSameFile,
   isUsedInTests,
-} from "#test/scripts/code-quality/export-usage.ts";
+} from "./export-usage.ts";
 
 const mapOf = (entries: [string, string][]): Map<string, string> =>
   new Map(entries);

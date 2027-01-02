@@ -1,12 +1,12 @@
 import * as v from "valibot";
 import type { FetchText } from "#scripts/fetch-text.ts";
 import { nullableOr, parseJsonSchemaOrNull } from "#scripts/read-json.ts";
-import { edgeScriptSchema } from "#shared/bunny-answers.ts";
+import { edgeScriptSchema } from "#shared/bunny/answers.ts";
 import {
   bunnyClientFor,
   bunnyInit,
   plainBunnyResult,
-} from "#shared/bunny-api.ts";
+} from "#shared/bunny/api.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
 import { RequiredTextSchema } from "#shared/validation/string.ts";

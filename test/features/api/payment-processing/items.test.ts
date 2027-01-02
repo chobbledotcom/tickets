@@ -7,20 +7,20 @@ import type { ValidatedItem } from "#features/api/payment-processing/package-pri
 import { loadPaidOrderSnapshot } from "#features/api/payment-processing/snapshot/io.ts";
 import type { PaymentResult } from "#features/api/webhook-types.ts";
 import { withMessageGroups } from "#i18n";
+import { createListingWithStoredQuantities } from "#test/features/api/listing-quantities.ts";
+import { validateListingBooking } from "#test/features/api/paid-item-validation.ts";
 import { validateAllItems } from "#test/features/api/payment-processing/items/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createHiddenPackageGroup,
   createTestGroup,
 } from "#test-utils/db-helpers/groups.ts";
-import { createListingWithStoredQuantities } from "#test-utils/db-helpers/listing-quantities.ts";
 import {
   createDeactivatedTestListing,
   createTestListing,
   deactivateTestListing,
   pastCloseTime,
 } from "#test-utils/db-helpers/listings.ts";
-import { validateListingBooking } from "#test-utils/paid-item-validation.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 import { stripeRefundRequestShape } from "#test-utils/stripe/fixtures.ts";
 import {

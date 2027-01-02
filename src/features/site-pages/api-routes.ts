@@ -14,11 +14,11 @@ import { tables } from "#db/select/tables.ts";
 import { settings } from "#db/settings.ts";
 import { TransactionValidationError } from "#db/transaction.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
-import { jsonResponse } from "#features/response.ts";
-import type { RouteHandlerFn } from "#features/router.ts";
+import { jsonResponse } from "#features/http/response.ts";
+import type { RouteHandlerFn } from "#features/http/router.ts";
 import { mapById } from "#fp";
 import { t } from "#i18n";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import { apiBodyRoute } from "#shared/rest/crud-parsers.ts";
 import { recordApi, recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { okResult } from "#shared/result.ts";
@@ -37,7 +37,7 @@ import {
   fixedPageRouteTable,
 } from "./api-schema.ts";
 import { pageParentMapFromEdges } from "./core.ts";
-import { allPageItemsPart } from "./items-db.ts";
+import { allPageItemsPart, pageParentEdgePart } from "./items-db.ts";
 import { sitePageRecord } from "./record.ts";
 
 const ENTRY = ADMIN_API_RESOURCES["site-pages"];
@@ -160,7 +160,7 @@ export const apiHandlers = recordApi(
     hydrate: {
       extras: hydrateParents,
       listPart: allPageItemsPart,
-      part: allPageItemsPart,
+      part: pageParentEdgePart,
     },
     sideEffect: {
       persist: async (tx, _id, parentChange: ParentChange | null) => {

@@ -5,7 +5,7 @@ import { entityDeletePage } from "#templates/admin/confirm-page.tsx";
 import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
 import { DeactivationEffects } from "#templates/components/deactivation-effects.tsx";
 import { MessageParagraph } from "#templates/components/message-para.tsx";
-import type { AdminSession, ListingWithCount } from "#types";
+import type { ListingWithCount } from "#types";
 
 /** The parts of the confirm page each lifecycle action words differently. */
 type ListingConfirmOptions = {
@@ -18,11 +18,7 @@ type ListingConfirmOptions = {
 };
 
 /** A rendered confirm page for one listing, as the routes call it. */
-type ListingConfirmPage = (
-  listing: ListingWithCount,
-  session: AdminSession,
-  error?: string,
-) => string;
+type ListingConfirmPage = (listing: ListingWithCount, error?: string) => string;
 
 /** Bind the shared listing confirm shell (dashboard nav, type-the-name label)
  *  to one action's options. */

@@ -20,7 +20,7 @@ import {
   PACKAGE_BOOKING_FIELDS,
   PackageBookingBodySchema,
 } from "#features/api/request-schemas.ts";
-import { storedListingFields } from "#shared/listing-fields.ts";
+import { storedListingFields } from "#shared/listings/fields.ts";
 import { getTicketFields } from "#templates/fields/ticket.ts";
 import { CONTACT_FIELDS } from "#types";
 

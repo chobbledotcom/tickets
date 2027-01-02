@@ -2,19 +2,13 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { t } from "#i18n";
-import { formatDateRangeLabel } from "#shared/date-labels.ts";
+import { formatDateRangeLabel } from "#shared/dates/labels.ts";
 import { requireValue } from "#shared/required-value.ts";
-import {
-  addDailyRig,
-  qtyOf,
-  SAT,
-  SUN,
-  submitEdits,
-} from "#test/blackbox/bookings/edit-lines.ts";
 import { selectedValue } from "#test/blackbox/record-pages.ts";
 import { addBooking, addListing } from "#test/blackbox/seed.ts";
 import { boxText, openBareApiShop } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { addDailyRig, qtyOf, SAT, SUN, submitEdits } from "./edit-lines.ts";
 
 const MON = "2026-12-21";
 const TUE = "2026-12-22";

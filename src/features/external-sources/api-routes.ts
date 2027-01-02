@@ -13,9 +13,9 @@
 import { logActivity } from "#db/activity-log.ts";
 import { readPage } from "#db/fill-together.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
-import { withAuth } from "#features/auth.ts";
-import { jsonResponse } from "#features/response.ts";
-import type { RouteHandlerFn } from "#features/router.ts";
+import { withAuth } from "#features/auth/index.ts";
+import { jsonResponse } from "#features/http/response.ts";
+import type { RouteHandlerFn } from "#features/http/router.ts";
 import { requiredMapValue } from "#fp";
 import { snakeCaseKeys } from "#shared/column-names.ts";
 import {

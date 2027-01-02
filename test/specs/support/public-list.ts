@@ -11,26 +11,22 @@ import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
-import {
-  browserSeenBy,
-  CUSTOMER,
-  openAsNewcomer,
-} from "#test/specs/support/browser.ts";
-import { groupNamed } from "#test/specs/support/groups.ts";
-import { whatTheCustomerSees } from "#test/specs/support/list-narrowing.ts";
-import { putsPlainThingOnSale } from "#test/specs/support/listings.ts";
-import type {
-  ActOnOneThing,
-  AsksAboutOneThing,
-  ReadAboutOneThing,
-  TicketsWorld,
-} from "#test/specs/support/world.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import {
   createTestListing,
   deactivateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import type { TestListingOverrides } from "#test-utils/factories.ts";
+import { browserSeenBy, CUSTOMER, openAsNewcomer } from "./browser.ts";
+import { groupNamed } from "./groups.ts";
+import { whatTheCustomerSees } from "./list-narrowing.ts";
+import { putsPlainThingOnSale } from "./listings.ts";
+import type {
+  ActOnOneThing,
+  AsksAboutOneThing,
+  ReadAboutOneThing,
+  TicketsWorld,
+} from "./world.ts";
 
 /** The address the site sells one named thing from, whether that name belongs
  * to a single thing or to a group of them. */

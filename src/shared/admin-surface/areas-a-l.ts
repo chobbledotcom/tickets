@@ -5,7 +5,7 @@
  * and join a new area to the half its name sorts into.
  */
 
-import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { ORDERED_LISTS } from "#shared/ordered-lists/lists.ts";
 import {
   ALL_ADMIN_LEVELS,
   CONTENT_ADMIN_LEVELS,

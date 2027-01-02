@@ -5,7 +5,7 @@ import {
   type LogisticsAssignment,
   setLogisticsAssignments,
 } from "#features/logistics/db.ts";
-import { addDays } from "#shared/dates.ts";
+import { addDays } from "#shared/dates/index.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 
 export const logisticsAgentAssignment = (

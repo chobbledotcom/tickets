@@ -7,12 +7,13 @@
 
 import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
-import { formatCurrency, getDecimalPlaces } from "#shared/currency.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
+import { formatCurrency, getDecimalPlaces } from "#shared/currency/index.ts";
 import { formatBytes } from "#shared/format-units.ts";
 import { defineFieldsForm, type FormValues } from "#shared/forms/definition.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { MAX_ATTACHMENT_SIZE, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { listingCopyContext } from "#shared/listing-templates.ts";
+import { listingCopyContext } from "#shared/listings/templates.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
 import { closedFieldsFor } from "#shared/records/write-access.ts";
 import {
@@ -29,7 +30,6 @@ import {
   validateHttpsDomainUrl,
   validateNonNegativePrice,
 } from "#templates/fields/validators.ts";
-import type { AdminLevel } from "#types";
 import { type ListingCopy, listingCopy } from "./fields-copy.ts";
 
 export interface ListingFormView {
@@ -57,10 +57,9 @@ const visibleIn =
 
 /** What the listing page shows to a writer of this level for this template. */
 export const listingFormView = (
-  adminLevel: AdminLevel,
   templateId?: string | null,
 ): ListingFormView & { copy: ListingCopy } => ({
-  closed: closedFieldsFor(LISTING_FIELDS, adminLevel),
+  closed: closedFieldsFor(LISTING_FIELDS, currentAdminSurface().adminLevel),
   copy: listingCopy(listingCopyContext(templateId)),
   storage: isStorageEnabled(),
 });

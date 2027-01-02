@@ -4,7 +4,7 @@ import {
   questionDisplayTypeError,
   requireQuestionDisplayType,
 } from "#db/question-types.ts";
-import { choiceAnswerIdsPrimary } from "#db/questions/attendee-answers/reads.ts";
+import { choiceAnswersPart } from "#db/questions/attendee-answers/reads.ts";
 import { deleteAnswer, deleteQuestion } from "#db/questions/delete.ts";
 import {
   getAllQuestionsWithAnswers,
@@ -67,7 +67,7 @@ describeWithEnv(
         expect(await readTestPart(listingQuestionsPart(listing.id))).toEqual(
           [],
         );
-        const answers = await choiceAnswerIdsPrimary([attendee.id]);
+        const answers = await readTestPart(choiceAnswersPart([attendee.id]));
         // The delete removed the only answer row, so no attendee has answers.
         expect(answers).toEqual(new Map());
       });

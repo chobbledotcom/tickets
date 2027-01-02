@@ -3,7 +3,6 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { handleRequest } from "#routes";
-import { expectBothReservedAtTwoAndOne } from "#test/integration/server/public/_shared-multi.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
@@ -25,6 +24,7 @@ import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 import { setupStripe } from "#test-utils/settings.ts";
+import { expectBothReservedAtTwoAndOne } from "./_shared-multi.ts";
 
 describeWithEnv(
   "server public > ticket reserved page and edge cases",

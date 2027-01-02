@@ -15,21 +15,21 @@ import {
   type AttendeeTableRow,
   attendeeLineRow,
   withPairBookings,
-} from "#shared/attendee-table-rows.ts";
-import { formatDateLabel } from "#shared/date-labels.ts";
-import { filterHref, type ParamWriter } from "#shared/filter-href.ts";
+} from "#shared/attendees/table-rows.ts";
+import { formatDateLabel } from "#shared/dates/labels.ts";
+import { filterHref, type ParamWriter } from "#shared/filter/href.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
-import {
-  AvailabilityChecker,
-  type AvailabilityRow,
-} from "#templates/admin/availability-checker.tsx";
 import { buildSharedDetailRows } from "#templates/admin/detail-rows.tsx";
 import { AttendeeTable } from "#templates/attendee-table/component.tsx";
 import type { AttendeeQuestionData } from "#templates/attendee-table/types.ts";
 import { DetailTable } from "#templates/components/detail-table.tsx";
 import { FilterBar } from "#templates/components/filter-bar.tsx";
 import { DatePicker, type DatePickerDate } from "#templates/date-picker.tsx";
-import type { AdminSession, Attendee, LogisticsAgent } from "#types";
+import type { Attendee, LogisticsAgent } from "#types";
+import {
+  AvailabilityChecker,
+  type AvailabilityRow,
+} from "./availability-checker.tsx";
 
 /** What the calendar is showing: the day, who is assigned, and the month the
  * date picker is browsing. */
@@ -70,13 +70,10 @@ export type CalendarAttendeeRow = Attendee & {
 export const adminCalendarPage = (
   attendees: CalendarAttendeeRow[],
   pairBookings: PairBookings,
-  allowedDomain: string,
-  session: AdminSession,
   dateFilter: string | null,
   availableDates: DatePickerDate[],
   today: string,
   viewMonth: string | null = null,
-  phonePrefix?: string,
   questionData?: AttendeeQuestionData,
   hasPaidListing = false,
   availabilityRows: AvailabilityRow[] = [],
@@ -156,9 +153,7 @@ export const adminCalendarPage = (
             />
           )}
           {AttendeeTable({
-            allowedDomain,
             emptyMessage,
-            phonePrefix,
             questionData,
             returnUrl,
             rows: tableRows,
@@ -175,7 +170,6 @@ export const adminCalendarPage = (
     ),
     guide: true,
     route: "calendar",
-    session,
     title: t("admin.calendar.title"),
   });
 };

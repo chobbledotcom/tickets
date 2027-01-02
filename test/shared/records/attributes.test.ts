@@ -9,11 +9,11 @@ import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import {
-  getAllAttributesWithOptions,
+  allAttributesWithOptionsPart,
   getAttributeWithOptions,
 } from "#features/attributes/db.ts";
-import { adminApiChildCreate } from "#shared/admin-api-client.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { adminApiChildCreate } from "#shared/admin-api/client.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import { adminApiTestTransport } from "#test-utils/admin-api-transport.ts";
 import {
   createTestAttribute,
@@ -22,6 +22,7 @@ import {
 import { withFailingOrderTrigger } from "#test-utils/db-helpers/failing-order.ts";
 import { recordPrimaryBatches } from "#test-utils/db-poison.ts";
 import { describeWithAttributes } from "#test-utils/feature-suites.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 import { withFeatureWriteFailure } from "#test-utils/settings.ts";
 
@@ -59,7 +60,7 @@ describeWithAttributes(
           adminFormPost("/admin/attributes", { name: "Ghost" }),
         ).rejects.toThrow("order write failed");
       });
-      expect(await getAllAttributesWithOptions()).toEqual([]);
+      expect(await readTestPart(allAttributesWithOptionsPart())).toEqual([]);
 
       const attribute = await createTestAttributeWithOptions("Fragile", []);
       await withFailingOrderTrigger("attribute_options", async () => {
@@ -80,7 +81,7 @@ describeWithAttributes(
           await adminFormPost("/admin/attributes", { name: "Hidden" });
         }),
       ).rejects.toThrow("feature enable failed");
-      expect(await getAllAttributesWithOptions()).toEqual([]);
+      expect(await readTestPart(allAttributesWithOptionsPart())).toEqual([]);
 
       const attribute = await createTestAttributeWithOptions("Before", []);
       await expect(

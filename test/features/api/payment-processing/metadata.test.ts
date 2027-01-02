@@ -8,7 +8,7 @@ import {
 import type {
   SessionMetadata,
   ValidatedPaymentSession,
-} from "#shared/payments.ts";
+} from "#payment/index.ts";
 
 /** The metadata our own checkout writes when the buyer gave the bare minimum:
  *  one line, no answers, no modifiers, no deposit. */

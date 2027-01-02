@@ -9,18 +9,14 @@ import {
 import { inProcess } from "#test/blackbox/driver.ts";
 import { addListing } from "#test/blackbox/seed.ts";
 import { formToken } from "#test/blackbox/settings.ts";
-import { stockRoom } from "#test/blackbox/stock/items.ts";
-import {
-  addPool,
-  linkPoolListing,
-  POOLS_PATH,
-} from "#test/blackbox/stock/pools.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createTestEditorSession,
   createTestManagerSession,
 } from "#test-utils/session.ts";
+import { stockRoom } from "./items.ts";
+import { addPool, linkPoolListing, POOLS_PATH } from "./pools.ts";
 
 const links = (id: number) => `${POOLS_PATH}/${id}/listings`;
 

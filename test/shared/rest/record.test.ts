@@ -33,22 +33,24 @@ import type { IdNameInput, IdNameRow } from "#test-utils/rest-fixtures.ts";
 
 const table = tables.logistics_agents;
 
+const widgetSpec = {
+  activityName: "Widget",
+  getAll: () => storedWidgets(),
+  logName: (input: IdNameInput) => input.name,
+  nameOf: (row: IdNameRow) => row.name,
+  rule: (input: IdNameInput) =>
+    input.name === "" ? errorResult("A widget needs a name") : okResult(input),
+  surface: "holidays" as const,
+  table,
+};
+
 const widgetRecord = (
   overrides: Partial<
     Omit<RecordSpec<RecordShapeOf<IdNameRow, IdNameInput>>, "api" | "table">
   > = {},
 ) =>
   defineRecord<RecordShapeOf<IdNameRow, IdNameInput>>()({
-    activityName: "Widget",
-    getAll: () => storedWidgets(),
-    logName: (input) => input.name,
-    nameOf: (row) => row.name,
-    rule: (input) =>
-      input.name === ""
-        ? errorResult("A widget needs a name")
-        : okResult(input),
-    surface: "holidays",
-    table,
+    ...widgetSpec,
     ...overrides,
   });
 
@@ -73,7 +75,7 @@ describeWithEnv("the admin record write path", { db: true }, () => {
   });
 
   it("a record with no rule stores its input unchanged", async () => {
-    const { rule: _rule, ...ruleless } = widgetRecord();
+    const { rule: _rule, ...ruleless } = widgetSpec;
     const record =
       defineRecord<RecordShapeOf<IdNameRow, IdNameInput>>()(ruleless);
 
@@ -365,7 +367,7 @@ describeWithEnv("the admin record write path", { db: true }, () => {
   });
 
   it("reads all rows through its table when no custom collection read is given", async () => {
-    const { getAll: _getAll, ...listless } = widgetRecord();
+    const { getAll: _getAll, ...listless } = widgetSpec;
     const record =
       defineRecord<RecordShapeOf<IdNameRow, IdNameInput>>()(listless);
     await createWidget("Alpha", record);
@@ -389,14 +391,9 @@ describe("the record read defaults", () => {
     });
 
   it("a record with no declared read refuses the read it cannot serve", () => {
-    const record = bareRecord();
-
-    expect(() => record.getAll()).toThrow(
-      "The record for holidays declares no collection read",
-    );
-    expect(() => record.load(1)).toThrow(
-      "The record for holidays declares no load read",
-    );
+    const r = bareRecord();
+    expect(() => r.getAll()).toThrow("declares no collection read");
+    expect(() => r.load(1)).toThrow("declares no load read");
   });
 
   it("the activity name is the API label unless the record states one", () => {
@@ -412,14 +409,11 @@ describe("the record read defaults", () => {
         surface: "holidays",
         ...spec,
       });
-
     expect(unnamed({ api }).activityName).toBe("Holiday");
     expect(unnamed({ activityName: "Day off", api }).activityName).toBe(
       "Day off",
     );
-    expect(() => unnamed()).toThrow(
-      "The record for holidays declares no activity name",
-    );
+    expect(() => unnamed()).toThrow("declares no activity name");
   });
 
   it("a domain write that declares no update refuses an update", () => {
@@ -429,24 +423,28 @@ describe("the record read defaults", () => {
         remove: () => Promise.resolve({ kind: "not-found" }),
       },
     });
-
     expect(() => record.update(1, { name: "Edited" })).toThrow(
-      "The record for holidays declares no update",
+      "declares no update",
     );
   });
 
-  it("a read bundle serves both reads and the write read-back", async () => {
+  it("allPart and onePart serve reads and primary write read-back", async () => {
     const row: IdNameRow = { id: 3, name: "Bundled" };
     const record = bareRecord({
-      reads: {
-        all: () => Promise.resolve([row]),
-        one: () => Promise.resolve(row),
-      },
+      allPart: () => ({ reads: [], rows: () => [row] }),
+      onePart: (id) => ({ reads: [], rows: () => (id === 3 ? row : null) }),
     });
-
     expect(await record.getAll()).toEqual([row]);
     expect(await record.load(3)).toEqual(row);
     expect(await record.loadAfterWrite(3)).toEqual(row);
+    const customRow = { id: 9, name: "Custom" };
+    const custom = widgetRecord({
+      onePart: (id) => ({
+        reads: [],
+        rows: () => Promise.resolve(id === 9 ? customRow : null),
+      }),
+    });
+    expect(await custom.loadAfterWrite(9)).toEqual(customRow);
   });
 
   const tablelessReads: [string, Partial<RecordSpec<Widget>>][] = [
@@ -470,7 +468,6 @@ describe("the record read defaults", () => {
   for (const [title, reads] of tablelessReads) {
     it(title, async () => {
       const record = bareRecord(reads);
-
       expect(() => record.create({ name: "Orphan" })).toThrow(
         "The record for holidays declares no table",
       );
@@ -491,7 +488,6 @@ describe("the record read defaults", () => {
       kind: "refused",
       message: "Name must be 3 characters or fewer",
     };
-
     expect(await record.create({ name: "Long" })).toEqual(refusal);
     expect(await record.update(1, { name: "Long" })).toEqual(refusal);
   });

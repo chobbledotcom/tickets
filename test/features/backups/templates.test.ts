@@ -4,15 +4,13 @@ import {
   adminBackupPage,
   type BackupPageState,
 } from "#features/backups/templates.tsx";
+import { withOwnerRole } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { withRequestContext } from "#test-utils/request-context.ts";
 
-const mockSession = {
-  adminLevel: "owner" as const,
-  token: "test-token",
-  userId: 1,
-  wrappedDataKey: null,
-};
+const renderBackupPage = (state: BackupPageState): string =>
+  withOwnerRole(() => adminBackupPage(state));
 
 const baseState: BackupPageState = {
   backups: [],
@@ -31,7 +29,7 @@ const EMPTY_BACKUPS_SECTION =
 
 describeWithEnv("backup template", { encryptionKey: true }, () => {
   it("renders page title", () => {
-    const html = adminBackupPage(mockSession, baseState);
+    const html = renderBackupPage(baseState);
     expectIncludesAll(html, [
       "Database backup",
       'class="active" href="/admin/backup"',
@@ -39,7 +37,7 @@ describeWithEnv("backup template", { encryptionKey: true }, () => {
   });
 
   it("displays encryption key", () => {
-    const html = adminBackupPage(mockSession, baseState);
+    const html = renderBackupPage(baseState);
     expectIncludesAll(html, [
       baseState.encryptionKey,
       '<section><div class="prose"><h2>Encryption key',
@@ -47,7 +45,7 @@ describeWithEnv("backup template", { encryptionKey: true }, () => {
   });
 
   it("shows local database warning when not remote", () => {
-    const html = adminBackupPage(mockSession, {
+    const html = renderBackupPage({
       ...baseState,
       isRemote: false,
     });
@@ -55,12 +53,12 @@ describeWithEnv("backup template", { encryptionKey: true }, () => {
   });
 
   it("does not show local warning when remote", () => {
-    const html = adminBackupPage(mockSession, baseState);
+    const html = renderBackupPage(baseState);
     assert(!html.includes("local database"));
   });
 
   it("shows storage not configured warning when disabled", () => {
-    const html = adminBackupPage(mockSession, {
+    const html = renderBackupPage({
       ...baseState,
       storageBackend: "none",
     });
@@ -69,7 +67,7 @@ describeWithEnv("backup template", { encryptionKey: true }, () => {
   });
 
   it("shows a subdued local storage notice without paths when using local storage", () => {
-    const html = adminBackupPage(mockSession, {
+    const html = renderBackupPage({
       ...baseState,
       storageBackend: "local",
     });
@@ -77,7 +75,7 @@ describeWithEnv("backup template", { encryptionKey: true }, () => {
   });
 
   it("shows create backup form when storage enabled", () => {
-    const html = adminBackupPage(mockSession, baseState);
+    const html = renderBackupPage(baseState);
     expectIncludesAll(html, [
       "Create backup now",
       "/admin/backup/create",
@@ -88,7 +86,7 @@ describeWithEnv("backup template", { encryptionKey: true }, () => {
   });
 
   it("hides the create form when storage is disabled", () => {
-    const html = adminBackupPage(mockSession, {
+    const html = renderBackupPage({
       ...baseState,
       storageBackend: "none",
     });
@@ -97,18 +95,18 @@ describeWithEnv("backup template", { encryptionKey: true }, () => {
   });
 
   it("shows no backups message when list is empty", () => {
-    const html = adminBackupPage(mockSession, baseState);
+    const html = renderBackupPage(baseState);
     assertStringIncludes(html, "No backups found");
   });
 
   it("renders existing backups section without a storage location line on Bunny", () => {
-    const html = adminBackupPage(mockSession, baseState);
+    const html = renderBackupPage(baseState);
     assertStringIncludes(html, EMPTY_BACKUPS_SECTION);
     assert(!html.includes(LOCAL_STORAGE_NOTICE));
   });
 
   it("shows a plain listing failure message instead of an empty list", () => {
-    const html = adminBackupPage(mockSession, {
+    const html = renderBackupPage({
       ...baseState,
       listingFailed: true,
     });
@@ -120,7 +118,7 @@ describeWithEnv("backup template", { encryptionKey: true }, () => {
   });
 
   it("replaces the create button when the dump cannot fit one request", () => {
-    const html = adminBackupPage(mockSession, {
+    const html = renderBackupPage({
       ...baseState,
       createBlocked: { available: 43, needed: 120 },
     });
@@ -134,7 +132,7 @@ describeWithEnv("backup template", { encryptionKey: true }, () => {
   });
 
   it("renders backup list as table with friendly date, timestamp, and size", () => {
-    const html = adminBackupPage(mockSession, {
+    const html = renderBackupPage({
       ...baseState,
       backups: [
         {
@@ -156,7 +154,7 @@ describeWithEnv("backup template", { encryptionKey: true }, () => {
   });
 
   it("retention note counts backups and reports remaining capacity", () => {
-    const html = adminBackupPage(mockSession, {
+    const html = renderBackupPage({
       ...baseState,
       backups: [
         {
@@ -177,7 +175,7 @@ describeWithEnv("backup template", { encryptionKey: true }, () => {
   });
 
   it("retention keeps the last available backup slot", () => {
-    const html = adminBackupPage(mockSession, {
+    const html = renderBackupPage({
       ...baseState,
       backups: [
         {
@@ -206,7 +204,7 @@ describeWithEnv("backup template", { encryptionKey: true }, () => {
         timestamp: `2024-01-${day}T12-00-00-000Z`,
       };
     };
-    const html = adminBackupPage(mockSession, {
+    const html = renderBackupPage({
       ...baseState,
       // newest first: oldest is the last entry
       backups: [entry(3), entry(2), entry(1)],
@@ -219,7 +217,7 @@ describeWithEnv("backup template", { encryptionKey: true }, () => {
   });
 
   it("shows the out-of-band restore command without a web form", () => {
-    const html = adminBackupPage(mockSession, baseState);
+    const html = renderBackupPage(baseState);
     expectIncludesAll(html, [
       "deno task restore &lt;backup.zip&gt;",
       "large restore exceeds the edge request limit",
@@ -231,22 +229,17 @@ describeWithEnv("backup template", { encryptionKey: true }, () => {
     ]);
   });
 
-  it("shows error message when provided", () => {
-    const html = adminBackupPage(
-      mockSession,
-      baseState,
-      "Something went wrong",
-    );
+  it("shows error message when provided", async () => {
+    const html = await withRequestContext(() => renderBackupPage(baseState), {
+      flash: { error: "Something went wrong" },
+    });
     expectIncludesAll(html, ["Something went wrong", "error"]);
   });
 
-  it("shows success message when provided", () => {
-    const html = adminBackupPage(
-      mockSession,
-      baseState,
-      undefined,
-      "Backup created",
-    );
+  it("shows success message when provided", async () => {
+    const html = await withRequestContext(() => renderBackupPage(baseState), {
+      flash: { success: "Backup created" },
+    });
     expectIncludesAll(html, ["Backup created", "success"]);
   });
 });

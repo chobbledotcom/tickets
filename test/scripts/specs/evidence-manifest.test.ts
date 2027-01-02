@@ -16,13 +16,10 @@ import {
 } from "#scripts/specs/evidence/schema.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
-  outlineFeature,
-  validFeature,
-} from "#test/scripts/specs/profile-fixture.ts";
-import {
   compileEvidenceFeature,
   PLAIN_EVIDENCE_SCENARIO,
 } from "./evidence-fixture.ts";
+import { outlineFeature, validFeature } from "./profile-fixture.ts";
 
 const timestamp = { nanos: 0, seconds: 0 };
 

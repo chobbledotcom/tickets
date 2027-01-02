@@ -6,9 +6,9 @@ import { allTransfers } from "#accounting/queries.ts";
 import type { TicketListing } from "#booking/model.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { parseQuantityValue } from "#features/public/ticket-form.ts";
-import type { PricedLine, PricedOrder } from "#shared/checkout-pricing.ts";
-import { createFreeReservation } from "#shared/free-reservation.ts";
-import type { CheckoutItem } from "#shared/payments.ts";
+import type { CheckoutItem } from "#payment/index.ts";
+import type { PricedLine, PricedOrder } from "#shared/checkout/pricing.ts";
+import { createFreeReservation } from "#shared/reservation/free.ts";
 import { accountBalance } from "#test-utils/account-balance.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {

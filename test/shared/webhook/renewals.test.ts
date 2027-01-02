@@ -14,8 +14,8 @@ import {
   updateBuiltSiteRenewalState,
 } from "#features/built-sites/db.ts";
 import type { BuiltSite } from "#features/built-sites/types.ts";
-import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
-import { applyRenewalsForEntries } from "#shared/webhook.ts";
+import { bunnyCdnApi } from "#shared/bunny/cdn.ts";
+import { applyRenewalsForEntries } from "#shared/webhook/index.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { makeTestEntry } from "#test-utils/factories.ts";

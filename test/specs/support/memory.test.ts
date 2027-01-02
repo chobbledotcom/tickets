@@ -6,12 +6,8 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import {
-  namedThings,
-  type PutsThingsBack,
-  putsThingsBack,
-} from "#test/specs/support/memory.ts";
 import { TestBrowser } from "#test-utils/test-browser.ts";
+import { namedThings, type PutsThingsBack, putsThingsBack } from "./memory.ts";
 
 describe("what a story remembers", () => {
   const storyWith = (

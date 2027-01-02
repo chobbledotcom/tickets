@@ -1,11 +1,6 @@
 import { stockPoolApi } from "#features/stock/api-schema.ts";
 import { type Api, expectJson } from "#test/blackbox/api.ts";
-import {
-  addBulkItem,
-  addItem,
-  itemBody,
-  stockRoom,
-} from "#test/blackbox/stock/items.ts";
+import { addBulkItem, addItem, itemBody, stockRoom } from "./items.ts";
 
 export const POOLS_LIST = "/admin/stock/pools";
 export const POOLS_PATH = "/api/admin/stock-pools";

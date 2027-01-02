@@ -7,7 +7,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { rowsOnList } from "#test/specs/support/form-controls/reading.ts";
+import { rowsOnList } from "./reading.ts";
 
 describe("reading a list into its rows", () => {
   const LIST = "/admin/settings/statuses";

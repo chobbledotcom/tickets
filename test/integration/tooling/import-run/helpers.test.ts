@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { scriptedApi } from "#test/integration/tooling/import-run/helpers.ts";
+import { scriptedApi } from "./helpers.ts";
 
 it("the scripted API records a call it has no route for, then refuses it", async () => {
   const { api, calls } = scriptedApi({});

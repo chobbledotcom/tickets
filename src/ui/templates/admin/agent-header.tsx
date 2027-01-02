@@ -8,7 +8,7 @@
 import { markAdminFooter } from "#templates/admin/footer.tsx";
 
 export const AgentHeader = ({ title }: { title: string }): JSX.Element => {
-  markAdminFooter("agent");
+  markAdminFooter();
   return (
     <header class="agent-header">
       <h1>{title}</h1>

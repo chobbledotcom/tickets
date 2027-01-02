@@ -7,8 +7,8 @@ import {
   requireBuiltSiteByIdPrimary,
 } from "#features/built-sites/db.ts";
 import type { BuiltSite } from "#features/built-sites/types.ts";
-import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
-import { bunnyDbProvider } from "#shared/bunny-db.ts";
+import { bunnyCdnApi } from "#shared/bunny/cdn.ts";
+import { bunnyDbProvider } from "#shared/bunny/db.ts";
 import {
   completeDatabaseKeyRotation,
   startDatabaseKeyRotation,

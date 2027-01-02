@@ -12,7 +12,7 @@ import {
   withClaimDir,
   withTestClaim,
   writeClaim,
-} from "#test/scripts/stale-claim/helpers.ts";
+} from "./helpers.ts";
 
 describe("keeping a claim fresh while it is held", () => {
   it("touches the claim on time, so it never reads as walked away", async () => {

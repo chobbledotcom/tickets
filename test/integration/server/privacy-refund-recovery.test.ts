@@ -13,7 +13,7 @@ import {
 import { markRefundProviderConflict } from "#payment/refund-authority-choice.ts";
 import { readRefundAuthorityState } from "#payment/refund-authority-state.ts";
 import { refundRequestIdentityIndex } from "#payment/refund-request-identity.ts";
-import { sumupPaymentProvider } from "#shared/sumup-provider.ts";
+import { sumupPaymentProvider } from "#shared/sumup/provider.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectIncludesAll, expectStatus } from "#test-utils/assertions.ts";

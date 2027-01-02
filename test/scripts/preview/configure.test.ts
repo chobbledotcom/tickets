@@ -3,7 +3,7 @@ import { describe, it } from "@std/testing/bdd";
 import { configureSite, type SitePlan } from "#scripts/preview/configure.ts";
 import { createSiteClient } from "#scripts/preview/site-client.ts";
 import type { Pace } from "#scripts/preview/steps.ts";
-import { notActivatedPageMeta } from "#shared/update-page-markers.ts";
+import { notActivatedPageMeta } from "#shared/update/page-markers.ts";
 import {
   type FakeSiteOptions,
   fakeSite,

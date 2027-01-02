@@ -10,7 +10,7 @@ import { it } from "@std/testing/bdd";
 import { KIND } from "#accounting/kinds.ts";
 import { postTransfers } from "#accounting/store.ts";
 import { assignListingsToGroup } from "#db/groups/membership/package-writes.ts";
-import { formatSignedCurrency } from "#shared/currency.ts";
+import { formatSignedCurrency } from "#shared/currency/index.ts";
 import { account } from "#shared/ledger/account.ts";
 import { ledgerPageHtml } from "#test/integration/server/ledger/helpers.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";

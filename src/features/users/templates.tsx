@@ -4,7 +4,6 @@
  */
 
 import { t } from "#i18n";
-import type { FlashFields } from "#shared/flash-fields.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { recordDeletePage } from "#templates/admin/delete-page.tsx";
@@ -17,7 +16,7 @@ import { linkCell } from "#templates/components/link-cell.tsx";
 import { NewResourceForm } from "#templates/components/new-resource-form.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { getInviteUserForm } from "#templates/fields/admin.ts";
-import type { AdminLevel, AdminSession, LogisticsAgent } from "#types";
+import type { AdminLevel, LogisticsAgent } from "#types";
 
 /** Displayable user info (decrypted) */
 export interface DisplayUser {
@@ -92,13 +91,13 @@ const usersTable = defineTable<DisplayUser>([
   },
 ]);
 
-export type UsersPageOpts = FlashFields & {
+export type UsersPageOpts = {
+  error?: string | undefined;
   inviteLink: string;
 };
 
 export const adminUsersPage = (
   users: DisplayUser[],
-  session: AdminSession,
   opts: UsersPageOpts,
 ): string =>
   renderAdminPageSpec({
@@ -117,10 +116,9 @@ export const adminUsersPage = (
         {renderTable(usersTable, users)}
       </>
     ),
-    flash: opts,
+    flash: { error: opts.error },
     guide: true,
     route: "users",
-    session,
     title: t("terms.users"),
   });
 
@@ -135,11 +133,7 @@ export const adminUserDeletePage = recordDeletePage("userDelete", {
 /**
  * Admin invite user page
  */
-export const adminUserNewPage = (
-  session: AdminSession,
-  agents: LogisticsAgent[] | null,
-  error?: string,
-): string =>
+export const adminUserNewPage = (agents: LogisticsAgent[] | null): string =>
   renderAdminPageSpec({
     body: (
       <NewResourceForm
@@ -154,9 +148,7 @@ export const adminUserNewPage = (
         )}
       </NewResourceForm>
     ),
-    flash: { error },
     route: "userNew",
-    session,
     title: t("users.invite.title"),
   });
 

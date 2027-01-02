@@ -7,7 +7,7 @@
 
 import type { AttendeeBalanceState } from "#db/attendees/balance.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { adminPath } from "#shared/admin-surface.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 
 /** Where the create-invoice page is for one booking. */

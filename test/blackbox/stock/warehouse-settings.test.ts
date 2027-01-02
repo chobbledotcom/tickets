@@ -15,7 +15,10 @@ import { inProcess } from "#test/blackbox/driver.ts";
 import { listRows } from "#test/blackbox/record-pages.ts";
 import { openApi } from "#test/blackbox/seed.ts";
 import { formToken, loggedIn } from "#test/blackbox/settings.ts";
-import { placeHold, releaseHold } from "#test/blackbox/stock/holds.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { createTestManagerSession } from "#test-utils/session.ts";
+import { placeHold, releaseHold } from "./holds.ts";
 import {
   addBulkItem,
   addItem,
@@ -25,10 +28,7 @@ import {
   PATH,
   savedItem,
   stockRoom,
-} from "#test/blackbox/stock/items.ts";
-import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { createTestManagerSession } from "#test-utils/session.ts";
+} from "./items.ts";
 
 describeWithEnv("blackbox > warehouse settings", { db: true }, () => {
   it("finds each hold on the list and label sheet without hiding physical damage", async () => {

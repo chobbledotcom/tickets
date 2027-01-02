@@ -1,6 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { refundProviderFor } from "#test/specs/steps/refund-safety/common.ts";
 import { scenarioBrowser } from "#test/specs/support/browser.ts";
 import {
   refundSafety,
@@ -15,6 +14,7 @@ import {
 } from "#test-utils/payment-state.ts";
 import { usableInputsOfKind } from "#test-utils/test-browser/forms.ts";
 import { pageRoot } from "#test-utils/test-browser/page.ts";
+import { refundProviderFor } from "./common.ts";
 
 Given(
   "Stripe says a failed refund returned {float} to {word}",

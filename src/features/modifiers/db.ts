@@ -41,7 +41,7 @@ import {
 } from "#db/sql.ts";
 import { update } from "#db/write.ts";
 import { map } from "#fp";
-import { groupToMapForKeys } from "#shared/fp-records.ts";
+import { groupToMapForKeys } from "#shared/fp/records.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { Modifier } from "#types";
 import type {
@@ -130,9 +130,12 @@ export const bookingModifierRows = () =>
     map(withRevenue),
   );
 
-/** Get all modifiers, decrypted, ordered by id. */
-export const getAllModifiers = (): Promise<Modifier[]> =>
-  queryModifiersWhere([]);
+/** All modifiers as a page part, decrypted, ordered by id. */
+export const allModifiersPart = () =>
+  projectPageRows(
+    typedSql<RowsStatement<StoredModifier>>(modifierSelect([])),
+    map(withRevenue),
+  );
 
 /** Get the active modifiers, decrypted, ordered by id. An optional transaction
  * reads the same rows through it, so a reachability guard inside a write

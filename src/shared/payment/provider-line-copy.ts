@@ -1,8 +1,8 @@
 // effects: pure
 import { t } from "#i18n";
 import { countedText } from "#shared/count-text.ts";
-import type { CheckoutItem } from "#shared/payments.ts";
 import { monthsPerUnitOf } from "#shared/purchase-unit.ts";
+import type { CheckoutItem } from "./index.ts";
 
 /** The name and one-unit description a provider checkout shows a priced line
  *  as. A line that counts months states the PER-UNIT term. The provider's

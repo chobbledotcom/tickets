@@ -9,7 +9,6 @@ import type {
 } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
-import type { AdminSession } from "#types";
 import { AdminSaveForm } from "./admin-form.tsx";
 import { linkCell } from "./link-cell.tsx";
 import { renderTable } from "./table.tsx";
@@ -130,8 +129,6 @@ export const reorderableListPage = <T,>(
   opts: ReorderRows<T> & {
     title: string;
     route: AdminDestinationId;
-    session: AdminSession;
-    error: string | undefined;
     columns: readonly TableColumn<T>[];
   },
 ): string =>
@@ -142,9 +139,7 @@ export const reorderableListPage = <T,>(
       opts.reorder,
       opts.columns,
     ),
-    flash: { error: opts.error },
     guide: true,
     route: opts.route,
-    session: opts.session,
     title: opts.title,
   });

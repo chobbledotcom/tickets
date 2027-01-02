@@ -14,7 +14,7 @@
 import type { InValue } from "@libsql/client";
 import { iterateUntil, requiredMapValue, unique } from "#fp";
 import { occurrencesIn } from "#fp-strings";
-import { refusalOf } from "#shared/fp-records.ts";
+import { refusalOf } from "#shared/fp/records.ts";
 import { objectMetadata } from "#shared/object-tag.ts";
 import { requireValue } from "#shared/required-value.ts";
 

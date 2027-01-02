@@ -22,15 +22,20 @@ import {
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
 import { identifierMismatchMessage } from "#features/admin/confirmation.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
-import { type AuthPolicy, type AuthSession, withAuth } from "#features/auth.ts";
-import { jsonResponse } from "#features/response.ts";
-import type { RouteHandlerFn, RouteParams } from "#features/router.ts";
+import {
+  type AuthPolicy,
+  type AuthSession,
+  withAuth,
+} from "#features/auth/index.ts";
+import { jsonResponse } from "#features/http/response.ts";
+import type { RouteHandlerFn, RouteParams } from "#features/http/router.ts";
 import { t } from "#i18n";
 import { camelCaseKeys, snakeCaseKeys } from "#shared/column-names.ts";
 import { apiBodyRoute, parseApiBody } from "#shared/rest/crud-parsers.ts";
 import { recordJsonPolicy } from "#shared/rest/record-api.ts";
 import type { RefusalWords } from "#shared/rest/record-command.ts";
 import { apiFailureResponse } from "#shared/rest/record-failure.ts";
+import { requireRequestSession } from "#shared/session/context.ts";
 import type {
   LinkFailure,
   LinkResult,
@@ -112,7 +117,7 @@ export const stockRowBodyRoute = <Schema extends v.GenericSchema>(
 ): RouteHandlerFn => {
   const missing = () => apiFailureResponse(spec.label, { kind: "not-found" });
   return (request, params) =>
-    withAuth(request, spec.policy, async (session, body) => {
+    withAuth(request, spec.policy, async (body) => {
       const id = params[spec.idParam] as number;
       const parsed = parseApiBody(spec.schema, body);
       if (!parsed.ok) {
@@ -120,7 +125,7 @@ export const stockRowBodyRoute = <Schema extends v.GenericSchema>(
           ? apiErrorResponse(parsed.error)
           : missing();
       }
-      return await run(id, parsed.value, params, session);
+      return await run(id, parsed.value, params, requireRequestSession());
     });
 };
 

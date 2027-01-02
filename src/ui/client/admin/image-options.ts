@@ -7,7 +7,7 @@
  */
 
 import * as v from "valibot";
-import { stateCell } from "#shared/fp-cells.ts";
+import { stateCell } from "#shared/fp/cells.ts";
 import {
   IMAGE_LIBRARY_CHANGED,
   type ImageOption,

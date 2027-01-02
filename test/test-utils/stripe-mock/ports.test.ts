@@ -10,7 +10,7 @@ import {
   withFreshPortWhileTaken,
   withRetriedBindPort,
   withUnusedPort,
-} from "#test-utils/stripe-mock/ports.ts";
+} from "./ports.ts";
 
 /** Stands in for a mock that started, which is what a taken port looks like. */
 const startedMock = () =>

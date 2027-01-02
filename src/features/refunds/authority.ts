@@ -4,7 +4,7 @@ import type {
   ProviderRefundResult,
   RefundAuthorityReceipt,
   requestProviderRefund,
-} from "#shared/provider-refunds.ts";
+} from "#shared/provider-refunds/index.ts";
 import type { RefundLedgerResult } from "#shared/refund-ledger/result.ts";
 import type { ReadyRefundReference } from "./readiness.ts";
 

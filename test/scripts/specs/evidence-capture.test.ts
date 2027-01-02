@@ -5,12 +5,12 @@ import { isAllowedEvidenceRequest } from "#scripts/specs/evidence/browser.ts";
 import { defineEvidenceCapture } from "#scripts/specs/evidence/capture-flow.ts";
 import type { EvidenceCaptureDeclaration } from "#scripts/specs/evidence/schema.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { validFeature } from "#test/scripts/specs/profile-fixture.ts";
 import {
   compileEvidenceFeature,
   PAYMENT_RESULT_CAPTURE,
   PAYMENT_RESULT_PAGE,
 } from "./evidence-fixture.ts";
+import { validFeature } from "./profile-fixture.ts";
 
 interface CaptureCalls {
   attachments: Array<{

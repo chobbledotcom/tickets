@@ -7,15 +7,23 @@ import {
   LogisticsAgentsPanel,
   logisticsAgentDeletePage,
 } from "#features/logistics/templates.tsx";
+import { withAdminSurface } from "#shared/admin-surface/context.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  testAdminSurface,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { withEnv } from "#test-utils/env.ts";
 import type { LogisticsAgent } from "#types";
+
+const OWNER_SURFACE = testAdminSurface("owner");
+const renderAgentsPanel = (
+  agents: LogisticsAgent[],
+  surface = OWNER_SURFACE,
+): string =>
+  withAdminSurface(surface, () => String(LogisticsAgentsPanel({ agents })));
 
 const agent: LogisticsAgent = { id: 7, name: "Van 1" };
 
@@ -102,7 +110,7 @@ describe("logistics agent delete and new pages", () => {
   beforeAll(setupAdminPageTest);
 
   it("confirms the agent by name with a plain submit button", () => {
-    const html = logisticsAgentDeletePage(agent, OWNER_SESSION);
+    const html = withOwnerRole(() => logisticsAgentDeletePage(agent));
     expectIncludesAll(html, [
       'action="/admin/logistics/7/delete"',
       "delete the logistics agent <strong>Van 1</strong>?",
@@ -114,7 +122,7 @@ describe("logistics agent delete and new pages", () => {
   });
 
   it("renders the add-agent form posting to the logistics base path", () => {
-    const html = String(LogisticsAgentsPanel({ agents: [] }));
+    const html = renderAgentsPanel([]);
     expectIncludesAll(html, [
       "Add logistics agent",
       "Create agent",
@@ -134,7 +142,7 @@ describeWithEnv(
     });
 
     it("renders agent management with the table and create form", () => {
-      const html = String(LogisticsAgentsPanel({ agents: [agent] }));
+      const html = renderAgentsPanel([agent]);
 
       assert(!html.includes('action="/admin/logistics/has-logistics"'));
       assert(!html.includes('name="hasLogistics"'));
@@ -152,7 +160,7 @@ describeWithEnv(
     });
 
     it("shows the empty-state placeholder with no agents", () => {
-      const html = String(LogisticsAgentsPanel({ agents: [] }));
+      const html = renderAgentsPanel([]);
 
       expectIncludesAll(html, ["Logistics agents", "No logistics agents yet."]);
       // No agent rows are rendered.
@@ -160,8 +168,10 @@ describeWithEnv(
     });
 
     it("shows no create form in read-only mode", () => {
-      using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
-      const html = String(LogisticsAgentsPanel({ agents: [] }));
+      const html = renderAgentsPanel(
+        [],
+        testAdminSurface("owner", { mode: "read-only" }),
+      );
 
       expectIncludesAll(html, ["Logistics agents", "No logistics agents yet."]);
       assert(!html.includes('action="/admin/logistics"'));

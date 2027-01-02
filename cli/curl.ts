@@ -2,7 +2,7 @@ import type {
   AdminApiRequest,
   AdminApiResponse,
   AdminApiTransport,
-} from "#shared/admin-api-client.ts";
+} from "#shared/admin-api/client.ts";
 import type { CliConfig } from "./config.ts";
 import { CliError } from "./errors.ts";
 

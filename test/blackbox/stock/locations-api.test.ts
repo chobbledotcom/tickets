@@ -6,6 +6,11 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { withDbFault } from "#test-utils/db-fault.ts";
+import { emptyResultSet } from "#test-utils/db-helpers/result-set.ts";
+import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
+import { withVirtualBackoff } from "#test-utils/virtual-time.ts";
 import {
   addLocation,
   answersOf,
@@ -25,12 +30,7 @@ import {
   savedRow,
   type Wanted,
   warehouseWith,
-} from "#test/blackbox/stock/locations.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { withDbFault } from "#test-utils/db-fault.ts";
-import { emptyResultSet } from "#test-utils/db-helpers/result-set.ts";
-import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
-import { withVirtualBackoff } from "#test-utils/virtual-time.ts";
+} from "./locations.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 /** A site, a zone in it, a rack in the zone, and a second site with a zone

@@ -1,5 +1,4 @@
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
 
 /**
  * Admin dashboard route
@@ -44,51 +43,42 @@ import {
   filterByAttributes,
   selectedAttributeFiltersFromRequest,
 } from "#features/attributes/filter.ts";
-import { formPost, withSession } from "#features/auth.ts";
-import { flashForPage } from "#features/flash-for-page.ts";
+import { withSession } from "#features/auth/index.ts";
 import { groupMembersPart } from "#features/groups/filter.ts";
 import { activeHolidaysPart } from "#features/holidays/db.ts";
-import { generateListingsCsv } from "#features/listings/csv.ts";
 import {
   htmlResponse,
   redirect,
   redirectResponse,
-} from "#features/response.ts";
-import {
-  authPageAt,
-  formPolicyAt,
-  pageGuardRun,
-} from "#features/route-gates.ts";
+} from "#features/http/response.ts";
+import { guardedDestinationRoutes } from "#features/http/route-gates.ts";
+import { generateListingsCsv } from "#features/listings/csv.ts";
 import { upcomingServicingPart } from "#features/servicing/db.ts";
 import { mapNotNullish } from "#fp";
 import { t } from "#i18n";
-import { adminLandingPath } from "#shared/admin-pages.ts";
-import { getFlash } from "#shared/flash-context.ts";
-import { groupScopeOptions } from "#shared/ledger-scope.ts";
+import { adminLandingPath } from "#shared/admin/pages.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
+import { signCsrfToken } from "#shared/csrf.ts";
+import { groupScopeOptions } from "#shared/ledger/scope.ts";
 import {
   filterListingsByType,
   groupIdFromRequest,
   listingTypeFromRequest,
-} from "#shared/listing-filter.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+} from "#shared/listings/filter.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { groupMemberIds, sortListings } from "#shared/sort-listings.ts";
-import { todayInTz } from "#shared/timezone.ts";
+import { todayInTz } from "#shared/timezone/index.ts";
 import { adminGlobalActivityLogPage } from "#templates/admin/activity-log.tsx";
-import type { ListingAttributeFilterView } from "#templates/admin/listing-attribute-filters.ts";
-import type { AdminSession, ListingWithCount } from "#types";
+import type { ListingWithCount } from "#types";
+import type { ListingAttributeFilterView } from "./listing-attribute-filters.ts";
 import { adminDashboardPage, adminListingsPage } from "./templates.tsx";
 
 export const loginResponse = async (
   request: Request,
   status = 200,
 ): Promise<Response> => {
-  // success (for example, "Logged out") is rendered by the Layout backstop
-  // from context.
-  const flash = await flashForPage(request);
-  return htmlResponse(
-    adminLoginPage(flash.error, returnPathFromQuery(request)),
-    status,
-  );
+  await signCsrfToken();
+  return htmlResponse(adminLoginPage(returnPathFromQuery(request)), status);
 };
 
 const NEWEST_ATTENDEES_LIMIT = 10;
@@ -125,12 +115,9 @@ const dashboardListingParts = (listingIds: IdFilter) => ({
   listings: allListingsPart(),
 });
 
-const fullDashboard = async (
-  session: AdminSession,
-  request: Request,
-): Promise<Response> => {
-  const { error: imageError, success: successMessage } = getFlash();
-  const privateKey = await requireRequestPrivateKey();
+const fullDashboard = async (request: Request): Promise<Response> => {
+  // Verify the session can unwrap the private key even with zero attendees.
+  await requireRequestPrivateKey();
   const features = settingsRead.features;
   const { attributes, holidays, listings, newest, pending, upcoming } =
     await readPage({
@@ -139,7 +126,7 @@ const fullDashboard = async (
       pending: pendingNotificationsPart(),
       upcoming: whenPart(
         features.servicing,
-        () => upcomingServicingPart(privateKey, todayInTz(settings.timezone)),
+        () => upcomingServicingPart(todayInTz(settings.timezone)),
         [],
       ),
     });
@@ -152,10 +139,7 @@ const fullDashboard = async (
   return htmlResponse(
     adminDashboardPage(
       sortedListings,
-      session,
-      imageError,
-      await decryptAttendees(newest, privateKey),
-      successMessage,
+      await decryptAttendees(newest),
       getActiveListingStats(sortedListings),
       settings.listingColumnLayout,
       listingTypeFromRequest(request),
@@ -164,7 +148,7 @@ const fullDashboard = async (
       listingAttributeFilterContext(request, activeIds, attributes),
       // The welcome steps are the owner's alone. Managers share the page
       // without them.
-      session.adminLevel === "owner" && settings.welcomeEnabled,
+      currentAdminSurface().adminLevel === "owner" && settings.welcomeEnabled,
       pending,
     ),
   );
@@ -181,7 +165,7 @@ const handleAdminGet = (request: Request): Promise<Response> =>
       if (adminLandingPath(session.adminLevel) !== "/admin") {
         return redirectResponse(adminLandingPath(session.adminLevel));
       }
-      return fullDashboard(session, request);
+      return fullDashboard(request);
     },
     () => loginResponse(request),
   );
@@ -232,86 +216,93 @@ const listingIndex = async (
 /** Editors land on this page, so it is gated to content roles (staff +
  * editor). The template renders role-aware columns and links, so editors see
  * no financials or forbidden detail links. */
-const handleAdminListingsGet: TypedRouteHandler<"GET /admin/listings"> =
-  authPageAt("/admin/listings")(async (session, request) => {
-    const { attributeContext, groupId, groups, shownListings, unbookableIds } =
-      await listingIndex(request, true);
-    return adminListingsPage(
-      shownListings,
-      session,
-      session.adminLevel === "editor"
-        ? undefined
-        : settings.listingColumnLayout,
-      attributeContext,
-      unbookableIds,
-      { activeGroupId: groupId, groups },
-    );
-  });
+const renderAdminListings = async (request: Request): Promise<string> => {
+  const { attributeContext, groupId, groups, shownListings, unbookableIds } =
+    await listingIndex(request, true);
+  return adminListingsPage(
+    shownListings,
+    currentAdminSurface().adminLevel === "editor"
+      ? undefined
+      : settings.listingColumnLayout,
+    attributeContext,
+    unbookableIds,
+    { activeGroupId: groupId, groups },
+  );
+};
 
 /** Exports every listing, filtered by the same ?type= category and attribute
  * filters the listings views use. The attribute filter context loads from the
  * full listing set, before the type filter narrows it. An attribute that only
  * exists on a different listing type is then still recognised by
  * selectedAttributeFiltersFromRequest rather than silently dropped. */
-const handleListingsCsvExport: TypedRouteHandler<"GET /admin/listings/csv"> = (
-  request,
-) =>
-  pageGuardRun("/admin/listings/csv", request, async () => {
-    const type = listingTypeFromRequest(request);
-    const suffix = type === "all" ? "" : `_${type}`;
-    const label = `Listings CSV exported${type === "all" ? "" : ` (type: ${type})`}`;
-    const hasGroup = new URL(request.url).searchParams.has("group");
-    const {
-      attributeContext: { activeAttributeFilters, attributesByListing },
-      groupId,
-      names: groupNames,
-      shownListings: inGroupListings,
-    } = await listingIndex(
-      request,
-      false,
-      hasGroup ? undefined : await activityStatement({ message: label }),
-    );
-    const filteredListings = filterByAttributes(
-      activeAttributeFilters,
-      attributesByListing,
-    )(filterListingsByType(type)(inGroupListings));
-    const csv = generateListingsCsv(filteredListings, settings.timezone);
-    if (groupId !== null) {
-      await logActivity(`${label} (group: ${groupNames.get(groupId)})`);
-    } else if (hasGroup) {
-      await logActivity(label);
-    }
-    return csvResponse(csv, `listings${suffix}.csv`);
-  });
+const exportListingsCsv = async (request: Request): Promise<Response> => {
+  const type = listingTypeFromRequest(request);
+  const suffix = type === "all" ? "" : `_${type}`;
+  const label = `Listings CSV exported${type === "all" ? "" : ` (type: ${type})`}`;
+  const hasGroup = new URL(request.url).searchParams.has("group");
+  const {
+    attributeContext: { activeAttributeFilters, attributesByListing },
+    groupId,
+    names: groupNames,
+    shownListings: inGroupListings,
+  } = await listingIndex(
+    request,
+    false,
+    hasGroup ? undefined : await activityStatement({ message: label }),
+  );
+  const filteredListings = filterByAttributes(
+    activeAttributeFilters,
+    attributesByListing,
+  )(filterListingsByType(type)(inGroupListings));
+  const csv = generateListingsCsv(filteredListings, settings.timezone);
+  if (groupId !== null) {
+    await logActivity(`${label} (group: ${groupNames.get(groupId)})`);
+  } else if (hasGroup) {
+    await logActivity(label);
+  }
+  return csvResponse(csv, `listings${suffix}.csv`);
+};
 
 const LOG_DISPLAY_LIMIT = 200;
 
-const handleAdminLog: TypedRouteHandler<"GET /admin/log"> = authPageAt(
-  "/admin/log",
-)(async (session) => {
+const renderAdminLog = async (): Promise<string> => {
   const { activity, attendeeIds, listingIds } =
     globalActivityReads(LOG_DISPLAY_LIMIT);
   const { activity: log, ...refs } = await readPage({
     activity,
     ...attendeeAndListingParts(attendeeIds, listingIds),
   });
-  return adminGlobalActivityLogPage(log.entries, log.hasNext, session, refs);
-});
+  return adminGlobalActivityLogPage(log.entries, log.hasNext, refs);
+};
 
 /** The owner chose "Got it": store the welcome flag as off for the site, so no
  *  later login shows the message again. Owner-only, with the form CSRF check
- *  in `formPost`. */
-const handleWelcomeDismiss = formPost(formPolicyAt("/admin/welcome/dismiss"))(
-  async () => {
-    await settings.update.welcomeEnabled(false);
-    return redirect("/admin", t("admin.dashboard.welcome.dismissed"), true);
-  },
-);
+ *  in `formGuard`. */
+const dismissWelcome = async (): Promise<Response> => {
+  await settings.update.welcomeEnabled(false);
+  return redirect("/admin", t("admin.dashboard.welcome.dismissed"), true);
+};
 
 export const adminHandlers = defineAdminRoutes({
   "GET /admin": handleAdminGet,
-  "GET /admin/listings": handleAdminListingsGet,
-  "GET /admin/listings/csv": handleListingsCsvExport,
-  "GET /admin/log": handleAdminLog,
-  "POST /admin/welcome/dismiss": handleWelcomeDismiss,
+  ...guardedDestinationRoutes({
+    listings: {
+      get: ({ page }) => page(renderAdminListings),
+    },
+    listingsCsv: {
+      get:
+        ({ pageGuard }) =>
+        (request) =>
+          pageGuard(request, () => exportListingsCsv(request)),
+    },
+    log: {
+      get: ({ page }) => page(renderAdminLog),
+    },
+    welcomeDismiss: {
+      post:
+        ({ formGuard }) =>
+        (request) =>
+          formGuard(request, dismissWelcome),
+    },
+  }),
 });

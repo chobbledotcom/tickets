@@ -6,7 +6,7 @@ import {
 } from "#features/guide/components.tsx";
 import { paymentsSections } from "#features/guide/payments.tsx";
 import { t } from "#i18n";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { MAX_DURATION_DAYS } from "#types";
 

@@ -14,16 +14,17 @@ import {
   useTransaction,
 } from "#db/client.ts";
 import {
+  type PagePart,
   pageIds,
   pageRows,
   primaryPageRows,
+  projectPageRows,
   projectPart,
 } from "#db/fill-together.ts";
 import { defineItemLinkTable, itemLinksOfOwner } from "#db/item-link-table.ts";
 import { defineOrderedCollection } from "#db/ordered-collection.ts";
 import { columnsNamed, pickedColumns } from "#db/picked-columns.ts";
-import { readOneRow, readRows } from "#db/read.ts";
-
+import { readRows } from "#db/read.ts";
 import {
   allRowsByIdQuery,
   allRowsNewestFirst,
@@ -31,7 +32,6 @@ import {
   records,
   rowValuesOf,
 } from "#db/record-table.ts";
-import { type ReadByIds, readForIds } from "#db/rows-for-ids.ts";
 import {
   among,
   and,
@@ -191,14 +191,13 @@ export const imageColumns = (
   };
 };
 
-export const getListingImage = async (listingId: number) => {
-  const image = await readOneRow(
+export const listingImagePart = (listingId: number) =>
+  projectPageRows(
     imagesOfItem(itemLinkTargets.of("listing")(listingId))
       .limit(1)
       .select((use) => imageFileColumns(use.image)),
+    ([image]) => imageColumns(image),
   );
-  return imageColumns(image);
-};
 
 const itemImagesWith =
   <Fields extends Selection>(
@@ -242,19 +241,20 @@ const openGroupImage = async (row: SealedItemImages & { id: number }) =>
   [row.id, await openItemImages(row, `group ${row.id}`)] as const;
 
 /** Read only the first picture of each group, in the operator's image order. */
-export const getGroupCardImages: ReadByIds<ItemImageColumns> = async (ids) => {
-  const rows = await readForIds(ids, () =>
-    readRows(
+export const groupCardImagesPart = (
+  ids: IdFilter,
+): PagePart<Map<number, ItemImageColumns>> =>
+  projectPageRows(
+    queryWhenIds(ids, () =>
       from(tables.groups)
-        .where((group) => among(group.id, ids))
+        .where((group) => idAmong(group.id, ids))
         .select((group) => ({
           id: group.id,
           ...itemImageValues("group", group.id),
         })),
     ),
+    async (rows) => new Map(await mapParallel(openGroupImage)(rows)),
   );
-  return new Map(await mapParallel(openGroupImage)(rows));
-};
 
 /** The columns of one link between an image and a record. */
 const imageUseColumns = columnsNamed([

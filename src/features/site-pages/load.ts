@@ -5,10 +5,11 @@
  * of the pure {@link buildForest} core.
  */
 
+import { readPage } from "#db/fill-together.ts";
 import type { SitePageItem, SitePageNavRow } from "#types";
 import { buildForest } from "./core.ts";
-import { sitePages } from "./db.ts";
-import { getAllPageItems } from "./items-db.ts";
+import { sitePagesNavPart } from "./db.ts";
+import { allPageItemsPart } from "./items-db.ts";
 import type { Forest } from "./types.ts";
 
 /** Load the nav rows + item edges once and fold them into the page forest,
@@ -18,9 +19,9 @@ export const loadPageForest = async (): Promise<{
   navRows: SitePageNavRow[];
   items: SitePageItem[];
 }> => {
-  const [navRows, items] = await Promise.all([
-    sitePages.getAll(),
-    getAllPageItems(),
-  ]);
+  const { items, navRows } = await readPage({
+    items: allPageItemsPart(),
+    navRows: sitePagesNavPart(),
+  });
   return { forest: buildForest(navRows, items), items, navRows };
 };

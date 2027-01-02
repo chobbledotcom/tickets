@@ -15,7 +15,7 @@ import { type InternalsContext, internalImports } from "./rules.ts";
 const MODELS = "scripts/verify-models";
 const CAPACITY = "test/shared/db/attendees/capacity";
 const STOCK = "test/shared/db/stock";
-const SUBSCRIPTIONS = "test/shared/subscriptions";
+const SUBSCRIPTIONS = "test/features/subscriptions";
 
 /** A source has one destination. Several sources can share a destination. */
 const DESTINATIONS = {

@@ -19,7 +19,7 @@ import {
   recordContacts,
 } from "#db/contact-preferences.ts";
 import { composeTemplatesPart } from "#db/email-templates.ts";
-import { readPage } from "#db/fill-together.ts";
+import { readWhenPresent } from "#db/fill-together.ts";
 import { imageUrlsFor, mergePageImageUrls } from "#db/image-urls.ts";
 import { settings } from "#db/settings.ts";
 import {
@@ -27,8 +27,12 @@ import {
   htmlResponse,
   notFoundResponse,
   redirectResponse,
-} from "#features/response.ts";
-import { authResponsePageRoute, gatedPostAt } from "#features/route-gates.ts";
+} from "#features/http/response.ts";
+import {
+  authResponsePageRoute,
+  gatedPostAt,
+} from "#features/http/route-gates.ts";
+import { getSearchParams } from "#features/http/url.ts";
 import { t } from "#i18n";
 import {
   composeSummaryPart,
@@ -44,16 +48,16 @@ import type { BulkEmailTarget } from "#shared/bulk-email-targets/types.ts";
 import { CRYPTO_CONCURRENCY, mapConcurrent } from "#shared/concurrency.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { sendBulkEmails } from "#shared/email/bulk.ts";
+import { type EmailConfig, getEmailConfig } from "#shared/email/index.ts";
 import { EMAIL_PROVIDER_LABELS } from "#shared/email/providers.ts";
-import { type EmailConfig, getEmailConfig } from "#shared/email.ts";
 import {
   absoluteImageUrls,
   resolveImageReferences,
 } from "#shared/images/resolve-references.ts";
-import { renderMarkdown } from "#shared/markdown.ts";
+import { renderMarkdown } from "#shared/markdown/index.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { fail, ok } from "#shared/response.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { fail, ok } from "#shared/response/index.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import {
   buildBulkPayload,
@@ -128,30 +132,24 @@ const getBulkAvailability = (): BulkAvailability => {
       };
 };
 
-/** Recipients + the private key used + the owner's bulk-send availability. */
+/** Recipients + the owner's bulk-send availability. */
 const loadSendContext = async (
   target: BulkEmailTarget,
-): Promise<
-  { privateKey: CryptoKey; recipients: string[] } & BulkAvailability
-> => {
-  const privateKey = await requireRequestPrivateKey();
-  return {
-    privateKey,
-    recipients: await resolveRecipientEmails(target, privateKey),
-    ...getBulkAvailability(),
-  };
-};
+): Promise<{ recipients: string[] } & BulkAvailability> => ({
+  recipients: await resolveRecipientEmails(target),
+  ...getBulkAvailability(),
+});
 
 /** Hash a list of recipient emails with bounded concurrency. */
 const hashAll = mapConcurrent(CRYPTO_CONCURRENCY, hashEmail);
 
-/** Decrypt and parse the saved draft using the owner's private key. */
-const parseSavedDraft = async (
-  privateKey: CryptoKey,
-): Promise<ReturnType<typeof parseDraft>> => {
+/** Decrypt and parse the saved draft using the request private key. */
+const parseSavedDraft = async (): Promise<ReturnType<typeof parseDraft>> => {
   const raw = settings.bulkEmailDraft;
   if (!raw) return null;
-  return parseDraft(await decryptWithOwnerKey(raw, privateKey));
+  return parseDraft(
+    await decryptWithOwnerKey(raw, await requireRequestPrivateKey()),
+  );
 };
 
 const saveDraft = async (
@@ -180,58 +178,52 @@ const partitionRecipients = async (
 
 /** The flash itself is rendered by the targeted form or the Layout backstop,
  * not threaded here. */
-const composeGetRoute = authResponsePageRoute(COMPOSE_PATH)(
-  async (session, request) => {
-    const params = new URL(request.url).searchParams;
-    const target = await targetFromQuery(params);
-    if (!target) return notFoundResponse();
-    const privateKey = await requireRequestPrivateKey();
-    const templateParam = params.get("template");
-    const selectedTemplateId = templateParam
-      ? parsePositiveInt(templateParam)
-      : null;
-    const { openTemplates, summary } = await readPage({
-      openTemplates: composeTemplatesPart(selectedTemplateId),
-      summary: await composeSummaryPart(target, privateKey),
-    });
-    if (!summary) return notFoundResponse();
-    const { canBulkSend, disabledReason } = getBulkAvailability();
-    const [templates, savedDraft] = await Promise.all([
-      openTemplates(),
-      parseSavedDraft(privateKey),
-    ]);
-    const selectedTemplate = templates.find(
-      ({ id }) => id === selectedTemplateId,
-    );
-    const draft = selectedTemplate
-      ? {
-          body: requireValue(
-            selectedTemplate.body,
-            "Missing selected template body",
-          ),
-          marketing: savedDraft?.marketing ?? false,
-          subject: selectedTemplate.subject,
-          target,
-        }
-      : savedDraft;
+const composeGetRoute = authResponsePageRoute(COMPOSE_PATH)(async (request) => {
+  const params = getSearchParams(request);
+  const target = await targetFromQuery(params);
+  if (!target) return notFoundResponse();
+  const templateParam = params.get("template");
+  const selectedTemplateId = templateParam
+    ? parsePositiveInt(templateParam)
+    : null;
+  const loaded = await readWhenPresent(await composeSummaryPart(target), {
+    templates: composeTemplatesPart(selectedTemplateId),
+  });
+  if (!loaded) return notFoundResponse();
+  const { primary: summary, templates } = loaded;
+  const { canBulkSend, disabledReason } = getBulkAvailability();
+  const savedDraft = await parseSavedDraft();
+  const selectedTemplate = templates.find(
+    ({ id }) => id === selectedTemplateId,
+  );
+  const draft = selectedTemplate
+    ? {
+        body: requireValue(
+          selectedTemplate.body,
+          "Missing selected template body",
+        ),
+        marketing: savedDraft?.marketing ?? false,
+        subject: selectedTemplate.subject,
+        target,
+      }
+    : savedDraft;
 
-    return htmlResponse(
-      bulkEmailComposePage(session, {
-        canBulkSend,
-        control: targetComposeControl(target),
-        copy: targetComposeCopy(target),
-        disabledReason,
-        draft,
-        recipientCount: summary.attendeeCount,
-        selectedTemplateId,
-        single: targetIsSingleRecipient(target),
-        targetLabel: summary.targetLabel,
-        templateLinkBase: `${COMPOSE_PATH}${targetQuery(target)}`,
-        templates,
-      }),
-    );
-  },
-);
+  return htmlResponse(
+    bulkEmailComposePage({
+      canBulkSend,
+      control: targetComposeControl(target),
+      copy: targetComposeCopy(target),
+      disabledReason,
+      draft,
+      recipientCount: summary.attendeeCount,
+      selectedTemplateId,
+      single: targetIsSingleRecipient(target),
+      targetLabel: summary.targetLabel,
+      templateLinkBase: `${COMPOSE_PATH}${targetQuery(target)}`,
+      templates,
+    }),
+  );
+});
 
 /** POST /admin/emails/preview — validate, persist the draft, redirect to preview. */
 const handlePreviewPost = validatedEmailPost(
@@ -243,9 +235,8 @@ const handlePreviewPost = validatedEmailPost(
 );
 
 /** GET /admin/emails/preview — render the saved draft for confirmation. */
-const previewGetRoute = authResponsePageRoute(PREVIEW_PATH)(async (session) => {
-  const privateKey = await requireRequestPrivateKey();
-  const draft = await parseSavedDraft(privateKey);
+const previewGetRoute = authResponsePageRoute(PREVIEW_PATH)(async () => {
+  const draft = await parseSavedDraft();
   if (!draft) return redirectResponse(COMPOSE_PATH);
   const { recipients, canBulkSend, disabledReason, config } =
     await loadSendContext(draft.target);
@@ -257,7 +248,7 @@ const previewGetRoute = authResponsePageRoute(PREVIEW_PATH)(async (session) => {
     draft.target,
     recipients,
   );
-  const counts = await getContactCounts(await hashAll(sendable), privateKey);
+  const counts = await getContactCounts(await hashAll(sendable));
   // The draft body can carry the editor's img#N references. The page slot
   // renders them for the preview. The mailto draft rewrites them with the
   // absolute table, because the owner's email app reads it away from the site.
@@ -268,7 +259,7 @@ const previewGetRoute = authResponsePageRoute(PREVIEW_PATH)(async (session) => {
     absoluteImageUrls(imageUrls, getEffectiveDomain()),
   );
   return htmlResponse(
-    bulkEmailPreviewPage(session, {
+    bulkEmailPreviewPage({
       audienceDescription,
       canBulkSend,
       contactSummary: contactFrequencySummary(counts),
@@ -291,14 +282,12 @@ const previewGetRoute = authResponsePageRoute(PREVIEW_PATH)(async (session) => {
 });
 
 /** POST /admin/emails/send — send the saved draft via the bulk provider. */
-const handleSendPost = gatedPostAt("emailSend")(async (_session, _form) => {
-  const draft = await parseSavedDraft(await requireRequestPrivateKey());
+const handleSendPost = gatedPostAt("emailSend")(async (_form) => {
+  const draft = await parseSavedDraft();
   if (!draft) {
     return errorRedirect(COMPOSE_PATH, t("bulk_email.no_draft"));
   }
-  const { privateKey, recipients, config } = await loadSendContext(
-    draft.target,
-  );
+  const { recipients, config } = await loadSendContext(draft.target);
   if (!config) {
     return errorRedirect(PREVIEW_PATH, t("bulk_email.no_provider"));
   }
@@ -335,7 +324,7 @@ const handleSendPost = gatedPostAt("emailSend")(async (_session, _form) => {
   await settings.update.bulkEmailDraft("");
   // Only the people the provider took were contacted, so only they belong
   // in the contact history. A later count cannot recover who really got it.
-  await recordContacts(await hashAll(result.taken), draft.subject, privateKey);
+  await recordContacts(await hashAll(result.taken), draft.subject);
   const providerSummary = summarizeProviderResponse(result.responses);
   const sent = result.taken.length;
   await logActivity(

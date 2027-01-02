@@ -5,7 +5,7 @@
 import { maxOf } from "@std/collections/max-of";
 import { pick } from "@std/collections/pick";
 import { lazyRef, partition, requiredMapValue, sumByKey, sumOf } from "#fp";
-import { addDays } from "#shared/dates.ts";
+import { addDays } from "#shared/dates/index.ts";
 import { firstOf } from "#shared/required-value.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 import type { StockHold } from "./holds.ts";

@@ -11,7 +11,6 @@ import { getRefundPaymentReferences } from "#db/payment-references.ts";
 import { loadRefundAuthorityByReference } from "#db/provider-refund-authority.ts";
 import { sql } from "#db/sql.ts";
 import { requiredMapValue } from "#fp";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   CLAIM_MIRROR,
@@ -30,6 +29,7 @@ import {
   finalizeProcessedPayment,
   taggedPaymentReference,
 } from "#test-utils/processed-payments.ts";
+import { withTestSession } from "#test-utils/session.ts";
 import { countDatabaseCalls } from "#test-utils/subrequest-budget.ts";
 
 type StoredAttendee = { pii_blob: string };
@@ -40,9 +40,8 @@ const loadedAttendee = async (
   const attendee = await requireOne<StoredAttendee>(
     sql`SELECT pii_blob FROM attendees WHERE id = ${attendeeId}`,
   );
-  const referenceSets = await getRefundPaymentReferences(
-    [{ currentPaymentId: "", id: attendeeId }],
-    await getTestPrivateKey(),
+  const referenceSets = await withTestSession(() =>
+    getRefundPaymentReferences([{ currentPaymentId: "", id: attendeeId }]),
   );
   return {
     attendeeId,

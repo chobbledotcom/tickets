@@ -6,7 +6,7 @@
 import * as v from "valibot";
 import { groupToMap, sortedNumbers } from "#fp";
 import { camelCaseKeys } from "#shared/column-names.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { reachableFrom } from "#shared/graph.ts";
 import { okResult, type Result } from "#shared/result.ts";
 import { parseSignedInt } from "#shared/validation/number.ts";
@@ -76,7 +76,7 @@ export const StockItemAccessoryRowSchema = v.object({
 });
 
 /** The body of a request that attaches an accessory to a parent item. */
-export const AttachAccessoryBodySchema = v.object({
+export const AttachAccessoryBodySchema = v.strictObject({
   accessory_item_id: PositiveWholeNumber,
   packed_inside_parent: v.optional(v.boolean(), false),
   quantity_required: AttachLinkQuantitySchema,
@@ -84,7 +84,7 @@ export const AttachAccessoryBodySchema = v.object({
 });
 
 /** The body of a request that updates the options of one kit link. */
-export const UpdateAccessoryBodySchema = v.object({
+export const UpdateAccessoryBodySchema = v.strictObject({
   packed_inside_parent: v.optional(v.boolean()),
   quantity_required: v.optional(StockLinkQuantitySchema),
   required_in_kit: v.optional(v.boolean()),

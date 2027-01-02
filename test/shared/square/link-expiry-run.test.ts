@@ -9,6 +9,7 @@ import { claimSquareLinkEnd } from "#db/square-link-ends.ts";
 import { squareApi } from "#shared/square/api.ts";
 import { SQUARE_LINK_EXPIRY_BATCH } from "#shared/square/limits.ts";
 import { runSquareLinkExpiry } from "#shared/square/link-expiry-run.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
 import {
   backdateAttempt,
   claimDueLink,
@@ -18,8 +19,7 @@ import {
   stageDue,
   storedRow,
   theAnswer,
-} from "#test/shared/square/link-end-helpers.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
+} from "./link-end-helpers.ts";
 
 describeWithEnv("square link expiry run", { db: true }, () => {
   it("a run ends due links by what Square answered", async () => {

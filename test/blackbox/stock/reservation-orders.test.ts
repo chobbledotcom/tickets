@@ -14,19 +14,6 @@ import {
 } from "#test/blackbox/record-pages.ts";
 import { addBooking, addListing } from "#test/blackbox/seed.ts";
 import { loggedIn, READ_ONLY_ENV } from "#test/blackbox/settings.ts";
-import { placeHold, releaseHold } from "#test/blackbox/stock/holds.ts";
-import {
-  addBulkItem,
-  bookTwoDates,
-  LIST,
-  stockRoom,
-} from "#test/blackbox/stock/items.ts";
-import {
-  cancelReservation,
-  reserve,
-  reserveForm,
-  unitBooking,
-} from "#test/blackbox/stock/reservations.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { cloneTestBookings } from "#test-utils/db-helpers/attendee-seeding.ts";
@@ -40,6 +27,14 @@ import {
   createTestManagerSession,
 } from "#test-utils/session.ts";
 import { pageRegion, pageText } from "#test-utils/test-browser/parsing.ts";
+import { placeHold, releaseHold } from "./holds.ts";
+import { addBulkItem, bookTwoDates, LIST, stockRoom } from "./items.ts";
+import {
+  cancelReservation,
+  reserve,
+  reserveForm,
+  unitBooking,
+} from "./reservations.ts";
 
 const warehouse = "/admin/features/warehouse";
 const heading = "Stock reservations";

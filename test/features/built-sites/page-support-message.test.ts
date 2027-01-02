@@ -6,7 +6,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { handleRequest } from "#routes";
-import { supportMessageApi } from "#shared/site-support-message.ts";
+import { supportMessageApi } from "#shared/site/support-message.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
 import { followRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";

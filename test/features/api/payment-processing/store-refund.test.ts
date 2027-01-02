@@ -23,7 +23,6 @@ import {
 } from "#features/api/payment-processing/store-refund.ts";
 import { requirePublicStatusId } from "#features/statuses/db.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createTestAttendee,
@@ -34,7 +33,7 @@ import { checkPaymentSeam } from "#test-utils/payment-seam.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
 import { withRefundLedgerFault } from "#test-utils/refund-ledger-fault.ts";
 import { refundCompletes, withRefundMock } from "#test-utils/refund-routes.ts";
-import { adminGet } from "#test-utils/session.ts";
+import { adminGet, withTestSession } from "#test-utils/session.ts";
 import { bookingIntent, paymentSession } from "./index/helpers.ts";
 import {
   crashedPlaceholderStore,
@@ -313,12 +312,11 @@ describeWithEnv("keeping a booking we could not honour", { db: true }, () => {
       if (attendee === undefined) throw new Error("placeholder was not stored");
 
       expect(
-        await getRefundPaymentReferencesForAttendee(
-          {
+        await withTestSession(() =>
+          getRefundPaymentReferencesForAttendee({
             currentPaymentId: `pi_${sessionId}`,
             id: attendee.id,
-          },
-          await getTestPrivateKey(),
+          }),
         ),
       ).toMatchObject({
         kind: "complete",

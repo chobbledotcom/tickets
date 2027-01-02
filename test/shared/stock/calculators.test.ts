@@ -17,7 +17,7 @@ import {
   stockCapacityLocation,
   stockKitLink,
   stockMeasureItem,
-} from "#test/shared/stock/stock-measure-fixtures.ts";
+} from "./stock-measure-fixtures.ts";
 
 const cube = (sideMm: number) => ({
   heightMm: sideMm,

@@ -6,8 +6,8 @@
 
 import { tables } from "#db/select/tables.ts";
 import { t } from "#i18n";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import { validateReservationAmount } from "#shared/reservation-amount.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
+import { validateReservationAmount } from "#shared/reservation/amount.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { DeleteVerdict, RecordShapeOf } from "#shared/rest/record.ts";
 import {
@@ -20,7 +20,7 @@ import {
   type AttendeeStatusSaveError,
   type AttendeeStatusWriteInput,
   attendeeStatusDeleteMessage,
-  attendeeStatuses,
+  attendeeStatusesPart,
   attendeeStatusPart,
   attendeeStatusSaveMessage,
   attendeeStatusWrites,
@@ -45,9 +45,9 @@ export const statusRecord = defineNamedRowRecord<
   RecordShapeOf<AttendeeStatus, AttendeeStatusWriteInput>
 >()({
   activityName: "Customer status",
+  allPart: attendeeStatusesPart,
   api: ADMIN_API_RESOURCES["attendee-statuses"],
   fields: STATUS_FIELDS,
-  getAll: attendeeStatuses.getAll,
   nameLabel: "statuses.name_label",
   onePart: attendeeStatusPart,
   rule: statusRule,

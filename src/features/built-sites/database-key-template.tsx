@@ -11,7 +11,6 @@ import {
   databaseKeyRotationAccess,
 } from "#shared/database-key-rotation.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
-import type { AdminSession } from "#types";
 import { ConfirmActionButton } from "./action-forms.tsx";
 import type { BuiltSite } from "./types.ts";
 
@@ -54,11 +53,9 @@ export const DatabaseKeySection = ({
  */
 export const DatabaseKeyRotationPage = ({
   finishUrl,
-  session,
   site,
 }: {
   finishUrl: string;
-  session: AdminSession;
   site: BuiltSite;
 }): string =>
   renderAdminPageSpec({
@@ -75,6 +72,5 @@ export const DatabaseKeyRotationPage = ({
       finishUrl,
     )}">`,
     route: "builtSites",
-    session,
     title: t("built_sites.database_key_rotating_title"),
   });

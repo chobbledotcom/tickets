@@ -10,7 +10,7 @@ import {
   stripePaidInvoice,
   stripeRefund,
   stripeSubscription,
-} from "#test-utils/stripe/payloads.ts";
+} from "./payloads.ts";
 
 const checkout = stripeCheckoutSession({
   id: "cs_1",

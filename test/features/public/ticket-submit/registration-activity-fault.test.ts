@@ -105,10 +105,6 @@ describeWithEnv(
       try {
         await expect(
           processParentApiBooking(
-            new Request("http://localhost/api/listings/x/book", {
-              headers: { host: "localhost" },
-              method: "POST",
-            }),
             parent,
             v.parse(ListingBookingBodySchema, {
               children: [{ quantity: 1, slug: child.slug }],

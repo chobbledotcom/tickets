@@ -24,7 +24,7 @@ import { wrapExecute, wrapTransactionOperations } from "#db/libsql-call.ts";
 import { isReadSql, sqlOf } from "#db/sql-text.ts";
 import { bracket, iterateUntil } from "#fp";
 import { makeCounter } from "#shared/counter.ts";
-import { stateCell } from "#shared/fp-cells.ts";
+import { stateCell } from "#shared/fp/cells.ts";
 import { proxyMembers } from "#shared/proxy-members.ts";
 import { withErrorHandler } from "#shared/result.ts";
 

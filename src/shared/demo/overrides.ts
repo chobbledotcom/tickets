@@ -4,7 +4,7 @@
  * that swap submitted values for samples when demo mode is on.
  */
 
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { isDemoMode } from "./mode.ts";
 import {
   DEMO_ADDRESSES,

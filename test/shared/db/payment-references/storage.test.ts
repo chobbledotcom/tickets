@@ -8,7 +8,6 @@ import {
 } from "#db/payment-references.ts";
 import { sql } from "#db/sql.ts";
 import type { UntaggedPaymentReference } from "#payment/provider-reference.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   bookAttendee,
@@ -21,6 +20,7 @@ import {
   refundReferencesFor,
   taggedPaymentReference,
 } from "#test-utils/processed-payments.ts";
+import { withTestSession } from "#test-utils/session.ts";
 
 const untagged = (reference: string): UntaggedPaymentReference => ({
   kind: "untagged",
@@ -56,9 +56,8 @@ const expectLegacyReferenceUnavailable = async (
   attendeeId: number,
   sessionId: string,
 ): Promise<void> => {
-  const references = await getRefundPaymentReferences(
-    [{ currentPaymentId: "", id: attendeeId }],
-    await getTestPrivateKey(),
+  const references = await withTestSession(() =>
+    getRefundPaymentReferences([{ currentPaymentId: "", id: attendeeId }]),
   );
 
   expect(references.get(attendeeId)).toEqual({ kind: "legacy_unindexed" });
@@ -70,9 +69,7 @@ const expectLegacyReferenceUnavailable = async (
 
 describeWithEnv("db > payment reference storage", { db: true }, () => {
   it("returns an empty map for no attendees", async () => {
-    expect(
-      await getRefundPaymentReferences([], await getTestPrivateKey()),
-    ).toEqual(new Map());
+    expect(await getRefundPaymentReferences([])).toEqual(new Map());
   });
 
   it("refuses PII payment ids missing from indexed rows", async () => {
@@ -83,13 +80,12 @@ describeWithEnv("db > payment reference storage", { db: true }, () => {
     await finalizeProcessedPayment("sess_refs_a", firstId, "", recorded);
     await finalizeProcessedPayment("sess_refs_b", firstId, "", recorded);
 
-    const references = await getRefundPaymentReferences(
-      [
+    const references = await withTestSession(() =>
+      getRefundPaymentReferences([
         { currentPaymentId: "pi_legacy_ignored", id: firstId },
         { currentPaymentId: "pi_legacy_used", id: secondId },
         { currentPaymentId: "", id: 9999 },
-      ],
-      await getTestPrivateKey(),
+      ]),
     );
 
     expect(references.get(firstId)).toEqual({ kind: "legacy_unindexed" });
@@ -110,9 +106,10 @@ describeWithEnv("db > payment reference storage", { db: true }, () => {
       taggedPaymentReference("pi_duplicate"),
     );
 
-    const references = await getRefundPaymentReferences(
-      [{ currentPaymentId: "pi_duplicate", id: attendeeId }],
-      await getTestPrivateKey(),
+    const references = await withTestSession(() =>
+      getRefundPaymentReferences([
+        { currentPaymentId: "pi_duplicate", id: attendeeId },
+      ]),
     );
 
     expect(
@@ -155,9 +152,9 @@ describeWithEnv("db > payment reference storage", { db: true }, () => {
         VALUES (${sessionId}, ${attendeeId}, ${"2026-06-21T00:00:00.000Z"}, ${payment.reference}, ${await paymentReferenceIndex(payment)})`,
     );
 
-    await expect(
-      refundReferencesFor(attendeeId, await getTestPrivateKey()),
-    ).rejects.toThrow("processed_payments.payment_reference");
+    await expect(refundReferencesFor(attendeeId)).rejects.toThrow(
+      "processed_payments.payment_reference",
+    );
   });
 
   it("does not repair a row predating the provider-aware index", async () => {
@@ -193,9 +190,8 @@ describeWithEnv("db > payment reference storage", { db: true }, () => {
     );
 
     await expect(
-      getRefundPaymentReferences(
-        [{ currentPaymentId: "", id: attendeeId }],
-        await getTestPrivateKey(),
+      withTestSession(() =>
+        getRefundPaymentReferences([{ currentPaymentId: "", id: attendeeId }]),
       ),
     ).rejects.toThrow(
       /^Payment reference index does not match stored reference$/u,

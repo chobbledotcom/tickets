@@ -12,7 +12,7 @@ import {
 } from "#db/query-log.ts";
 import { getQueryLog } from "#db/query-log-read.ts";
 import { sql } from "#db/sql.ts";
-import { registerTableInvalidation } from "#shared/cache-registry.ts";
+import { registerTableInvalidation } from "#shared/cache/registry.ts";
 import { setupTransactionalTestDb } from "#test-utils/db.ts";
 import { stubClient } from "#test-utils/db-helpers/result-set.ts";
 import { transactionStub } from "#test-utils/db-helpers/stub-transaction.ts";

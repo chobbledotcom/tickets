@@ -28,14 +28,13 @@ import { attendeeTaxSaveWork } from "#features/attendees/tax.ts";
 import {
   apiCreateLedgerPoster,
   postBookingLegsTx,
-} from "#shared/checkout-complete.ts";
-import { listPriceOrder } from "#shared/checkout-pricing.ts";
+} from "#shared/checkout/complete.ts";
+import { listPriceOrder } from "#shared/checkout/pricing.ts";
 import { buildTaxSavePlan, type TaxSavePlan } from "#shared/tax/save.ts";
 import { readTaxAssessments } from "#shared/tax/store.ts";
 import { NO_TAX, type TaxPolicy } from "#shared/tax/types.ts";
 import { keepLine } from "#test/shared/db/attendees/atomic-update/helpers.ts";
 import { accountBalance } from "#test-utils/account-balance.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withDbFault } from "#test-utils/db-fault.ts";
 import {
@@ -44,6 +43,7 @@ import {
 } from "#test-utils/db-helpers/attendee-payments.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { insertModifier } from "#test-utils/modifiers.ts";
+import { withTestSession } from "#test-utils/session.ts";
 
 const added: TaxPolicy = { mode: "add_to_total", rateBasisPoints: 2000 };
 const included: TaxPolicy = {
@@ -295,7 +295,7 @@ describeWithEnv("tax > explicit attendee saves", { db: true }, () => {
       tax: 0,
     });
     expect(
-      (await getAttendeeOrNull(fixture.attendee.id, await getTestPrivateKey()))!
+      (await withTestSession(() => getAttendeeOrNull(fixture.attendee.id)))!
         .name,
     ).toBe("Before");
   });
@@ -331,7 +331,7 @@ describeWithEnv("tax > explicit attendee saves", { db: true }, () => {
     );
     expect(await allTransfers()).toEqual(original);
     expect(
-      (await getAttendeeOrNull(fixture.attendee.id, await getTestPrivateKey()))!
+      (await withTestSession(() => getAttendeeOrNull(fixture.attendee.id)))!
         .name,
     ).toBe("Before");
     expect(

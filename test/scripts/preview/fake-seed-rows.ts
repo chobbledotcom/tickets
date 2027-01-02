@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import { servicingStateRevision } from "#features/servicing/rules.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import { requireSuccess } from "#shared/result.ts";
 import type {
   StatusPlanner,

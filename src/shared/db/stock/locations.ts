@@ -9,8 +9,13 @@
 import * as v from "valibot";
 import { hmacHash } from "#crypto/hashing.ts";
 import { resultRows, type TxScope } from "#db/client.ts";
-import { projectPageRows, projectPart } from "#db/fill-together.ts";
-import { readBatch } from "#db/read.ts";
+import {
+  combinePageParts,
+  pageRows,
+  primaryPart,
+  projectPageRows,
+  projectPart,
+} from "#db/fill-together.ts";
 import { existsOn, recordsOf } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
@@ -100,31 +105,37 @@ const withPathParts = <Row extends DecodedRowOf<"stock_locations">>(
   parentPath: parentPathOf(row.path),
 });
 
-/** Every location in tree order with live subtree capacity, for the list page. */
-export const getAllStockLocations = async (): Promise<
-  StockLocationWithCapacity[]
-> => {
-  const [rows, items, links] = await readBatch([
-    from(table).pick(...LOCATION_LIST_COLUMNS),
-    ...capacityItemReads(),
-  ]);
-  const capacities = locationCapacities(rows, items, links);
-  return inTreeOrder(
-    rows.map((row) => ({
-      ...row,
-      capacity: requiredMapValue(capacities, row.id),
-      code: codeOf(row.path),
-    })),
+/** Every location in tree order with live subtree capacity, as a page part. */
+export const allStockLocationsPart = () => {
+  const [itemsQuery, linksQuery] = capacityItemReads();
+  return combinePageParts(
+    {
+      items: pageRows(itemsQuery),
+      links: pageRows(linksQuery),
+      rows: pageRows(from(table).pick(...LOCATION_LIST_COLUMNS)),
+    },
+    ({ items, links, rows }) => {
+      const capacities = locationCapacities(rows, items, links);
+      return inTreeOrder(
+        rows.map((row) => ({
+          ...row,
+          capacity: requiredMapValue(capacities, row.id),
+          code: codeOf(row.path),
+        })),
+      );
+    },
   );
 };
 
 /** Live subtree capacity on the location Overview. */
 export const stockLocationCapacityPart = (id: number) =>
-  projectPart(locationCapacityDataPart(true), ({ locations, items, links }) =>
-    requiredMapValue(
-      locationCapacities(locations, items, links, new Set([id])),
-      id,
-    ),
+  projectPart(
+    primaryPart(locationCapacityDataPart()),
+    ({ locations, items, links }) =>
+      requiredMapValue(
+        locationCapacities(locations, items, links, new Set([id])),
+        id,
+      ),
   );
 
 /** The JSON list includes the choices stored with each location revision. */

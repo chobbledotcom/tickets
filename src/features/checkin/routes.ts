@@ -11,35 +11,43 @@ import {
   ticketCount,
 } from "#booking/ticket-moves.ts";
 import { moveTicketsAndLog, ticketsWord } from "#db/attendees/door-moves.ts";
+import { readPage } from "#db/fill-together.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { userAgents } from "#db/user-agents.ts";
 import { siteAllowsAction } from "#features/app/action-availability.ts";
-import { type AuthPolicy, type AuthSession, withAuth } from "#features/auth.ts";
-import { authFailure } from "#features/auth-failures.ts";
-import { getAuthenticatedSession } from "#features/auth-session.ts";
+import { authFailure } from "#features/auth/failures.ts";
 import {
-  getAgentRunSheetBookings,
-  runSheetBookingKey,
-} from "#features/logistics/run-sheet-db.ts";
+  type AuthPolicy,
+  type AuthSession,
+  withAuth,
+} from "#features/auth/index.ts";
+import {
+  cookieSessionLookupPart,
+  getAuthenticatedSession,
+} from "#features/auth/session.ts";
 import {
   htmlResponse,
   notFoundResponse,
   publicPageResponse,
   redirectResponse,
-} from "#features/response.ts";
+} from "#features/http/response.ts";
+import { getSearchParam } from "#features/http/url.ts";
+import {
+  getAgentRunSheetBookings,
+  runSheetBookingKey,
+  userAgentIdsQuery,
+} from "#features/logistics/run-sheet-db.ts";
 import {
   createTokenRoute,
   decryptTokenEntries,
   resolveTokenEntries,
   type TokenEntry,
   type TokenMethodHandler,
+  tokenEntriesPart,
+  withResolvedEntries,
 } from "#features/tickets/token-utils.ts";
-import { getSearchParam } from "#features/url.ts";
 import { filter, lazyRef, map, requiredMapValue } from "#fp";
-import { getEffectiveDomain } from "#shared/config.ts";
-import { addDays } from "#shared/dates.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import { todayDateInTz } from "#shared/timezone.ts";
+import { addDays } from "#shared/dates/index.ts";
+import { todayDateInTz } from "#shared/timezone/index.ts";
 import {
   type Attendee,
   DOOR_ADMIN_LEVELS,
@@ -62,12 +70,6 @@ const admitMessage = (admitted: number, total: number): string =>
   admitted === 0
     ? `Already checked in ${ticketsWord(total)}`
     : `Checked in ${ticketsWord(admitted)}`;
-
-/** Decrypt entries' attendees using the current request's private key */
-const decryptEntries = async (entries: TokenEntry[]): Promise<TokenEntry[]> => {
-  const privateKey = await requireRequestPrivateKey();
-  return decryptTokenEntries(entries, privateKey);
-};
 
 const agentRunSheetDates = (): string[] => {
   const today = todayDateInTz(settingsRead.timezone);
@@ -95,12 +97,11 @@ const entriesVisibleToSession = async (
   if (isDoorRole(session.adminLevel)) return entries;
   if (session.adminLevel !== "agent") return [];
 
-  const agentIds = await userAgents.getIds(session.userId);
   // The agent sees booking rows whose drop-off or collection leg is on their
   // run sheet for today or tomorrow. Matching at row granularity ensures a
   // row outside the run sheet never leaks alongside an assigned sibling row.
   const allowedBookings = await getAgentRunSheetBookings(
-    agentIds,
+    userAgentIdsQuery(session.userId),
     agentRunSheetDates(),
     entries.map(entryBookingRef),
   );
@@ -136,7 +137,7 @@ const renderAdminCheckin = async (
     linkAdminPages: boolean;
   },
 ): Promise<Response> => {
-  const decrypted = await decryptEntries(entries);
+  const decrypted = await decryptTokenEntries(entries);
   const shown = page.doorOnly ? doorSafeEntries(decrypted) : decrypted;
   const message = getSearchParam(request, "message");
   return htmlResponse(
@@ -145,8 +146,6 @@ const renderAdminCheckin = async (
       rosterBookings(shown.map((entry) => entry.attendee)),
       checkinPath(tokens),
       message,
-      getEffectiveDomain(),
-      settingsRead.phonePrefix,
       page,
     ),
   );
@@ -154,39 +153,35 @@ const renderAdminCheckin = async (
 
 /** Handle GET /checkin/:tokens - show current status */
 const handleCheckinGet: TokenMethodHandler = async (request, tokens) => {
-  const { entries, failedTokens } = await resolveTokenEntries(tokens);
-  if (entries.length === 0) {
-    return { failedTokens, response: await notFoundResponse() };
-  }
+  const { resolved } = await readPage({
+    resolved: tokenEntriesPart(tokens),
+    session: await cookieSessionLookupPart(request),
+  });
+  return withResolvedEntries(resolved, async (entries) => {
+    const session = await getAuthenticatedSession(request);
+    if (!session) {
+      return publicPageResponse(checkinPublicPage);
+    }
 
-  const session = await getAuthenticatedSession(request);
-  if (!session) {
-    return {
-      failedTokens,
-      response: await publicPageResponse(checkinPublicPage),
-    };
-  }
-
-  const visibleEntries = await entriesVisibleToSession(session, entries);
-  // Door roles can toggle check-in. Only staff can follow attendee and
-  // listing links into admin, which a scanner login cannot open. A door-only
-  // login (a scanner) reads door facts only. An agent's own delivery rows
-  // still show contact details, which the run sheet needs. The toggle form
-  // renders only when POST can change a row.
-  const door = isDoorRole(session.adminLevel);
-  const canCheckIn =
-    door &&
-    siteAllowsAction(request.url, "POST") &&
-    entries.some((e) => !e.attendee.refunded && !e.listing.purchaseOnly);
-  const response =
-    visibleEntries.length === 0
+    const visibleEntries = await entriesVisibleToSession(session, entries);
+    // Door roles can toggle check-in. Only staff can follow attendee and
+    // listing links into admin, which a scanner login cannot open. A door-only
+    // login (a scanner) reads door facts only. An agent's own delivery rows
+    // still show contact details, which the run sheet needs. The toggle form
+    // renders only when POST can change a row.
+    const door = isDoorRole(session.adminLevel);
+    const canCheckIn =
+      door &&
+      siteAllowsAction(request.url, "POST") &&
+      entries.some((e) => !e.attendee.refunded && !e.listing.purchaseOnly);
+    return visibleEntries.length === 0
       ? authFailure("html", "forbidden")
       : renderAdminCheckin(request, tokens, visibleEntries, {
           canCheckIn,
           doorOnly: door && !isStaffRole(session.adminLevel),
           linkAdminPages: isStaffRole(session.adminLevel),
         });
-  return { failedTokens, response: await response };
+  });
 };
 
 /** Move the door's tickets with their activity rows. Each (person, listing)
@@ -216,46 +211,42 @@ const commitDoorMoves = async (
 /** Handle POST /checkin/:tokens - set check-in status from form field */
 const handleCheckinPost: TokenMethodHandler = async (request, tokens) => {
   const [getFailedTokens, setFailedTokens] = lazyRef<string[]>(() => []);
-  const response = await withAuth(
-    request,
-    CHECKIN_FORM,
-    async (_session, form) => {
-      const { entries, failedTokens } = await resolveTokenEntries(tokens);
-      setFailedTokens(failedTokens);
-      if (entries.length === 0) return notFoundResponse();
+  const response = await withAuth(request, CHECKIN_FORM, async (form) => {
+    const { entries, failedTokens } = await resolveTokenEntries(tokens);
+    setFailedTokens(failedTokens);
+    if (entries.length === 0) return notFoundResponse();
 
-      const checkedIn = form.get("checkIn") === "true";
-      // The write needs no contact details, so the rows stay sealed.
-      // Refunded rows and purchase-only ("No Check-In") listing rows are
-      // excluded. A package QR shared with a checkable member must not
-      // silently mark the no-check-in member as attended.
-      const eligibleEntries = filter(
-        (e: TokenEntry) => !e.attendee.refunded && !e.listing.purchaseOnly,
-      )(entries);
+    const checkedIn = form.get("checkIn") === "true";
+    // The write needs no contact details, so the rows stay sealed.
+    // Refunded rows and purchase-only ("No Check-In") listing rows are
+    // excluded. A package QR shared with a checkable member must not
+    // silently mark the no-check-in member as attended.
+    const eligibleEntries = filter(
+      (e: TokenEntry) => !e.attendee.refunded && !e.listing.purchaseOnly,
+    )(entries);
 
-      if (eligibleEntries.length === 0) {
-        return redirectResponse(
-          `${checkinPath(tokens)}?message=${encodeURIComponent(
-            "No tickets on this token can be checked in",
-          )}`,
-        );
-      }
-
-      const moves = map((a: Attendee) => ({
-        attendeeId: a.id,
-        count: a.quantity,
-        listingId: a.listing_id,
-      }))(eligibleEntries.map((e) => e.attendee));
-      const moved = await commitDoorMoves(eligibleEntries, moves, checkedIn);
-
-      const message = checkedIn
-        ? admitMessage(moved, ticketCount(moves))
-        : "Checked out";
+    if (eligibleEntries.length === 0) {
       return redirectResponse(
-        `${checkinPath(tokens)}?message=${encodeURIComponent(message)}`,
+        `${checkinPath(tokens)}?message=${encodeURIComponent(
+          "No tickets on this token can be checked in",
+        )}`,
       );
-    },
-  );
+    }
+
+    const moves = map((a: Attendee) => ({
+      attendeeId: a.id,
+      count: a.quantity,
+      listingId: a.listing_id,
+    }))(eligibleEntries.map((e) => e.attendee));
+    const moved = await commitDoorMoves(eligibleEntries, moves, checkedIn);
+
+    const message = checkedIn
+      ? admitMessage(moved, ticketCount(moves))
+      : "Checked out";
+    return redirectResponse(
+      `${checkinPath(tokens)}?message=${encodeURIComponent(message)}`,
+    );
+  });
   return { failedTokens: getFailedTokens(), response };
 };
 

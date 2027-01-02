@@ -27,17 +27,17 @@ import {
   openSessionApi,
   redirectOf,
 } from "#test/blackbox/settings.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { laggingReplica } from "#test-utils/raw-db.ts";
+import { createTestEditorSession } from "#test-utils/session.ts";
 import {
   ADMIN_SITE_PAGES,
   API_SITE_PAGES,
   addSitePageApi,
   SitePageEnvelope,
   SitePageListEnvelope,
-} from "#test/blackbox/site/pages-support.ts";
-import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { laggingReplica } from "#test-utils/raw-db.ts";
-import { createTestEditorSession } from "#test-utils/session.ts";
+} from "./pages-support.ts";
 
 const FixedPageEnvelope = v.object({
   page: v.object({ content: v.string(), name: v.string() }),

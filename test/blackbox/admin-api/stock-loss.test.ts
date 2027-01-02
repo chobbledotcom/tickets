@@ -2,15 +2,6 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { stockHoldApi } from "#features/stock/api-schema.ts";
-import {
-  commitLoss,
-  expectLossConflict,
-  handoverPath,
-  markLostPath,
-  previewLoss,
-  reserveClaim,
-} from "#test/blackbox/admin-api/stock-loss.ts";
-import { list } from "#test/blackbox/admin-api/stock-reservations.ts";
 import { expectJson } from "#test/blackbox/api.ts";
 import { addDailyRig } from "#test/blackbox/bookings/edit-lines.ts";
 import { activityLogEntries } from "#test/blackbox/record-pages.ts";
@@ -34,6 +25,15 @@ import {
 } from "#test/blackbox/stock/items.ts";
 import { unitBooking } from "#test/blackbox/stock/reservations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import {
+  commitLoss,
+  expectLossConflict,
+  handoverPath,
+  markLostPath,
+  previewLoss,
+  reserveClaim,
+} from "./stock-loss.ts";
+import { list } from "./stock-reservations.ts";
 
 const attendeeApi = "/api/admin/attendees";
 

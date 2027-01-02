@@ -42,11 +42,12 @@ import {
   type BulkEmailPayload,
   type BulkRecipient,
 } from "#shared/email/bulk.ts";
-import { cappedReply } from "#shared/email.ts";
+import { cappedReply } from "#shared/email/index.ts";
 import { tooLongErrorOrNull } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { markdownSource } from "#shared/markdown-source.ts";
+import { markdownSource } from "#shared/markdown/source.ts";
 import { nowMs } from "#shared/now.ts";
+import { apiFaultText, paramFault } from "#shared/param-faults.ts";
 import { parseJsonOrNull } from "#shared/read-json.ts";
 import { parseEmail, type ValidEmail } from "#shared/validation/email.ts";
 import { parseOrNull } from "#shared/validation/parse.ts";
@@ -68,14 +69,13 @@ const dedupeEmails = (emails: string[]): string[] =>
  */
 export const resolveRecipientEmails: TargetReader<string[]> = async (
   target,
-  privateKey,
   now = nowMs(),
 ) => {
   const blobs = await loadTargetPiiBlobs(target, now);
   const emails = await mapConcurrent(
     CRYPTO_CONCURRENCY,
     async (blob: OwnerKeyEncrypted) => {
-      const pii = await decryptPiiBlob(blob, privateKey, { cache: false });
+      const pii = await decryptPiiBlob(blob, { cache: false });
       return pii.email;
     },
   )(blobs);
@@ -121,7 +121,12 @@ const checkedText = (
   clean: (text: string) => string,
 ): { ok: true; text: string } | { ok: false; error: string } => {
   const text = clean(raw);
-  if (!text) return { error: `${field} is required`, ok: false };
+  if (!text) {
+    return {
+      error: apiFaultText(paramFault("required", field, "is required")),
+      ok: false,
+    };
+  }
   const tooLong = tooLongErrorOrNull([{ label: field, max, text }]);
   if (tooLong !== null) return { error: tooLong, ok: false };
   return { ok: true, text };

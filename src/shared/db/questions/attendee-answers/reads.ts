@@ -13,10 +13,8 @@ import {
   knownPart,
   type PagePart,
   projectPageRows,
-  readPart,
+  projectPart,
 } from "#db/fill-together.ts";
-import { runWithPrimaryReads } from "#db/primary-reads.ts";
-import type { ListsByIds } from "#db/query.ts";
 import {
   type AnswerBookingColumns,
   BOOKING_ANSWER_LEVELS,
@@ -38,18 +36,22 @@ import {
   hasIdsToRead,
   type IdFilter,
   idFilterSql,
+  type NonEmptyIds,
 } from "#db/select/expression.ts";
 import {
   type RowsStatement,
   type SqlStatement,
   sql,
+  sqlList,
   sqlName,
   typedSql,
 } from "#db/sql.ts";
-import { groupToMap, mapParallel } from "#fp";
+import { groupToMap, mapParallel, requiredMapValue } from "#fp";
+import { groupToMapForKeys } from "#shared/fp/records.ts";
 import { groupToNestedMap } from "#shared/nested-map.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { changedAnswersPart } from "./at-booking.ts";
-import { type OwnerKeyReader, openOwnerAnswerRowsWith } from "./owner-text.ts";
+import { openOwnerAnswerRowsWith } from "./owner-text.ts";
 
 /** Group `(attendee_id, answer_id)` rows into an attendee → answer-ids map. */
 export const choiceAnswerMapFromRows = groupToMap(
@@ -121,10 +123,6 @@ export const choiceAnswersPart = (
         questions.flatMap(({ answers }) => answers.map(({ id }) => id)),
       );
 
-/** Registration emails need the answers that this request just saved. */
-export const choiceAnswerIdsPrimary: ListsByIds = (ids) =>
-  runWithPrimaryReads(() => readPart(choiceAnswersPart(ids)));
-
 /** Only choices on this listing count. No free text or private key is needed. */
 export const listingChoiceAnswersPart = (listingId: number) =>
   projectPageRows(
@@ -148,7 +146,6 @@ type TextAnswerRow = {
  * → text). Needs the owner private key, so callers must opt in deliberately. */
 export const textAnswersPart = (
   attendeeIds: IdFilter,
-  privateKey: CryptoKey,
   questionIds?: IdFilter,
 ) =>
   projectPageRows(
@@ -159,13 +156,12 @@ export const textAnswersPart = (
       sql`attendee_answer.attendee_id, attendee_answer.question_id, string.encrypted_text`,
       sql`JOIN strings AS string ON string.id = attendee_answer.string_id`,
     ),
-    (rows) => openTextAnswers(rows, privateKey),
+    openTextAnswers,
   );
 
-const openTextAnswers = async (
-  rows: TextAnswerRow[],
-  privateKey: CryptoKey,
-) => {
+const openTextAnswers = async (rows: TextAnswerRow[]) => {
+  if (!rows.length) return new Map<number, Map<number, string>>();
+  const privateKey = await requireRequestPrivateKey();
   // Decrypt in parallel, then group by attendee into questionId→text maps.
   const decrypted = await mapParallel(async (row: TextAnswerRow) => ({
     attendeeId: row.attendee_id,
@@ -202,7 +198,6 @@ export type AttendeeQuestionData = {
 type QuestionDataLoader = (
   listingIds: IdFilter,
   attendeeIds: IdFilter,
-  privateKey?: CryptoKey,
 ) => Promise<AttendeeQuestionData | undefined>;
 
 type AssignedQuestions = Pick<
@@ -218,40 +213,25 @@ type QuestionRead<Result> = (
 const answerParts = (
   attendeeIds: IdFilter,
   listingIds: IdFilter,
-  privateKey: CryptoKey | undefined,
   attendeeAnswerMap: PagePart<Map<number, number[]>>,
   lineQuestionIds: IdFilter,
   textQuestionIds: IdFilter,
 ) => ({
   attendeeAnswerMap,
   changedAttendeeIds: changedAnswersPart(attendeeIds),
-  ...(privateKey
-    ? {
-        lineAnswerMap: lineAnswersPart(
-          attendeeIds,
-          listingIds,
-          lineQuestionIds,
-          privateKey,
-        ),
-        textAnswerMap: textAnswersPart(
-          attendeeIds,
-          privateKey,
-          textQuestionIds,
-        ),
-      }
-    : {}),
+  lineAnswerMap: lineAnswersPart(attendeeIds, listingIds, lineQuestionIds),
+  textAnswerMap: textAnswersPart(attendeeIds, textQuestionIds),
 });
 
 /** The table marks changes even when it does not show the answer text. */
 export const questionDataPart: QuestionRead<
   PagePart<AttendeeQuestionData | undefined>
-> = (assigned, listingIds, attendeeIds, privateKey) => {
+> = (assigned, listingIds, attendeeIds) => {
   const { questions } = assigned;
   if (!questions.length) return knownPart(undefined);
   const parts = answerParts(
     attendeeIds,
     listingIds,
-    privateKey,
     choiceAnswersPart(attendeeIds, questions),
     questions.filter(asksEachLine).map(({ id }) => id),
     questions.flatMap((q) =>
@@ -268,7 +248,7 @@ export const questionDataPart: QuestionRead<
  * without an extra emptiness check.
  */
 export const attendeeQuestionDataPart = (
-  ...[listingIds, attendeeIds, privateKey]: Parameters<QuestionDataLoader>
+  ...[listingIds, attendeeIds]: Parameters<QuestionDataLoader>
 ): PagePart<AttendeeQuestionData | undefined> => {
   if (!hasIdsToRead(attendeeIds) || !hasIdsToRead(listingIds))
     return knownPart(undefined);
@@ -278,7 +258,6 @@ export const attendeeQuestionDataPart = (
       ...answerParts(
         attendeeIds,
         listingIds,
-        privateKey,
         choiceAnswersForIdsPart(
           attendeeIds,
           listingQuestionAnswerIds(listingIds),
@@ -298,14 +277,14 @@ export const textAnswersOf = (
 ): { questionId: number; text: string }[] =>
   [...texts].map(([questionId, text]) => ({ questionId, text }));
 
-/** Get free-text answers for one attendee, decrypted for owner/admin edit. */
-export const getAttendeeTextAnswers = async (
+/** Free-text answers for one attendee, decrypted for owner/admin edit. */
+export const attendeeTextAnswersPart = (
   attendeeId: number,
-  privateKey: CryptoKey,
-): Promise<Map<number, string>> => {
-  const texts = await readPart(textAnswersPart([attendeeId], privateKey));
-  return texts.get(attendeeId) ?? new Map();
-};
+): PagePart<Map<number, string>> =>
+  projectPart(
+    textAnswersPart([attendeeId]),
+    (texts) => texts.get(attendeeId) ?? new Map(),
+  );
 
 /** One answer for one ticket of one booking line, with the line's booked
  * quantity. A ticket at or above the quantity is no longer booked. */
@@ -349,27 +328,36 @@ const openLineAnswers = openOwnerAnswerRowsWith(
   }),
 );
 
+/** The attendees' answers for each line and ticket, decrypted for the owner,
+ * in the owner's question order, then by line, then by ticket. */
+export const attendeeLineAnswersByIdsPart = (
+  attendeeIds: NonEmptyIds,
+): PagePart<Map<number, LineAnswer[]>> =>
+  projectPageRows(
+    lineAnswersStatement(
+      sql`attendee_answer.attendee_id IN (${sqlList(attendeeIds)})`,
+    ),
+    async (rows) =>
+      groupToMapForKeys(
+        attendeeIds,
+        (row: LineAnswer & { attendeeId: number }) => row.attendeeId,
+        ({ attendeeId: _attendeeId, ...answer }) => answer,
+      )(await openLineAnswers(rows)),
+  );
+
 /** The attendee's answers for each line and ticket, decrypted for the owner,
  * in the owner's question order, then by line, then by ticket. */
 export const attendeeLineAnswersPart = (
   attendeeId: number,
-  privateKey: OwnerKeyReader,
 ): PagePart<LineAnswer[]> =>
-  projectPageRows(
-    lineAnswersStatement(sql`attendee_answer.attendee_id = ${attendeeId}`),
-    (rows) => openLineAnswers(rows, privateKey),
+  projectPart(attendeeLineAnswersByIdsPart([attendeeId]), (byAttendee) =>
+    requiredMapValue(byAttendee, attendeeId),
   );
-
-export const getAttendeeLineAnswers = (
-  attendeeId: number,
-  privateKey: OwnerKeyReader,
-) => readPart(attendeeLineAnswersPart(attendeeId, privateKey));
 
 export const lineAnswersPart = (
   attendeeIds: IdFilter,
   listingIds: IdFilter,
   questionIds: IdFilter,
-  privateKey: CryptoKey,
 ) =>
   projectPageRows(
     hasIdsToRead(attendeeIds) && hasIdsToRead(questionIds)
@@ -380,8 +368,5 @@ export const lineAnswersPart = (
         )
       : null,
     async (rows) =>
-      Map.groupBy(
-        await openLineAnswers(rows, () => Promise.resolve(privateKey)),
-        ({ attendeeId }) => attendeeId,
-      ),
+      Map.groupBy(await openLineAnswers(rows), ({ attendeeId }) => attendeeId),
   );

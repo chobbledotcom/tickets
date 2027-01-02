@@ -13,25 +13,26 @@ import * as v from "valibot";
 import { t } from "#i18n";
 import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { makeImage } from "#test-utils/admin-images.ts";
+import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { seedEmailSettings } from "#test-utils/settings.ts";
+import type { TestBrowser } from "#test-utils/test-browser.ts";
 import {
   keepsWhatTheOrganiserSaw,
   openAdminPage,
   scenarioBrowser,
-} from "#test/specs/support/browser.ts";
-import { organiserAddsBooking } from "#test/specs/support/by-hand.ts";
-import { emailFor } from "#test/specs/support/emails.ts";
-import { fillInAndSend } from "#test/specs/support/form-controls.ts";
-import {
-  listingIdNamed,
-  rememberListing,
-} from "#test/specs/support/listings.ts";
+} from "./browser.ts";
+import { organiserAddsBooking } from "./by-hand.ts";
+import { emailFor } from "./emails.ts";
+import { fillInAndSend } from "./form-controls.ts";
+import { listingIdNamed, rememberListing } from "./listings.ts";
 import {
   answersTheEmailProviderWith,
   callsTo,
   ensureOutgoingWatch,
   type PutsAWatchInPlace,
-} from "#test/specs/support/outgoing.ts";
-import { dayFromToday, openStayListing } from "#test/specs/support/stays.ts";
+} from "./outgoing.ts";
+import { dayFromToday, openStayListing } from "./stays.ts";
 import {
   type ActOnOneThing,
   type ActOnTheStory,
@@ -42,11 +43,7 @@ import {
   type StoryJourney,
   type TicketsWorld,
   whatWasKeptFor,
-} from "#test/specs/support/world.ts";
-import { makeImage } from "#test-utils/admin-images.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { seedEmailSettings } from "#test-utils/settings.ts";
-import type { TestBrowser } from "#test-utils/test-browser.ts";
+} from "./world.ts";
 
 /** Where pressing Send really goes. Asked of the page as well as posted to, so
  * a story can tell "the owner may send" from "the owner is shown a dead

@@ -6,14 +6,10 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import {
-  createGroup,
-  fetchFeed,
-  veventBlocks,
-} from "#test/blackbox/feeds/support.ts";
 import { addListing, openShop } from "#test/blackbox/seed.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { createGroup, fetchFeed, veventBlocks } from "./support.ts";
 
 describeWithEnv("blackbox > public listing feed groups", { db: true }, () => {
   it("derives fallback description, earliest open date, and date-ordered location while ignoring hidden and closed overrides", async () => {

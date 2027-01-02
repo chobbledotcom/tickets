@@ -12,9 +12,9 @@ import {
   readDirectBookingLinks,
 } from "#db/listing-parents.ts";
 import { getListingsBySlugs } from "#db/listings/records.ts";
-import { notFoundResponse } from "#features/response.ts";
+import { notFoundResponse } from "#features/http/response.ts";
 import { compact, requiredMapValue } from "#fp";
-import type { ResponseHandler } from "#shared/response-steps.ts";
+import type { ResponseHandler } from "#shared/response/steps.ts";
 import type { ListingWithCount } from "#types";
 import { buildTicketListingsWithGroupCapacity } from "./ticket-listings.ts";
 
@@ -89,9 +89,7 @@ export const withActiveListings = async (
   const listings = await getListingsBySlugs(slugs);
   const active = compact(listings).filter((e) => e.active);
   if (active.length === 0) return notFoundResponse();
-  const { blocked, groupRemaining } = await readDirectBookingLinks(active);
+  const { blocked } = await readDirectBookingLinks(active);
   if (blocked.size > 0) return notFoundResponse();
-  return handler(
-    await buildTicketListingsWithGroupCapacity(active, groupRemaining),
-  );
+  return handler(await buildTicketListingsWithGroupCapacity(active));
 };

@@ -7,7 +7,6 @@ import { sql } from "#db/sql.ts";
 import {
   adjustModifierRevenue,
   getActiveModifiers,
-  getAllModifiers,
   getModifier,
   getModifierAggregateRecalculation,
   MODIFIER_AGGREGATE_FIELDS,
@@ -22,6 +21,7 @@ import {
 import { readModifierAggregates } from "#test-utils/db/migration-test-helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { postModifierLeg } from "#test-utils/ledger.ts";
+import { getAllModifiers } from "#test-utils/modifiers.ts";
 
 const MIGRATIONS = await loadMigrations();
 /**

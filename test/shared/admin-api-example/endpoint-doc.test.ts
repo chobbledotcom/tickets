@@ -2,6 +2,10 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
+  ADMIN_API_RESOURCES,
+  type AdminApiResource,
+} from "#shared/admin-api/resources.ts";
+import {
   childDocBase,
   childWriteDocs,
   choiceWriteDocs,
@@ -13,10 +17,6 @@ import {
   shownFor,
 } from "#shared/admin-api-example/endpoint-doc.ts";
 import type { FieldDocRow } from "#shared/admin-api-example/field-docs.ts";
-import {
-  ADMIN_API_RESOURCES,
-  type AdminApiResource,
-} from "#shared/admin-api-resources.ts";
 import { everyFeature, OPEN_ACCESS } from "./helpers.ts";
 
 /** A resource with one child surface, as the resource table declares one. */

@@ -5,8 +5,8 @@ import type {
   StockLocationWithCapacity,
 } from "#db/stock/locations.ts";
 import { t } from "#i18n";
-import { adminPath } from "#shared/admin-surface.ts";
-import type { SubmittedValueProps } from "#shared/form-data.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
+import type { SubmittedValueProps } from "#shared/forms/data.ts";
 import { entityToFieldValues, type FieldValues } from "#shared/forms/values.ts";
 import type { LocationCapacity } from "#shared/stock/calculators.ts";
 import { depthOf } from "#shared/stock/hierarchy.ts";

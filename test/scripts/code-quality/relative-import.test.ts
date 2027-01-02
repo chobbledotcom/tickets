@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { detectRelativeImport } from "#test/scripts/code-quality/relative-import.ts";
 import { testCases } from "#test-utils/test-cases.ts";
+import { detectRelativeImport } from "./relative-import.ts";
 
 describe("detectRelativeImport", () => {
   const detect = (contents: string): string[] =>

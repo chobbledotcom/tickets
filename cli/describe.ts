@@ -1,7 +1,7 @@
 /** The agent's describe document: every resource's verbs, bodies, children,
  *  and custom routes, read off the admin api table. */
 import type * as v from "valibot";
-import { DeleteBodySchema } from "#shared/admin-api-delete.ts";
+import { DeleteBodySchema } from "#shared/admin-api/delete.ts";
 import {
   type AdminApiChild,
   type AdminApiCustomRoute,
@@ -9,7 +9,7 @@ import {
   adminApiCustomRouteTakesId,
   adminApiIdParam,
   adminApiServes,
-} from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api/resources.ts";
 import { type SchemaShape, schemaShape } from "#shared/rest/schema-shape.ts";
 import { customBodySchema } from "./commands.ts";
 

@@ -34,7 +34,7 @@ import {
   putsPlainThingOnSale,
   sellSomethingAt,
 } from "#test/specs/support/listings.ts";
-import { minorUnits } from "#test/specs/support/money.ts";
+import { minorUnits } from "#test/specs/support/money-reads.ts";
 import {
   daysOfferedOn,
   expectRefusedForWantOfRoom,

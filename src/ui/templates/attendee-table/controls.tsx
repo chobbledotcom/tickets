@@ -21,8 +21,8 @@ import {
   attendeeListSortChoices,
   choiceIsActive,
   type ListChoice,
-} from "#shared/attendee-list-controls.ts";
-import type { FilterBarOption } from "#shared/filter-bar.ts";
+} from "#shared/attendees/list-controls.ts";
+import type { FilterBarOption } from "#shared/filter/bar.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { renderSelectOptions } from "#shared/forms/rendering.tsx";
 import {
@@ -30,7 +30,7 @@ import {
   listingCategory,
   listingFilterLabel,
   typeFilterOptions,
-} from "#shared/listing-filter.ts";
+} from "#shared/listings/filter.ts";
 import { sortByName } from "#shared/name-order.ts";
 import { AttendeeTableBlock } from "#templates/admin/attendee-table-block.tsx";
 import { AdminGetForm } from "#templates/components/admin-form.tsx";

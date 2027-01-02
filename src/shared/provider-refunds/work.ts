@@ -5,7 +5,7 @@ import type {
   ProviderRefundResult,
   ProviderRefundStep,
   ProviderRefundWork,
-} from "#shared/provider-refunds.ts";
+} from "./index.ts";
 
 export type RefundWorkFacts = Pick<
   ProviderRefundWork,

@@ -18,6 +18,7 @@ import { it } from "@std/testing/bdd";
 import { setGroupPackageMembers } from "#db/groups.ts";
 import { settings } from "#db/settings.ts";
 import { withMessageGroups } from "#i18n";
+import { createListingWithStoredQuantities } from "#test/features/api/listing-quantities.ts";
 import { apiBookPackage } from "#test/features/api/packages/helpers.ts";
 import {
   bookingIntent,
@@ -33,7 +34,6 @@ import {
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
-import { createListingWithStoredQuantities } from "#test-utils/db-helpers/listing-quantities.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 import { stubRefundPayment } from "#test-utils/webhooks/stripe.ts";

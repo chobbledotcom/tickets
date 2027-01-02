@@ -19,9 +19,8 @@ import {
   prepareAttendeeAnswerSave,
 } from "#db/questions/attendee-answers/save.ts";
 import type { SqlStatement } from "#db/sql.ts";
-import type { AttendeeUpdateFailureReason } from "#shared/attendee-failures.ts";
-import { pickContactInfo } from "#shared/contact-info.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import type { AttendeeUpdateFailureReason } from "#shared/attendees/failures.ts";
+import { pickContactInfo } from "#shared/contact/info.ts";
 import type { TaxSavePlan } from "#shared/tax/save.ts";
 import { onTaxConflict } from "#shared/tax/store.ts";
 import type { Attendee, ContactInfo } from "#types";
@@ -90,7 +89,6 @@ const syncContactTokens = async (
     before: { email: attendee.email, phone: attendee.phone },
     firstRealBooking: gainedFirstRealLine,
     hasBooking: hasRealLine,
-    privateKey: await requireRequestPrivateKey(),
     source: "admin",
     ticketToken: attendee.ticket_token,
   });

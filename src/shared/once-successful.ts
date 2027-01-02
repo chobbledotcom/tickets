@@ -1,5 +1,5 @@
 // effects: pure
-import { stateCell } from "#shared/fp-cells.ts";
+import { stateCell } from "#shared/fp/cells.ts";
 
 /** Share one in-flight async result, but allow a later call to retry a failure. */
 export const onceSuccessful = <T>(fn: () => Promise<T>): (() => Promise<T>) => {

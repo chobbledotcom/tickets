@@ -31,7 +31,7 @@ import {
   PRUNE_UNUSED_STRINGS_RETENTION_MS,
   WEBHOOK_RETRY_WINDOW_DAYS,
 } from "#shared/limits.ts";
-import { logDebug } from "#shared/logger.ts";
+import { logDebug } from "#shared/logger/index.ts";
 import { isoBefore, now, nowMs } from "#shared/now.ts";
 import { orphanRetentionCutoffIso } from "#shared/orphan-retention.ts";
 import { requireValue } from "#shared/required-value.ts";

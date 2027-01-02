@@ -4,10 +4,10 @@
 
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { adminPath } from "#shared/admin-surface.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { pageFaultText } from "#shared/param-faults.ts";
-import { generateQrSvg } from "#shared/qr.ts";
+import { generateQrSvg } from "#shared/qr/index.ts";
 import {
   DEFAULT_LABEL_PRESET,
   LABELS_PER_PAGE,
@@ -33,7 +33,6 @@ import {
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { ActionButton } from "#templates/components/actions.tsx";
 import { ErrorAlert } from "#templates/components/error.tsx";
-import type { AdminSession } from "#types";
 
 const RELATED_BUTTON_KEYS: Readonly<Record<StockTargetKind, string>> = {
   stock_item: "stock.labels.print_kit",
@@ -154,12 +153,10 @@ const LabelPager = ({
 export const stockLabelSheetPage = ({
   fault,
   params,
-  session,
   sheet,
 }: {
   fault: StockLabelFault | null;
   params: URLSearchParams;
-  session: AdminSession;
   sheet: StockLabelPage;
 }): string => {
   const basePath = adminPath("stockLabels", {});
@@ -217,7 +214,6 @@ export const stockLabelSheetPage = ({
       </>
     ),
     route: "stockLabels",
-    session,
     title: t("stock.labels.title"),
   });
 };

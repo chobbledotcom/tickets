@@ -7,7 +7,7 @@
  */
 
 import { t } from "#i18n";
-import { formatDateLabel } from "#shared/date-labels.ts";
+import { formatDateLabel } from "#shared/dates/labels.ts";
 import type { AssignCard } from "./switch.ts";
 
 /** The date box the save reads the move's day from. The card renders it and

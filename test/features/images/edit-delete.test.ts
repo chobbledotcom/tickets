@@ -268,9 +268,6 @@ describeWithEnv(
           ["altText", "Updated alt"],
           ["imageItems", `listing:${listing.id}`],
           ["imageItems", `group:${group.id}`],
-          ["imageItems", "not-an-item"],
-          ["imageItems", "bogus:12"],
-          ["imageItems", "listing:0"],
           // A record deleted after the page loaded gets no link.
           ["imageItems", "listing:99999"],
         ]);
@@ -281,7 +278,7 @@ describeWithEnv(
           name: "Updated",
         });
         expect(await imageNamesForItem("group", group.id)).toEqual(["Updated"]);
-        // The malformed and deleted entries must not create links.
+        // The deleted entry must not create a link.
         expect(
           (await getImageUsesForImage(image.id)).map(
             ({ itemId, itemType }) => `${itemType}:${itemId}`,
@@ -290,6 +287,32 @@ describeWithEnv(
         assertArrayIncludes(await activityMessages(), [
           "Image 'Updated' updated",
         ]);
+      });
+
+      it("rejects malformed linked item values", async () => {
+        const { group, image, listing } = await imageBesideListingAndGroup(
+          "Original",
+          "Editable listing",
+          "Editable group",
+        );
+        for (const bad of ["not-an-item", "bogus:12", "listing:0"]) {
+          const { cookie, response } = await postImageEdit(image, [
+            ["name", "Updated"],
+            ["altText", "Updated alt"],
+            ["imageItems", `listing:${listing.id}`],
+            ["imageItems", `group:${group.id}`],
+            ["imageItems", bad],
+          ]);
+
+          await expectFlashRedirect(
+            `/admin/images/${image.id}/edit`,
+            "Invalid item link target",
+            false,
+            cookie,
+          )(response);
+        }
+        await expectImageName(image.id, "Original");
+        expect(await getImageUsesForImage(image.id)).toEqual([]);
       });
 
       it("keeps an existing item image order during metadata-only saves", async () => {

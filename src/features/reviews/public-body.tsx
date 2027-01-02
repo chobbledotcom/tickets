@@ -5,7 +5,7 @@
 
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { renderMarkdown } from "#shared/markdown.ts";
+import { renderMarkdown } from "#shared/markdown/index.ts";
 import { firstOf } from "#shared/required-value.ts";
 import type { Review } from "./types.ts";
 

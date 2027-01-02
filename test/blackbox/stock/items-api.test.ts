@@ -5,6 +5,10 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { activityMessages } from "#test-utils/activity-log.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { emptyResultSet } from "#test-utils/db-helpers/result-set.ts";
+import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
 import {
   addItem,
   addRetiredItem,
@@ -18,7 +22,7 @@ import {
   readsItem,
   savedItem,
   stockRoom,
-} from "#test/blackbox/stock/items.ts";
+} from "./items.ts";
 import {
   addLocation,
   answersOf,
@@ -28,12 +32,8 @@ import {
   raced,
   refusal,
   refusalOf,
-} from "#test/blackbox/stock/locations.ts";
-import { addPool } from "#test/blackbox/stock/pools.ts";
-import { activityMessages } from "#test-utils/activity-log.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { emptyResultSet } from "#test-utils/db-helpers/result-set.ts";
-import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
+} from "./locations.ts";
+import { addPool } from "./pools.ts";
 
 const LISTING_FIELD_ERROR =
   "Do not send listing_id on a stock item. Use /api/admin/stock-items/:itemId/listings instead.";

@@ -45,7 +45,7 @@ Given(
     places: number,
     name: string,
   ): Promise<void> {
-    const { addDays } = await import("#shared/dates.ts");
+    const { addDays } = await import("#shared/dates/index.ts");
     const { testDate } = await import("#test-utils/dates.ts");
     const middle = addDays(testDate(await firstDayOffered(this, name)), 1);
     // A one-day booking, so only the middle day of the coming stay is full.

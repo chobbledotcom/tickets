@@ -10,7 +10,7 @@ import {
   IMAGE_ERROR_MESSAGES,
   uploadImageTargets,
   validateImage,
-} from "#shared/storage.ts";
+} from "#shared/storage/index.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withLocalStorageEnabled } from "#test-utils/mocks.ts";
 import { expectWebpContainer, makeTestPng } from "#test-utils/test-image.ts";

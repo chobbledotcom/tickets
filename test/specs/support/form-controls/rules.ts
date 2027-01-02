@@ -7,14 +7,6 @@
 
 import { expect } from "@std/expect";
 import {
-  boxFor,
-  boxOffered,
-  choicesForQuestion,
-  chooserFor,
-  requireCheckboxOffered,
-  usableCheckboxesOn,
-} from "#test/specs/support/form-controls/reading.ts";
-import {
   controlsIn,
   isDisabled,
   optionValue,
@@ -22,6 +14,14 @@ import {
   usableInputsOfKind,
 } from "#test-utils/test-browser/forms.ts";
 import { type PageScope, pageRoot } from "#test-utils/test-browser/page.ts";
+import {
+  boxFor,
+  boxOffered,
+  choicesForQuestion,
+  chooserFor,
+  requireCheckboxOffered,
+  usableCheckboxesOn,
+} from "./reading.ts";
 
 /** Why a field could not carry a value, or null when it could. Each rule below
  * answers the same question about a different piece of the page, so they share

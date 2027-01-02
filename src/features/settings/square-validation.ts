@@ -30,7 +30,7 @@ const APP_CREDENTIAL_PREFIXES = [
 
 import { startsWithAny } from "#fp-strings";
 import { t } from "#i18n";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 
 export const squareFields = (form: FormParams) => ({
   locationId: form.getString("squareLocationId"),

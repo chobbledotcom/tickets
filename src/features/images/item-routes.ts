@@ -9,34 +9,32 @@ import { imageChoicesPart, moveItemImage } from "#db/images.ts";
 import { servedRoutes } from "#features/admin/route-tables.ts";
 import {
   type AuthPolicy,
-  type AuthSession,
   formGuard,
   formPolicyFor,
   multipartPolicyFor,
-  withAuth,
-} from "#features/auth.ts";
-import { createEntityHandler, withEntity } from "#features/entity.ts";
-import { notFoundResponse, redirect } from "#features/response.ts";
-import type { RouteHandlerFn, RouteParams } from "#features/router.ts";
+} from "#features/auth/index.ts";
+import { createEntityHandler } from "#features/http/entity.ts";
+import { notFoundResponse, redirect } from "#features/http/response.ts";
+import type { RouteHandlerFn, RouteParams } from "#features/http/router.ts";
 import { byId, requiredMapValue } from "#fp";
 import { t } from "#i18n";
-import { IMAGE_TAILS } from "#shared/admin-surface/record-area.ts";
 import {
   adminDestinationAt,
   adminDestinationAtOrNull,
-} from "#shared/admin-surface.ts";
-import type { FormParams } from "#shared/form-data.ts";
-import { bindFirst } from "#shared/fp-bind.ts";
+} from "#shared/admin-surface/index.ts";
+import { IMAGE_TAILS } from "#shared/admin-surface/record-area.ts";
+import type { FormParams } from "#shared/forms/data.ts";
+import { bindFirst } from "#shared/fp/bind.ts";
 import {
   type ItemLinkType,
   itemLinkTargets,
 } from "#shared/item-links/target.ts";
-import type { IdRow } from "#shared/ordered-list.ts";
+import type { IdRow } from "#shared/ordered-lists/index.ts";
+import { IMAGE_ORDERS } from "#shared/ordered-lists/lists.ts";
 import {
   type OrderedListRoutes,
   orderedListRoutes,
-} from "#shared/ordered-list-routes.ts";
-import { IMAGE_ORDERS } from "#shared/ordered-lists.ts";
+} from "#shared/ordered-lists/routes.ts";
 import type { ChangeOrder } from "#shared/reorder.ts";
 import { fillRoutePattern } from "#shared/route-pattern.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
@@ -142,11 +140,7 @@ const createItemImageHandlers = <T>(
         action(body, loaded, itemId),
       );
   const setItem = itemAction(
-    async (
-      { form, session }: { form: FormParams; session: AuthSession },
-      item: T,
-      itemId: number,
-    ) => {
+    async (form: FormParams, item: T, itemId: number) => {
       const selected = parseIdList(
         form,
         "imageIds",
@@ -157,7 +151,6 @@ const createItemImageHandlers = <T>(
       const saved = await chooseItemImages(
         itemLinkTargets.of(config.itemType)(itemId),
         selected.value,
-        session.adminLevel,
       );
       if (!saved.ok) {
         return saved.error === "notFound"
@@ -197,19 +190,15 @@ const createItemImageHandlers = <T>(
     },
   );
   const set = itemHandler(formGuard(config.formPolicy))(
-    async (item, session, form, _request, { id }) =>
-      setItem({ form, session }, item, id),
+    async (item, form, _request, { id }) => setItem(form, item, id),
   );
   const { multipartPolicy } = config;
   const upload: RouteHandlerFn | null =
     multipartPolicy === null
       ? null
-      : (request, { id }) =>
-          withAuth(request, multipartPolicy, async (_session, formData) =>
-            withEntity((item: T) => uploadItem(formData, item, id))(() =>
-              config.load(Number(id)),
-            ),
-          );
+      : itemHandler(formGuard(multipartPolicy))(
+          (item, formData, _request, { id }) => uploadItem(formData, item, id),
+        );
   return { set, upload };
 };
 

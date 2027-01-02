@@ -24,9 +24,9 @@ import {
 import type { ValueForm } from "#shared/admin-api-example/field-docs.ts";
 import { TEXT } from "#shared/admin-api-example/value-forms.ts";
 import { columnName } from "#shared/column-names.ts";
-import { VALID_DAY_NAMES } from "#shared/day-names.ts";
-import { bindFirst, constant } from "#shared/fp-bind.ts";
-import { markdownSource } from "#shared/markdown-source.ts";
+import { VALID_DAY_NAMES } from "#shared/dates/day-names.ts";
+import { bindFirst, constant } from "#shared/fp/bind.ts";
+import { markdownSource } from "#shared/markdown/source.ts";
 import { firstOf } from "#shared/required-value.ts";
 import {
   IsoDateSchema,

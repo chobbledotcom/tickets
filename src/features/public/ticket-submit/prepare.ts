@@ -37,19 +37,19 @@ import {
 import type { TicketCtx } from "#features/public/types.ts";
 import { requiredMapValue, sum } from "#fp";
 import { t } from "#i18n";
-import type { PricedOrder } from "#shared/checkout-pricing.ts";
+import type { CheckoutItem } from "#payment/index.ts";
+import type { PricedOrder } from "#shared/checkout/pricing.ts";
 import { allocatedChildIds } from "#shared/child-parents.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import {
   concealLineNames,
   ctxStandInNames,
   hasNamedBookingPath,
   packageStandIns,
   standInNameFor,
-} from "#shared/package-privacy.ts";
-import type { CheckoutItem } from "#shared/payments.ts";
+} from "#shared/packages/privacy.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { validateSiteAssignmentConfig } from "#shared/site-assignment.ts";
+import { validateSiteAssignmentConfig } from "#shared/site/assignment.ts";
 import {
   computeListingAnswerMap,
   parseCustomPrices,

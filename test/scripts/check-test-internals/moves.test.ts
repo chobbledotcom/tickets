@@ -15,7 +15,7 @@ const aliases = JSON.stringify({ imports: { "#db/": `./${sourceRoot}/app/` } });
 const stockDir = "test/shared/db/stock";
 const stock = `${stockDir}/links-fixture.ts`;
 const kit = `${stockDir}/kit-links-fixture.ts`;
-const records = "test/shared/subscriptions/records/operations.ts";
+const records = "test/features/subscriptions/records/operations.ts";
 const oldStock = "scripts/verify-models/stock-link-model.ts";
 const oldKit = "scripts/verify-models/stock-kit-observed.ts";
 const subscriptions = "scripts/verify-models/subscriptions";
@@ -53,13 +53,18 @@ const check = async (tree: Tree, update = true) => {
     Deno.mkdirSync(dirname(path(file)), { recursive: true });
     Deno.writeTextFileSync(path(file), text);
   }
-  const ratchet = await testInternalsRatchet([path("test/shared")], {
-    blackboxDir: path("test/blackbox/"),
-    configPath: path("deno.json"),
-    seam: [],
-    skippedTrees: [],
-    sourceRoot,
-  });
+  Deno.mkdirSync(path("test/shared"), { recursive: true });
+  Deno.mkdirSync(path("test/features"), { recursive: true });
+  const ratchet = await testInternalsRatchet(
+    [path("test/shared"), path("test/features")],
+    {
+      blackboxDir: path("test/blackbox/"),
+      configPath: path("deno.json"),
+      seam: [],
+      skippedTrees: [],
+      sourceRoot,
+    },
+  );
   const show = Object.entries(tree.original).map(([file, text]) => [
     gitShow("base", file),
     answer(text),

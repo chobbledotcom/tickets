@@ -1,6 +1,6 @@
 // effects: pure
 import type { WarehouseBlockingOrders } from "#db/stock/reservation-orders.ts";
-import { adminPath } from "#shared/admin-surface.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 
 export const reservationCustomerColumn = translatedTableColumn(

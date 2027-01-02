@@ -13,7 +13,24 @@ import {
   buildRss,
   formatVEvent,
 } from "#features/feeds/syndication.ts";
+import {
+  resetEffectiveDomain,
+  setEffectiveDomainForTest,
+} from "#shared/config.ts";
 import { testGroup, testListingWithCount } from "#test-utils/factories.ts";
+import { withSetting } from "#test-utils/settings.ts";
+
+const withDomain = async <T>(
+  domain: string,
+  fn: () => T | Promise<T>,
+): Promise<T> => {
+  setEffectiveDomainForTest(domain);
+  try {
+    return await fn();
+  } finally {
+    resetEffectiveDomain();
+  }
+};
 
 type BuildFeedInputs = Parameters<typeof buildFeedItems>[0];
 
@@ -354,7 +371,7 @@ describe("ICS and RSS formatting", () => {
     );
   });
 
-  it("wraps events in a VCALENDAR document and omits empty optional lines", () => {
+  it("wraps events in a VCALENDAR document and omits empty optional lines", async () => {
     expect(buildIcsCalendar("My, Cal", [])).toBe(
       [
         "BEGIN:VCALENDAR",
@@ -365,132 +382,116 @@ describe("ICS and RSS formatting", () => {
       ].join("\r\n"),
     );
 
-    const ics = buildIcs({
-      domain: "example.com",
-      items: [
-        {
-          date: null,
-          description: "",
-          location: "",
-          name: "Plain",
-          published: "2026-05-01T10:00:00.000Z",
-          slug: "plain",
-          uid: "group-1",
-        },
-      ],
-      title: "Site",
-    });
+    const ics = await withDomain("example.com", () =>
+      buildIcs({
+        items: [
+          {
+            date: null,
+            description: "",
+            location: "",
+            name: "Plain",
+            published: "2026-05-01T10:00:00.000Z",
+            slug: "plain",
+            uid: "group-1",
+          },
+        ],
+        title: "Site",
+      }),
+    );
     expect(ics).toBe(
-      [
-        "BEGIN:VCALENDAR",
-        "VERSION:2.0",
-        "PRODID:-//Chobble Tickets//EN",
-        "X-WR-CALNAME:Site",
-        "BEGIN:VEVENT",
-        "UID:group-1@example.com",
-        "DTSTAMP:20260501T100000Z",
-        "SUMMARY:Plain",
-        "URL:https://example.com/ticket/plain",
-        "END:VEVENT",
-        "END:VCALENDAR",
-      ].join("\r\n"),
+      "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Chobble Tickets//EN\r\nX-WR-CALNAME:Site\r\nBEGIN:VEVENT\r\nUID:group-1@example.com\r\nDTSTAMP:20260501T100000Z\r\nSUMMARY:Plain\r\nURL:https://example.com/ticket/plain\r\nEND:VEVENT\r\nEND:VCALENDAR",
     );
   });
 
-  it("renders listings RSS with Atom self-link, site timezone date, pubDate, categories fallback link, and XML escaping", () => {
-    const rss = buildRss({
-      domain: "example.com",
-      items: [
-        {
-          date: "2026-06-15T14:00:00.000Z",
-          description: "Show\u0007 text",
-          location: "Hall",
-          name: "Gig",
-          published: "2026-05-01T10:00:00.000Z",
-          slug: "gig&1",
-          uid: "group-2",
-        },
-      ],
-      listingsPageServes: true,
-      timezone: "America/New_York",
-      title: "Club",
-    });
+  it("renders listings RSS with Atom self-link, site timezone date, pubDate, categories fallback link, and XML escaping", async () => {
+    const rss = await withDomain("example.com", () =>
+      withSetting({ timezone: "America/New_York" }, () =>
+        buildRss({
+          items: [
+            {
+              date: "2026-06-15T14:00:00.000Z",
+              description: "Show\u0007 text",
+              location: "Hall",
+              name: "Gig",
+              published: "2026-05-01T10:00:00.000Z",
+              slug: "gig&1",
+              uid: "group-2",
+            },
+          ],
+          listingsPageServes: true,
+          title: "Club",
+        }),
+      ),
+    );
     expect(rss).toBe(
-      [
-        '<?xml version="1.0" encoding="UTF-8"?>',
-        '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
-        "  <channel>",
-        "    <title>Club</title>",
-        "    <link>https://example.com/listings</link>",
-        "    <description>Listings from Club</description>",
-        '    <atom:link href="https://example.com/feeds/listings.rss" rel="self" type="application/rss+xml" />',
-        "    <item>",
-        "      <title>Gig</title>",
-        "      <link>https://example.com/ticket/gig&amp;1</link>",
-        '      <guid isPermaLink="true">https://example.com/ticket/gig&amp;1</guid>',
-        "      <description>Show text\nDate: Monday 15 June 2026 at 10:00 EDT\nLocation: Hall</description>",
-        "      <pubDate>Fri, 01 May 2026 10:00:00 GMT</pubDate>",
-        "    </item>",
-        "  </channel>",
-        "</rss>",
-      ].join("\n"),
+      `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Club</title>
+    <link>https://example.com/listings</link>
+    <description>Listings from Club</description>
+    <atom:link href="https://example.com/feeds/listings.rss" rel="self" type="application/rss+xml" />
+    <item>
+      <title>Gig</title>
+      <link>https://example.com/ticket/gig&amp;1</link>
+      <guid isPermaLink="true">https://example.com/ticket/gig&amp;1</guid>
+      <description>Show text\nDate: Monday 15 June 2026 at 10:00 EDT\nLocation: Hall</description>
+      <pubDate>Fri, 01 May 2026 10:00:00 GMT</pubDate>
+    </item>
+  </channel>
+</rss>`,
     );
 
-    const homeLinkedRss = buildRss({
-      domain: "a&b.example",
-      items: [],
-      listingsPageServes: false,
-      timezone: "Europe/London",
-      title: "Club",
-    });
+    const homeLinkedRss = await withDomain("a&b.example", () =>
+      withSetting({ timezone: "Europe/London" }, () =>
+        buildRss({ items: [], listingsPageServes: false, title: "Club" }),
+      ),
+    );
     expect(homeLinkedRss).toBe(
-      [
-        '<?xml version="1.0" encoding="UTF-8"?>',
-        '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
-        "  <channel>",
-        "    <title>Club</title>",
-        "    <link>https://a&amp;b.example/</link>",
-        "    <description>Listings from Club</description>",
-        '    <atom:link href="https://a&amp;b.example/feeds/listings.rss" rel="self" type="application/rss+xml" />',
-        "  </channel>",
-        "</rss>",
-      ].join("\n"),
+      `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Club</title>
+    <link>https://a&amp;b.example/</link>
+    <description>Listings from Club</description>
+    <atom:link href="https://a&amp;b.example/feeds/listings.rss" rel="self" type="application/rss+xml" />
+  </channel>
+</rss>`,
     );
   });
 
-  it("renders news RSS with exact RSS 2.0 + Atom self-link structure", () => {
-    const newsRss = buildNewsRss(
-      [
-        {
-          created: "2026-05-01T10:00:00.000Z",
-          id: 1,
-          name: "Hello",
-          slug: "hello",
-          snippet: "Welcome",
-        },
-      ],
-      "example.com",
-      "Club",
+  it("renders news RSS with exact RSS 2.0 + Atom self-link structure", async () => {
+    const newsRss = await withDomain("example.com", () =>
+      buildNewsRss(
+        [
+          {
+            created: "2026-05-01T10:00:00.000Z",
+            id: 1,
+            name: "Hello",
+            slug: "hello",
+            snippet: "Welcome",
+          },
+        ],
+        "Club",
+      ),
     );
     expect(newsRss).toBe(
-      [
-        '<?xml version="1.0" encoding="UTF-8"?>',
-        '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
-        "  <channel>",
-        "    <title>Club</title>",
-        "    <link>https://example.com/news</link>",
-        "    <description>News from Club</description>",
-        '    <atom:link href="https://example.com/feeds/news.rss" rel="self" type="application/rss+xml" />',
-        "    <item>",
-        "      <title>Hello</title>",
-        "      <link>https://example.com/news/hello</link>",
-        '      <guid isPermaLink="true">https://example.com/news/hello</guid>',
-        "      <description>Welcome</description>",
-        "      <pubDate>Fri, 01 May 2026 10:00:00 GMT</pubDate>",
-        "    </item>",
-        "  </channel>",
-        "</rss>",
-      ].join("\n"),
+      `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Club</title>
+    <link>https://example.com/news</link>
+    <description>News from Club</description>
+    <atom:link href="https://example.com/feeds/news.rss" rel="self" type="application/rss+xml" />
+    <item>
+      <title>Hello</title>
+      <link>https://example.com/news/hello</link>
+      <guid isPermaLink="true">https://example.com/news/hello</guid>
+      <description>Welcome</description>
+      <pubDate>Fri, 01 May 2026 10:00:00 GMT</pubDate>
+    </item>
+  </channel>
+</rss>`,
     );
   });
 });

@@ -1,7 +1,7 @@
 /** Where one failed refund attempt can safely send the owner. */
 
 import { attendeeActionUrlWithReturn } from "#features/attendees/route-helpers.ts";
-import { errorRedirect } from "#features/response.ts";
+import { errorRedirect } from "#features/http/response.ts";
 import { t } from "#i18n";
 import type { RefundBatchResult } from "./provider.ts";
 

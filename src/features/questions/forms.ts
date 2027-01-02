@@ -13,8 +13,8 @@ import { t } from "#i18n";
 import { defineFieldsForm, defineTextForm } from "#shared/forms/definition.ts";
 import { requireChoiceOptions } from "#shared/forms/field.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { answerLevelLabel } from "#templates/admin/answer-level.ts";
 import { formattingHint } from "#templates/components/formatting-hint.ts";
+import { answerLevelLabel } from "./answer-level.ts";
 
 /** The question form, built for each request so that the Ask choices read the
  * active catalog. */

@@ -3,8 +3,9 @@
  * group links: can an opt-in add-on be reached only through a suppressed
  * child? */
 
+import { readPage } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
-import { getNonStandaloneChildIds } from "#db/listing-parents.ts";
+import { nonStandaloneChildIdsPart } from "#db/listing-parents.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import type { ModifierScope, ModifierTrigger } from "./price.ts";
 import {
@@ -43,10 +44,10 @@ export const childAddOnSaveError = async (
 ): Promise<string | null> => {
   const allListings = await getAllListings();
   const allIds = allListings.map((listing) => listing.id);
-  const [childIds, membership] = await Promise.all([
-    getNonStandaloneChildIds(allIds),
-    listingGroups.getIdsByKeys(allIds),
-  ]);
+  const { childIds, membership } = await readPage({
+    childIds: nonStandaloneChildIdsPart(allIds),
+    membership: listingGroups.idsByKeyPart(allIds),
+  });
   const membershipListings: ListingGroupMembership[] = allListings.map(
     (listing) => toListingGroupMembership(listing, membership),
   );

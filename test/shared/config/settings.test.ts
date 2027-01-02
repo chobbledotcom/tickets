@@ -12,7 +12,7 @@ import {
   seedEffectiveDomainHost,
   setEffectiveDomainForTest,
 } from "#shared/config.ts";
-import { runWithRequestContext } from "#shared/request-context.ts";
+import { runWithRequestContext } from "#shared/request/context.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 

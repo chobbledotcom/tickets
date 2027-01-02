@@ -1,7 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { modifierGroups, modifierListings } from "#features/modifiers/db.ts";
-import { createServiceChargeScenario } from "#test/integration/server/webhooks/service-charge-scenario.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import {
@@ -19,6 +18,7 @@ import {
   checkoutSessionEvent,
   expectWebhookProcessed,
 } from "#test-utils/webhooks.ts";
+import { createServiceChargeScenario } from "./service-charge-scenario.ts";
 
 /** Two listings (£10 / £25) for the in-scope-vs-out-of-scope modifier tests
  *  below — identical for both the listing-scoped and group-scoped variants,

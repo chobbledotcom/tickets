@@ -6,7 +6,7 @@ import { getAttendeeBalanceState } from "#db/attendees/balance.ts";
 import { execute } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
-import { stripeApi } from "#shared/stripe.ts";
+import { stripeApi } from "#shared/stripe/index.ts";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { createReservedAttendee } from "#test-utils/balance.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -83,15 +83,16 @@ describeWithEnv("server (balance payment replay)", { db: true }, () => {
     const { getRefundPaymentReferences } = await import(
       "#db/payment-references.ts"
     );
-    const { getTestPrivateKey } = await import("#test-utils/crypto.ts");
+    const { withTestSession } = await import("#test-utils/session.ts");
     const { requireCompleteRefundReferences } = await import(
       "#test-utils/payment-references.ts"
     );
     const references = requireCompleteRefundReferences(
       (
-        await getRefundPaymentReferences(
-          [{ currentPaymentId: "", id: attendeeId }],
-          await getTestPrivateKey(),
+        await withTestSession(() =>
+          getRefundPaymentReferences([
+            { currentPaymentId: "", id: attendeeId },
+          ]),
         )
       ).get(attendeeId)!,
     );

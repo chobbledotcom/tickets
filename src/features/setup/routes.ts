@@ -4,19 +4,24 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import { SetupAlreadyCompleteError, settings } from "#db/settings.ts";
-import { applyFlash, parseFormWithCsrf } from "#features/csrf.ts";
+import { parseFormWithCsrf } from "#features/http/csrf.ts";
 import {
   errorRedirect,
   htmlResponse,
   redirectResponse,
-} from "#features/response.ts";
-import { createRouter, defineRoutes } from "#features/router.ts";
+} from "#features/http/response.ts";
+import { createRouter, defineRoutes } from "#features/http/router.ts";
 import { t } from "#i18n";
 import { DEFAULT_COUNTRY, isValidCountry } from "#shared/countries.ts";
 import { signCsrfToken, verifySignedCsrfToken } from "#shared/csrf.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { setSavedFormData } from "#shared/forms/saved-data.ts";
-import { ErrorCode, logDbError, logDebug, logError } from "#shared/logger.ts";
+import {
+  ErrorCode,
+  logDbError,
+  logDebug,
+  logError,
+} from "#shared/logger/index.ts";
 import { getSetupForm } from "#templates/fields/admin.ts";
 import { setupCompletePage, setupPage } from "./templates.tsx";
 
@@ -77,9 +82,9 @@ type SetupHandler = (
 /**
  * Handle GET /setup/
  */
-const handleSetupGet: SetupHandler = async (request, isSetupComplete) => {
+const handleSetupGet: SetupHandler = async (_request, isSetupComplete) => {
   if (await isSetupComplete()) return redirectResponse("/");
-  return setupResponse(applyFlash(request).error);
+  return setupResponse();
 };
 
 /**

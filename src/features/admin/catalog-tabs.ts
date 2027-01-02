@@ -1,9 +1,9 @@
 import { OVERVIEW_TAB } from "#features/admin/entity-pages.ts";
-import type { AuthSession } from "#features/auth.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import { isStaffRole } from "#types";
 
-export const staffOnly = (session: AuthSession): boolean =>
-  isStaffRole(session.adminLevel);
+export const staffOnly = (): boolean =>
+  isStaffRole(currentAdminSurface().adminLevel);
 
 /** Only staff can see customer details on a group or listing. */
 export const catalogTabs = <Overview, Attendees>({

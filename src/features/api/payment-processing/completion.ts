@@ -1,5 +1,5 @@
+import type { BookingIntent } from "#booking/intent.ts";
 import type { PaymentResult } from "#features/api/webhook-types.ts";
-import type { BookingIntent } from "#shared/booking-intent.ts";
 import type { FreeTextAnswers } from "#shared/email/answers.ts";
 import type { RegistrationPackageFacts } from "#shared/registration-package-facts.ts";
 import { firstOf } from "#shared/required-value.ts";

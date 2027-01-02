@@ -11,23 +11,24 @@ import type { BrowsingAttendee } from "#db/attendees/queries.ts";
 import { readGroupDoor } from "#db/groups/door.ts";
 import { getListingPickerNames } from "#db/listings/catalog.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
-import { type AuthSession, withAuth } from "#features/auth.ts";
-import type { IdRouteHandler } from "#features/entity.ts";
-import { jsonResponse } from "#features/response.ts";
+import { type AuthSession, withAuth } from "#features/auth/index.ts";
+import type { IdRouteHandler } from "#features/http/entity.ts";
+import { jsonResponse } from "#features/http/response.ts";
 import {
   type DestinationGates,
   guardedDestinationRoute,
-} from "#features/route-gates.ts";
+} from "#features/http/route-gates.ts";
 import { sumOf } from "#fp";
 import {
   type AdminDestinationId,
   adminRecordPath,
-} from "#shared/admin-surface.ts";
-import { formatDateLabel } from "#shared/date-labels.ts";
-import { idSet } from "#shared/fp-records.ts";
+} from "#shared/admin-surface/index.ts";
+import { formatDateLabel } from "#shared/dates/labels.ts";
+import { idSet } from "#shared/fp/records.ts";
 import { SCANNER_CSRF_MAX_AGE_S } from "#shared/limits.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { RosterOption } from "#shared/roster-option.ts";
+import { requireRequestSession } from "#shared/session/context.ts";
 import { hasTicketQuantity } from "#types";
 import { listingScope, type ScanScope } from "./answer.ts";
 import { listingHasDoor, owingListings, scanAdmits } from "./decision.ts";
@@ -111,10 +112,10 @@ const doorRoute =
   ({ jsonPolicy }: DestinationGates): IdRouteHandler => {
     const policy = jsonPolicy(SCANNER_CSRF_MAX_AGE_S);
     return (request, { id }) =>
-      withAuth(request, policy, async (session, body) => {
+      withAuth(request, policy, async (body) => {
         const door = await load(id);
         return door
-          ? answer(door, { body, request, session })
+          ? answer(door, { body, request, session: requireRequestSession() })
           : jsonResponse({ status: "not_found" }, 404);
       });
   };

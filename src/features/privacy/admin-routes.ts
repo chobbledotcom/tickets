@@ -25,7 +25,6 @@ import {
 } from "#db/provider-refund-cases.ts";
 import { settings } from "#db/settings.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import { applyFlash } from "#features/csrf.ts";
 import {
   adminRedirect,
   errorRedirect,
@@ -33,31 +32,30 @@ import {
   infoRedirect,
   notFoundResponse,
   redirect,
-} from "#features/response.ts";
+} from "#features/http/response.ts";
 import {
   authResponsePageRoute,
   formPolicyAt,
   pageGuardAt,
-} from "#features/route-gates.ts";
-import { getSearchParam } from "#features/url.ts";
+} from "#features/http/route-gates.ts";
+import { getSearchParam } from "#features/http/url.ts";
 import { t } from "#i18n";
 import { refundEvidenceActionAllowed } from "#payment/refund-authority-lifecycle.ts";
-import { adminPattern } from "#shared/admin-surface.ts";
-import { createAuthedFormRoute } from "#shared/app-forms.ts";
-import { isContactChannel } from "#shared/contact-channel.ts";
+import { adminPattern } from "#shared/admin-surface/index.ts";
+import { isContactChannel } from "#shared/contact/channel.ts";
+import { createAuthedFormRoute } from "#shared/forms/app.ts";
 import { nowIso, nowMs } from "#shared/now.ts";
 import { orphanRetentionCutoffIso } from "#shared/orphan-retention.ts";
 import {
   REFUND_CHECK,
   REFUND_OWNER_CHOICES,
-} from "#shared/provider-refund-choices.ts";
-import { readProviderRefundCursor } from "#shared/provider-refund-cursor.ts";
+} from "#shared/provider-refunds/choices.ts";
+import { readProviderRefundCursor } from "#shared/provider-refunds/cursor.ts";
 import {
   type OwnerRecoveryRefundTarget,
   type ProviderRefundResult,
   requestProviderRefund,
-} from "#shared/provider-refunds.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+} from "#shared/provider-refunds/index.ts";
 import { parseNonNegativeInt } from "#shared/validation/number.ts";
 import { getPrivacyEraseForm, PRIVACY_ERASE_FORM_ID } from "./erase-form.ts";
 import {
@@ -84,33 +82,28 @@ const paymentWorkCursor = (request: Request) => {
   return {};
 };
 
-const privacyGetRoute = authResponsePageRoute(PRIVACY_PATH)(
-  async (session, request, flash) => {
-    const refundCursor = new URL(request.url).searchParams.get("refund_after");
-    const refundAfter =
-      refundCursor === null
-        ? undefined
-        : await readProviderRefundCursor(refundCursor);
-    if (refundAfter === null) {
-      return htmlResponse(t("privacy.refunds.invalid_cursor"), 400);
-    }
-    const queues = await readPage({
-      paymentWorkPage: orphanPaymentWorkPart(paymentWorkCursor(request)),
-      providerRefundCases: providerRefundCasesPart(refundAfter),
-      purgeableOrphanCount: purgeableOrphanCountPart(nowIso()),
-    });
-    return htmlResponse(
-      adminPrivacyPage(session, {
-        ...queues,
-        autoPurgeOrphans: settings.autoPurgeOrphans,
-        error: flash.error,
-        info: flash.info,
-        orphanRetention: settings.orphanPurgeRetention,
-        success: flash.success,
-      }),
-    );
-  },
-);
+const privacyGetRoute = authResponsePageRoute(PRIVACY_PATH)(async (request) => {
+  const refundCursor = new URL(request.url).searchParams.get("refund_after");
+  const refundAfter =
+    refundCursor === null
+      ? undefined
+      : await readProviderRefundCursor(refundCursor);
+  if (refundAfter === null) {
+    return htmlResponse(t("privacy.refunds.invalid_cursor"), 400);
+  }
+  const queues = await readPage({
+    paymentWorkPage: orphanPaymentWorkPart(paymentWorkCursor(request)),
+    providerRefundCases: providerRefundCasesPart(refundAfter),
+    purgeableOrphanCount: purgeableOrphanCountPart(nowIso()),
+  });
+  return htmlResponse(
+    adminPrivacyPage({
+      ...queues,
+      autoPurgeOrphans: settings.autoPurgeOrphans,
+      orphanRetention: settings.orphanPurgeRetention,
+    }),
+  );
+});
 
 type RefundCaseRoute = (
   request: Request,
@@ -118,16 +111,11 @@ type RefundCaseRoute = (
 ) => Promise<Response>;
 
 const handleRefundCaseGet: RefundCaseRoute = (request, { id }) =>
-  pageGuardAt(REFUND_CASE_PATTERN)(request, async (session) => {
-    const refundCase = await loadProviderRefundCase(
-      id,
-      await requireRequestPrivateKey(),
-    );
+  pageGuardAt(REFUND_CASE_PATTERN)(request, async () => {
+    const refundCase = await loadProviderRefundCase(id);
     return refundCase === null
       ? notFoundResponse()
-      : htmlResponse(
-          adminProviderRefundCasePage(session, refundCase, applyFlash(request)),
-        );
+      : htmlResponse(adminProviderRefundCasePage(refundCase));
   });
 
 type ExistingProviderRefundResult = Exclude<
@@ -170,10 +158,7 @@ const checkProviderAgain = async (
   id: number,
   revision: number,
 ): Promise<Response> => {
-  const refundCase = await loadProviderRefundCase(
-    id,
-    await requireRequestPrivateKey(),
-  );
+  const refundCase = await loadProviderRefundCase(id);
   if (refundCase === null) return notFoundResponse();
   if (!mayCheckProvider(refundCase)) {
     return refundCaseChanged(id);
@@ -239,7 +224,6 @@ const handleRefundCasePost: RefundCaseRoute = createAuthedFormRoute({
       activityMessage: t(REFUND_OWNER_CHOICES[choice].log, { id }),
       choice,
       id,
-      privateKey: await requireRequestPrivateKey(),
       revision,
     });
     if (result === "missing") return notFoundResponse();

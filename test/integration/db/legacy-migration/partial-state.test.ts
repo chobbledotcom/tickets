@@ -3,15 +3,15 @@ import { afterEach, describe, it } from "@std/testing/bdd";
 import { setDb } from "#db/client.ts";
 import { initDb } from "#db/migrations.ts";
 import { sql } from "#db/sql.ts";
+import { expectAttendeeRow } from "#test-utils/attendee-rows.ts";
+import { setupTestEncryptionKey } from "#test-utils/env.ts";
 import {
   createLegacyMigrationHarness,
   expectAttendeeCols,
   LEGACY_DB_SCHEMA_HASH,
   LEGACY_DB_UPDATE,
   seedLegacySchemaMarkers,
-} from "#test/integration/db/legacy-migration/helpers.ts";
-import { expectAttendeeRow } from "#test-utils/attendee-rows.ts";
-import { setupTestEncryptionKey } from "#test-utils/env.ts";
+} from "./helpers.ts";
 
 describe("db > listing_attendees migration from legacy schema (partial state)", () => {
   const h = createLegacyMigrationHarness();

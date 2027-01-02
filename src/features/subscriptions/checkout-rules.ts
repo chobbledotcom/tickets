@@ -2,7 +2,7 @@
 /** The orders a subscription checkout can take. */
 
 import { t } from "#i18n";
-import type { CheckoutIntent, CheckoutItem } from "#shared/payments.ts";
+import type { CheckoutIntent, CheckoutItem } from "#payment/index.ts";
 import type { PaymentProviderType } from "#types";
 
 export type SubscriptionItem = CheckoutItem & {

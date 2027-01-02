@@ -13,11 +13,11 @@ import {
   errorRedirect,
   publicPageResponse,
   redirect,
-} from "#features/response.ts";
-import { createRouter, defineRoutes } from "#features/router.ts";
+} from "#features/http/response.ts";
+import { createRouter, defineRoutes } from "#features/http/router.ts";
 import { t } from "#i18n";
-import { createFormRoute, publicFormPage } from "#shared/app-forms.ts";
-import type { ResponseHandler } from "#shared/response-steps.ts";
+import { createFormRoute, publicFormPage } from "#shared/forms/app.ts";
+import type { ResponseHandler } from "#shared/response/steps.ts";
 import { getJoinForm } from "#templates/fields/admin.ts";
 import type { User } from "#types";
 import { joinCompletePage, joinErrorPage, joinPage } from "./templates.tsx";
@@ -89,10 +89,8 @@ const joinRoute =
 /**
  * Handle GET /join/:code
  */
-const handleJoinGet = joinRoute((request, code, _user, username) =>
-  publicFormPage(request, (flash) =>
-    joinPage(code, username, getJoinForm().render(), flash.error),
-  ),
+const handleJoinGet = joinRoute((_request, code, _user, username) =>
+  publicFormPage(() => joinPage(code, username, getJoinForm().render())),
 );
 
 const setPasswordRoute = (code: string, user: User) =>

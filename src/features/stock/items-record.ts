@@ -3,15 +3,15 @@
 import { recordsOf } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import {
+  allStockItemsPart,
   deleteStockItem,
-  getAllStockItems,
   type StockItem,
   type StockItemInput,
   stockItemWrites,
   transitionStockItem,
 } from "#db/stock/items.ts";
 import { t } from "#i18n";
-import { formatDateLabel } from "#shared/date-labels.ts";
+import { formatDateLabel } from "#shared/dates/labels.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
 import {
@@ -82,7 +82,7 @@ export const stockItemRecord = defineNamedRowRecord<
 >()(
   stockRecordSpec(
     "item",
-    getAllStockItems,
+    allStockItemsPart,
     recordsOf(tables.stock_items).onePart,
     stockItemRefusals,
     stockItemWrites,

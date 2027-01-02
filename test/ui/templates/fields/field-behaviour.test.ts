@@ -5,7 +5,7 @@ import { getListingForm } from "#features/listings/fields.ts";
 import { getModifierForm } from "#features/modifiers/form.ts";
 import { resetI18nForTest } from "#i18n";
 import type { Field } from "#shared/forms/field.ts";
-import { storedListingFields } from "#shared/listing-fields.ts";
+import { storedListingFields } from "#shared/listings/fields.ts";
 import {
   getBuiltSiteForm,
   getLogisticsAgentForm,

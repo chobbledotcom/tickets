@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
+import type { SessionMetadata } from "#payment/index.ts";
 import { handleRequest } from "#routes";
-import type { SessionMetadata } from "#shared/payments.ts";
 import { expectSessionFailed } from "#test-utils/processed-payments.ts";
 import { stripeCheckoutSession } from "#test-utils/stripe/payloads.ts";
 import type { Attendee } from "#types";

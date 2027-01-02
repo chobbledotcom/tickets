@@ -25,7 +25,7 @@ import {
   sqlName,
 } from "#db/sql.ts";
 import { fieldName } from "#shared/column-names.ts";
-import { bindFirst } from "#shared/fp-bind.ts";
+import { bindFirst } from "#shared/fp/bind.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   and,

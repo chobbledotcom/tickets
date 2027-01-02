@@ -17,18 +17,16 @@ import type { BrowsingAttendee } from "#db/attendees/queries.ts";
 import { getAttendeesByTokens } from "#db/attendees/tokens.ts";
 import { getRosterAttendeesByListingIds } from "#db/listings/attendees.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
-import { jsonResponse } from "#features/response.ts";
+import { jsonResponse } from "#features/http/response.ts";
 import {
   resolveEntries,
   type TokenEntry,
 } from "#features/tickets/token-utils.ts";
 import { requiredMapValue, sumOf, unique } from "#fp";
-import { ErrorCode, logError } from "#shared/logger.ts";
+import { ErrorCode, logError } from "#shared/logger/index.ts";
 import { requireValue } from "#shared/required-value.ts";
-import {
-  getRequestPrivateKey,
-  requireRequestPrivateKey,
-} from "#shared/session-private-key.ts";
+import { getRequestPrivateKey } from "#shared/session/private-key.ts";
+import { isPositiveSafeInteger } from "#shared/validation/number.ts";
 import { scanOperationGuard } from "./db.ts";
 import {
   decideScan,
@@ -43,8 +41,10 @@ import {
   foundDelivery,
   isAdmitCount,
   type PersonLoader,
+  parseScanBody,
   type QueuedDelivery,
   queuedDelivery,
+  type ScanBody,
 } from "./delivery.ts";
 import {
   type AdmissionWrite,
@@ -80,10 +80,7 @@ export const listingScope = (listingId: number): ScanScope => ({
 export const scopeAttendees = async (
   scope: ScanScope,
 ): Promise<DecryptedAttendeeRow<BrowsingAttendee>[]> =>
-  decryptAttendees(
-    await getRosterAttendeesByListingIds([...scope.listingIds]),
-    await requireRequestPrivateKey(),
-  );
+  decryptAttendees(await getRosterAttendeesByListingIds([...scope.listingIds]));
 
 /** Perform one scan's whole admission as one transaction: every unit's
  * admit, and one activity row per listing that really admitted tickets.
@@ -193,7 +190,6 @@ const scanBy = async (
   scope: ScanScope,
   load: PersonLoader,
   controls: ScanControls,
-  privateKey: CryptoKey,
   refuseWrongListing: boolean,
   delivery?: QueuedDelivery,
 ): Promise<Response> => {
@@ -201,7 +197,7 @@ const scanBy = async (
   if (!awb) return jsonResponse({ status: "not_found" }, 404);
   const allEntries = await resolveEntries([awb]);
   const readAttendeeName = async (): Promise<string> =>
-    (await decryptPiiBlob(awb.pii_blob, privateKey)).name;
+    (await decryptPiiBlob(awb.pii_blob)).name;
   // A delivery the ledger already took is a retry of one that landed. It
   // answers that landing here, before any fresh decision runs. A fresh
   // decision picks the next tier, or asks again for an ID check the first
@@ -322,15 +318,14 @@ type ScanPersonRef =
   | { kind: "token"; token: string }
   | { kind: "token_hash"; tokenHash: string };
 
-const personRef = (body: Record<string, unknown>): ScanPersonRef | null => {
-  const token = typeof body.token === "string" ? body.token : undefined;
-  const tokenHash =
-    typeof body.token_hash === "string" ? body.token_hash : undefined;
-  const attendeeId =
-    typeof body.attendee_id === "number" ? body.attendee_id : undefined;
-  if (token !== undefined) return { kind: "token", token };
-  if (tokenHash !== undefined) return { kind: "token_hash", tokenHash };
-  if (attendeeId !== undefined) return { id: attendeeId, kind: "attendee_id" };
+const personRef = (parsed: ScanBody): ScanPersonRef | null => {
+  if (parsed.token !== null) return { kind: "token", token: parsed.token };
+  if (parsed.tokenHash !== null) {
+    return { kind: "token_hash", tokenHash: parsed.tokenHash };
+  }
+  if (parsed.attendeeId !== null && isPositiveSafeInteger(parsed.attendeeId)) {
+    return { id: parsed.attendeeId, kind: "attendee_id" };
+  }
   return null;
 };
 
@@ -360,12 +355,13 @@ export const processScan = async (
   body: Record<string, unknown>,
   door: string,
 ): Promise<Response> => {
-  if (body.quantity !== undefined && !isAdmitCount(body.quantity)) {
+  const parsed = parseScanBody(body);
+  if (parsed.quantity !== undefined && !isAdmitCount(parsed.quantity)) {
     return apiErrorResponse("Invalid quantity");
   }
-  const delivery = queuedDelivery(body);
+  const delivery = queuedDelivery(parsed);
   if (delivery instanceof Response) return delivery;
-  const ref = personRef(body);
+  const ref = personRef(parsed);
   if (!ref) return apiErrorResponse("Missing token");
   const privateKey = await getRequestPrivateKey();
   if (!privateKey) {
@@ -385,11 +381,10 @@ export const processScan = async (
     scope,
     personLoader(scope, ref, door),
     {
-      count: isAdmitCount(body.quantity) ? body.quantity : undefined,
-      force: body.force === true && ref.kind === "token",
-      idVerified: body.id_verified === true,
+      count: isAdmitCount(parsed.quantity) ? parsed.quantity : undefined,
+      force: parsed.force && ref.kind === "token",
+      idVerified: parsed.idVerified,
     },
-    privateKey,
     ref.kind !== "token",
     delivery,
   );

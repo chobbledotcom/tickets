@@ -3,8 +3,8 @@ import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import { adminScannerPage } from "#features/scanner/templates.tsx";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
@@ -31,18 +31,25 @@ const LISTING_PATHS = {
   search: "/admin/listing/3/scan-search",
 };
 
+const scannerPage = (
+  paths: typeof GROUP_PATHS,
+  checkInEveryListing: boolean | undefined,
+): string =>
+  withOwnerRole(() =>
+    adminScannerPage(
+      { name: "Doors" },
+      paths,
+      checkInEveryListing,
+      DOOR_CACHE_KEY,
+      RETENTION_DAYS,
+    ),
+  );
+
 describe("the admin scanner page template", () => {
   beforeAll(setupAdminPageTest);
 
   it("points both checking paths at the door it scans for", () => {
-    const html = adminScannerPage(
-      { name: "Doors" },
-      GROUP_PATHS,
-      OWNER_SESSION,
-      false,
-      DOOR_CACHE_KEY,
-      RETENTION_DAYS,
-    );
+    const html = scannerPage(GROUP_PATHS, false);
 
     expectIncludesAll(html, [
       "<title>Scanner: Doors</title>",
@@ -53,14 +60,7 @@ describe("the admin scanner page template", () => {
   });
 
   it("draws an empty name search, with no person in the page", () => {
-    const html = adminScannerPage(
-      { name: "Doors" },
-      GROUP_PATHS,
-      OWNER_SESSION,
-      false,
-      DOOR_CACHE_KEY,
-      RETENTION_DAYS,
-    );
+    const html = scannerPage(GROUP_PATHS, false);
 
     // The door asks the search route for a person by name, so the page
     // itself lists nobody.
@@ -75,14 +75,7 @@ describe("the admin scanner page template", () => {
   });
 
   it("carries the door's cache key for the device, once", () => {
-    const html = adminScannerPage(
-      { name: "Doors" },
-      GROUP_PATHS,
-      OWNER_SESSION,
-      false,
-      DOOR_CACHE_KEY,
-      RETENTION_DAYS,
-    );
+    const html = scannerPage(GROUP_PATHS, false);
 
     // The device digests a scan under this key. The page is the only
     // response that carries it, and it carries it once.
@@ -91,14 +84,7 @@ describe("the admin scanner page template", () => {
   });
 
   it("carries the door's replay window for the device, once", () => {
-    const html = adminScannerPage(
-      { name: "Doors" },
-      GROUP_PATHS,
-      OWNER_SESSION,
-      false,
-      DOOR_CACHE_KEY,
-      RETENTION_DAYS,
-    );
+    const html = scannerPage(GROUP_PATHS, false);
 
     // The client sends no queued check-in older than this window: past it
     // the server's replay record is gone. The page is the only response
@@ -108,14 +94,7 @@ describe("the admin scanner page template", () => {
   });
 
   it("hands the queue count to a polite live region", () => {
-    const html = adminScannerPage(
-      { name: "Doors" },
-      GROUP_PATHS,
-      OWNER_SESSION,
-      false,
-      DOOR_CACHE_KEY,
-      RETENTION_DAYS,
-    );
+    const html = scannerPage(GROUP_PATHS, false);
 
     // The sync rewrites the count in place; the live region is the only
     // announcement a screen reader gets, and it reads the count, not the
@@ -127,14 +106,7 @@ describe("the admin scanner page template", () => {
   it("carries the check-every-listing warning as an alert, with no way to change it at the door", () => {
     // The flag, not the door's kind, draws the warning: the group's route
     // passes it only for a multi-listing door whose stored rule is on.
-    const warned = adminScannerPage(
-      { name: "Doors" },
-      GROUP_PATHS,
-      OWNER_SESSION,
-      true,
-      DOOR_CACHE_KEY,
-      RETENTION_DAYS,
-    );
+    const warned = scannerPage(GROUP_PATHS, true);
     expectIncludesAll(warned, [
       'role="alert"',
       "Scanning a ticket in this group will check in ALL of the listings in the customer's order in that group",
@@ -143,40 +115,19 @@ describe("the admin scanner page template", () => {
     assert(!warned.includes('name="scanChecksInAllListings"'));
     assert(!warned.includes('action="/admin/groups/5/scanner"'));
 
-    const quiet = adminScannerPage(
-      { name: "Doors" },
-      GROUP_PATHS,
-      OWNER_SESSION,
-      false,
-      DOOR_CACHE_KEY,
-      RETENTION_DAYS,
-    );
+    const quiet = scannerPage(GROUP_PATHS, false);
     assert(!quiet.includes("Scanning a ticket in this group"));
   });
 
   it("a caller that omits the every-listing rule stays quiet, not warned", () => {
     // A one-listing door's route passes the flag itself; a direct caller
     // that leaves it out gets the safe default, never the warning.
-    const html = adminScannerPage(
-      { name: "Doors" },
-      LISTING_PATHS,
-      OWNER_SESSION,
-      undefined,
-      DOOR_CACHE_KEY,
-      RETENTION_DAYS,
-    );
+    const html = scannerPage(LISTING_PATHS, undefined);
     assert(!html.includes("Scanning a ticket in this group"));
   });
 
   it("draws the skeleton the scanner script drives", () => {
-    const html = adminScannerPage(
-      { name: "Doors" },
-      GROUP_PATHS,
-      OWNER_SESSION,
-      false,
-      DOOR_CACHE_KEY,
-      RETENTION_DAYS,
-    );
+    const html = scannerPage(GROUP_PATHS, false);
     // The two asks the door puts before it admits: a forced or ID-checked
     // check-in, and how many tickets a multi-place booking admits.
     expectIncludesAll(html, [

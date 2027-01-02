@@ -5,7 +5,7 @@ import { groupForms } from "#features/groups/form-fields.ts";
 import { getHolidayForm } from "#features/holidays/form.ts";
 import { getListingForm } from "#features/listings/fields.ts";
 import type { Field } from "#shared/forms/field.ts";
-import { storedListingFields } from "#shared/listing-fields.ts";
+import { storedListingFields } from "#shared/listings/fields.ts";
 import {
   getBuiltSiteForm,
   getChangePasswordForm,

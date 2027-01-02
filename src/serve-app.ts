@@ -12,7 +12,7 @@
  */
 
 import { setN1GuardNotifyOnly } from "#db/query-log.ts";
-import { temporaryErrorResponse } from "#features/response.ts";
+import { temporaryErrorResponse } from "#features/http/response.ts";
 import { once } from "#fp";
 import { handleRequest } from "#routes";
 import { validateBootChecks } from "#shared/boot-checks.ts";
@@ -21,7 +21,7 @@ import {
   ORIGIN_CACHE_HEADER,
   PRIVATE_IMMUTABLE,
   PUBLIC_IMMUTABLE,
-} from "#shared/cache-headers.ts";
+} from "#shared/cache/headers.ts";
 import { seedEffectiveDomainHost } from "#shared/config.ts";
 import { getEnv } from "#shared/env.ts";
 import {
@@ -29,13 +29,13 @@ import {
   formatRequestError,
   logDebug,
   logError,
-} from "#shared/logger.ts";
+} from "#shared/logger/index.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   scheduledAccessFromEnv,
   scheduledResponse,
-} from "#shared/scheduled-access.ts";
-import { initSentry } from "#shared/sentry.ts";
+} from "#shared/scheduled/access.ts";
+import { initSentry } from "#shared/sentry/index.ts";
 
 const runtimeLoadFinishedAt = performance.now();
 
@@ -103,7 +103,9 @@ const serveHandler = async (
   try {
     await initialize();
     if (scheduledAccess.kind === "authorized") {
-      const { handleScheduledRequest } = await import("#features/scheduled.ts");
+      const { handleScheduledRequest } = await import(
+        "#features/app/scheduled.ts"
+      );
       return await handleScheduledRequest(request);
     }
     return await handleRequest(request, clientIp);

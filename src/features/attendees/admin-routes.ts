@@ -1,3 +1,4 @@
+import { createdBookingEntries } from "#booking/lines.ts";
 import { logActivity } from "#db/activity-log.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import {
@@ -7,12 +8,13 @@ import {
 } from "#db/attendees/notification-flags.ts";
 import { getAttendeeBookingRowsRaw } from "#db/attendees/queries.ts";
 import { storedBookingSource } from "#db/contact-tokens.ts";
+import { readPage } from "#db/fill-together.ts";
 import { resendWebhookPart } from "#db/listings/catalog.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { hasAnyPaymentReference } from "#db/payment-references.ts";
 import {
-  getAttendeeLineAnswers,
-  getAttendeeTextAnswers,
+  attendeeLineAnswersPart,
+  attendeeTextAnswersPart,
   textAnswersOf,
 } from "#db/questions/attendee-answers/reads.ts";
 import { isTicketHeld } from "#db/questions/line-answers.ts";
@@ -21,27 +23,29 @@ import {
   destinationRoutes,
   entityTabRoutes,
 } from "#features/admin/route-tables.ts";
+import { redirect } from "#features/http/response.ts";
+import {
+  type DestinationGates,
+  featureRoutes,
+  guardedDestinationRoutes,
+} from "#features/http/route-gates.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
 import { handleAttendeeLogisticsPost } from "#features/logistics/attendee-routes.ts";
-import { redirect } from "#features/response.ts";
-import { featureRoutes, formPolicyAt } from "#features/route-gates.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
 import { partition } from "#fp";
 import { t } from "#i18n";
-import { adminPattern } from "#shared/admin-surface.ts";
-import { createAuthedFormRoute } from "#shared/app-forms.ts";
-import { createdBookingEntries } from "#shared/booking-lines.ts";
+import { isIncompletePayment } from "#payment/incomplete.ts";
+import { adminPattern } from "#shared/admin-surface/index.ts";
 import {
   ATTENDEE_DEMO_FIELDS,
   applyDemoOverrides,
 } from "#shared/demo/overrides.ts";
 import { heldFreeTexts } from "#shared/email/answers.ts";
-import type { EmailEntry } from "#shared/email.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { EmailEntry } from "#shared/email/index.ts";
+import { createAuthedFormRoute } from "#shared/forms/app.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { validateForm } from "#shared/forms/validation.ts";
-import { isIncompletePayment } from "#shared/incomplete-payment.ts";
-import { bestEffort } from "#shared/logger.ts";
+import { bestEffort } from "#shared/logger/index.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import {
   logAndNotifyRegistration,
@@ -72,9 +76,9 @@ import {
 } from "./delete.ts";
 import { handleRefreshPayment } from "./edit.ts";
 import {
-  handleAttendeeEditPost,
-  handleAttendeeNewGet,
-  handleAttendeeNewPost,
+  createAttendeeGet,
+  createAttendeePost,
+  editAttendeePost,
 } from "./form-routes.ts";
 import { hiddenAnswerHandlers } from "./hidden-answers.ts";
 import { handleAttendeesCsvExport, handleAttendeesListGet } from "./list.ts";
@@ -97,7 +101,7 @@ import { adminResendNotificationPage } from "./templates.tsx";
  */
 const handleDeleteIncomplete = attendeeFormAction(
   "/admin/listing/:listingId/attendee/:attendeeId/delete-incomplete",
-  async (data, _session, _form, listingId, attendeeId) => {
+  async (data, _form, listingId, attendeeId) => {
     // The failed-payments delete form lives on the Attendees tab, so both
     // outcomes return there. The operator stays on the table they are
     // clearing instead of bouncing to Overview.
@@ -163,13 +167,15 @@ const buildCreateAttendeeInput = (
   };
 };
 
-const handleAddAttendee: TypedRouteHandler<"POST /admin/listing/:listingId/attendee"> =
+const addAttendeePost = (
+  formPolicy: DestinationGates["formPolicy"],
+): TypedRouteHandler<"POST /admin/listing/:listingId/attendee"> =>
   createAuthedFormRoute<
     AddAttendeeFormValues,
     { listingId: number },
     ListingWithCount
   >({
-    auth: formPolicyAt("/admin/listing/:listingId/attendee"),
+    auth: formPolicy,
     form: (listing) => ({
       validate: (form) =>
         validateForm<AddAttendeeFormValues>(
@@ -238,13 +244,8 @@ const handleAdminResendNotificationGet = attendeeActions[
   resendWebhookPart,
   (_data, hasWebhook) => ({
     reason: null,
-    render: (data, session, returnUrl, error) =>
-      adminResendNotificationPage(
-        { ...data, hasWebhook },
-        session,
-        returnUrl,
-        error,
-      ),
+    render: (data, returnUrl, error) =>
+      adminResendNotificationPage({ ...data, hasWebhook }, returnUrl, error),
   }),
 );
 
@@ -257,11 +258,10 @@ const handleAdminResendNotificationGet = attendeeActions[
  * The assignment's served check needs them to see a claim recorded before
  * the refund. */
 const bookingEntries = async (attendeeId: number): Promise<EmailEntry[]> => {
-  const pk = await requireRequestPrivateKey();
   const rows = await getAttendeeBookingRowsRaw(attendeeId);
   // The route already verified this attendee's active line, so its booking
   // rows exist, decrypt with the same key, and each names a live listing.
-  return attendeeListingEntries(rows, pk);
+  return attendeeListingEntries(rows);
 };
 
 /** The sides a press's form chose. The page defaults to the email, so a
@@ -327,7 +327,6 @@ const resendNotification = async (
       data.attendee.email,
       data.attendee.phone,
       data.attendee.ticket_token,
-      await requireRequestPrivateKey(),
     )) ?? "unknown";
 
   // A refunded line bought nothing now, so the resend must not notify it
@@ -353,11 +352,10 @@ const resendNotification = async (
   // An admin session can spend the owner key. The resend is therefore the
   // one path that reads the buyer's free-text answers straight from the
   // strings table.
-  const privateKey = await requireRequestPrivateKey();
-  const [bookingTexts, lineAnswers] = await Promise.all([
-    getAttendeeTextAnswers(attendeeId, privateKey),
-    getAttendeeLineAnswers(attendeeId, () => Promise.resolve(privateKey)),
-  ]);
+  const { bookingTexts, lineAnswers } = await readPage({
+    bookingTexts: attendeeTextAnswersPart(attendeeId),
+    lineAnswers: attendeeLineAnswersPart(attendeeId),
+  });
   const freeTexts = heldFreeTexts(
     textAnswersOf(bookingTexts),
     lineAnswers.filter(({ unit, quantity }) => isTicketHeld(unit, quantity)),
@@ -444,8 +442,17 @@ export const adminHandlers = defineAdminRoutes({
   ...entityTabRoutes(adminPattern("attendee"), attendeePage),
   ...paymentReviewHandlers,
   ...hiddenAnswerHandlers,
+  ...guardedDestinationRoutes({
+    attendee: { post: ({ formGuard }) => editAttendeePost(formGuard) },
+    attendeeNew: {
+      get: ({ page }) => createAttendeeGet(page),
+      post: ({ formGuard }) => createAttendeePost(formGuard),
+    },
+    listingAttendeeAdd: {
+      post: ({ formPolicy }) => addAttendeePost(formPolicy),
+    },
+  }),
   ...destinationRoutes({
-    attendee: { post: handleAttendeeEditPost },
     attendeeDelete: {
       delete: handleAttendeeDelete,
       get: handleAdminAttendeeDeleteGet,
@@ -453,7 +460,6 @@ export const adminHandlers = defineAdminRoutes({
     },
     attendeeLogistics: { post: handleAttendeeLogisticsPost },
     attendeeMerge: { post: handleMergePost },
-    attendeeNew: { get: handleAttendeeNewGet, post: handleAttendeeNewPost },
     attendeeRefreshPayment: { post: handleRefreshPayment },
     attendeeResend: {
       get: handleAdminResendNotificationGet,
@@ -461,7 +467,6 @@ export const adminHandlers = defineAdminRoutes({
     },
     attendees: { get: handleAttendeesListGet },
     attendeesCsv: { get: handleAttendeesCsvExport },
-    listingAttendeeAdd: { post: handleAddAttendee },
     // The check-in page reads `listingId`, the name this route declares.
     listingAttendeeCheckin: {
       get: handleAttendeeCheckinGet,

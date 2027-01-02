@@ -2,7 +2,6 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
-import { enablePublicOrder } from "#test/features/public/order/helpers.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
 import {
@@ -27,6 +26,7 @@ import {
 } from "#test-utils/db-helpers/listings.ts";
 import { mockRequest } from "#test-utils/request.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
+import { enablePublicOrder } from "./helpers.ts";
 
 describeWithEnv("server (public order)", { db: true, triggers: true }, () => {
   describe("availability guard", () => {

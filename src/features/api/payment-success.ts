@@ -25,25 +25,25 @@ import {
   type StaffPaymentFacts,
   staffPaymentDiagnostics,
 } from "#features/api/payment-processing/staff-diagnostics.ts";
-import { paymentErrorResponse } from "#features/payment-response.ts";
-import { getFromEmailIfConfigured } from "#features/public/ticket-routes.ts";
+import { paymentErrorResponse } from "#features/http/payment-response.ts";
 import {
   htmlResponse,
   publicPageResponse,
   redirectResponse,
-} from "#features/response.ts";
+} from "#features/http/response.ts";
+import { getSearchParam } from "#features/http/url.ts";
+import { getFromEmailIfConfigured } from "#features/public/ticket-routes.ts";
 import {
   parseTokens,
   withTokenLookupRateLimit,
 } from "#features/tickets/token-utils.ts";
-import { getSearchParam } from "#features/url.ts";
 import { unique } from "#fp";
 import { t } from "#i18n";
+import type { ValidatedPaymentSession } from "#payment/index.ts";
 import { encodedAfter } from "#shared/encoded-after.ts";
-import { dispatchKind, type KindAnswers } from "#shared/fp-bind.ts";
-import { ErrorCode, logDebug, logError } from "#shared/logger.ts";
-import { hasNamedBookingPath } from "#shared/package-privacy.ts";
-import type { ValidatedPaymentSession } from "#shared/payments.ts";
+import { dispatchKind, type KindAnswers } from "#shared/fp/bind.ts";
+import { ErrorCode, logDebug, logError } from "#shared/logger/index.ts";
+import { hasNamedBookingPath } from "#shared/packages/privacy.ts";
 import { parseNonNegativeInt } from "#shared/validation/number.ts";
 import {
   paymentWaitingPage,

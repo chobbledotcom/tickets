@@ -2,7 +2,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { listingChildren } from "#db/listing-parents.ts";
-import { buildQrBookPayload, signQrBookToken } from "#shared/qr-token.ts";
+import { buildQrBookPayload, signQrBookToken } from "#shared/qr/token.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";

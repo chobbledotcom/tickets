@@ -1,8 +1,8 @@
 import { it } from "@std/testing/bdd";
 import { MAX_STOCK_QUANTITY } from "#shared/stock/primitives.ts";
-import { observeSupply } from "#test/blackbox/stock/supply.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { expectStepChanges } from "#test-utils/observed-steps.ts";
+import { observeSupply } from "./supply.ts";
 
 const available = (quantity: number) => ({
   free: quantity,

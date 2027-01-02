@@ -4,15 +4,15 @@ import { queryAll } from "#db/client.ts";
 import { deleteAnswer, deleteQuestion } from "#db/questions/delete.ts";
 import { listingQuestions } from "#db/questions/queries.ts";
 import { sql, sqlName } from "#db/sql.ts";
+import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import {
   addAnswer,
   createAttendee,
   createQuestion,
   createQuestionWithAnswers,
-} from "#test/shared/db/questions/helpers.ts";
-import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+} from "./helpers.ts";
 
 /** How many rows one table holds, so a delete's reach is visible. */
 const countIn = async (table: string): Promise<number> => {

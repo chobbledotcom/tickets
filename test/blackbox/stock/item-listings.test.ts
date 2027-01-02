@@ -13,6 +13,8 @@ import {
 } from "#shared/stock/item-listings.ts";
 import { listRows } from "#test/blackbox/record-pages.ts";
 import { addListing } from "#test/blackbox/seed.ts";
+import { activityMessages } from "#test-utils/activity-log.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
 import {
   addBulkItem,
   addItem,
@@ -26,9 +28,7 @@ import {
   PATH,
   stockRoom,
   stockRoomWithListing,
-} from "#test/blackbox/stock/items.ts";
-import { activityMessages } from "#test-utils/activity-log.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
+} from "./items.ts";
 
 type ListingLinkRefusalKey = Exclude<StockItemListingFailure, "notFound">;
 

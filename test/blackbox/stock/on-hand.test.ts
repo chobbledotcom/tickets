@@ -6,12 +6,10 @@ import {
   selectChoices,
 } from "#test/blackbox/record-pages.ts";
 import { addBooking } from "#test/blackbox/seed.ts";
-import {
-  checkOut,
-  directCheckout,
-  returnUnit,
-} from "#test/blackbox/stock/handover.ts";
-import { placeHold } from "#test/blackbox/stock/holds.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { checkOut, directCheckout, returnUnit } from "./handover.ts";
+import { placeHold } from "./holds.ts";
 import {
   addBulkItem,
   addItem,
@@ -21,11 +19,9 @@ import {
   link,
   PATH,
   stockRoom,
-} from "#test/blackbox/stock/items.ts";
-import { addLocation, listed } from "#test/blackbox/stock/locations.ts";
-import { reserveForm } from "#test/blackbox/stock/reservations.ts";
-import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
+} from "./items.ts";
+import { addLocation, listed } from "./locations.ts";
+import { reserveForm } from "./reservations.ts";
 
 const cables = async () => {
   const room = await stockRoom();

@@ -14,22 +14,17 @@ import {
   READ_ONLY_ENV,
   toggleFeature,
 } from "#test/blackbox/settings.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { withEnv } from "#test-utils/env.ts";
+import { createTestManagerSession } from "#test-utils/session.ts";
 import {
   addBulkItem,
   moveItem,
   stockRoom,
   stockRoomWithListing,
-} from "#test/blackbox/stock/items.ts";
-import {
-  addPool,
-  linkPoolListing,
-  POOLS_LIST,
-  POOLS_PATH,
-} from "#test/blackbox/stock/pools.ts";
-import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { withEnv } from "#test-utils/env.ts";
-import { createTestManagerSession } from "#test-utils/session.ts";
+} from "./items.ts";
+import { addPool, linkPoolListing, POOLS_LIST, POOLS_PATH } from "./pools.ts";
 
 const paths = (poolId: number, listingId: number) => {
   const pool = `${POOLS_LIST}/${poolId}`;

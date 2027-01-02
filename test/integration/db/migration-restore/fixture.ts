@@ -11,7 +11,7 @@ import {
   migrationIndex,
   scalar,
   tableColumns,
-} from "#test/integration/db/migration-restore/helpers.ts";
+} from "./helpers.ts";
 
 export const seedPopulatedMigrationFixture = () =>
   executeWriteBatch([

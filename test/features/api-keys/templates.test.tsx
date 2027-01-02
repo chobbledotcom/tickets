@@ -8,8 +8,8 @@ import {
   apiKeySummaryRows,
 } from "#features/api-keys/templates.tsx";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import {
   expectIncludesAll,
@@ -39,7 +39,7 @@ describeWithEnv("adminApiKeyDeletePage", { db: true }, () => {
 
   it("renders the warning, confirm prompt, and dangerous submit", async () => {
     await enableFeature("apiKeys");
-    const html = adminApiKeyDeletePage(API_KEY, OWNER_SESSION);
+    const html = withOwnerRole(() => adminApiKeyDeletePage(API_KEY));
 
     expectIncludesAll(html, [
       'action="/admin/api-keys/7/delete"',
@@ -56,10 +56,8 @@ describeWithEnv("adminApiKeyDeletePage", { db: true }, () => {
   });
 
   it("renders a rejected-submit error", () => {
-    const html = adminApiKeyDeletePage(
-      API_KEY,
-      OWNER_SESSION,
-      "API key name does not match.",
+    const html = withOwnerRole(() =>
+      adminApiKeyDeletePage(API_KEY, "API key name does not match."),
     );
 
     assertStringIncludes(html, "API key name does not match.");
@@ -78,16 +76,14 @@ describeWithEnv("API key pages in read-only mode", { db: true }, () => {
 
   it("hides the create form from the key list", () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
-    const html = adminApiKeysPage([API_KEY], OWNER_SESSION, {});
+    const html = withOwnerRole(() => adminApiKeysPage([API_KEY]));
     assertStringIncludes(html, "Deploy key");
     assert(!html.includes('action="/admin/api-keys"'));
   });
 
   it("formats created and last-used dates consistently", () => {
-    const html = adminApiKeysPage(
-      [{ ...API_KEY, lastUsed: "2026-07-12T11:00:00.000Z" }],
-      OWNER_SESSION,
-      {},
+    const html = withOwnerRole(() =>
+      adminApiKeysPage([{ ...API_KEY, lastUsed: "2026-07-12T11:00:00.000Z" }]),
     );
 
     assertStringIncludes(
@@ -98,7 +94,7 @@ describeWithEnv("API key pages in read-only mode", { db: true }, () => {
 
   it("the key table names its created and last-used columns and links each key", async () => {
     await enableFeature("apiKeys");
-    const html = adminApiKeysPage([API_KEY], OWNER_SESSION, {});
+    const html = withOwnerRole(() => adminApiKeysPage([API_KEY]));
     expectIncludesAll(html, [
       "<th>Name</th>",
       "<th>Created</th>",
@@ -110,9 +106,9 @@ describeWithEnv("API key pages in read-only mode", { db: true }, () => {
   });
 
   it("a fresh key carries its copy notice and bearer example", () => {
-    const html = adminApiKeysPage([API_KEY], OWNER_SESSION, {
-      newKey: "tik_live_secret",
-    });
+    const html = withOwnerRole(() =>
+      adminApiKeysPage([API_KEY], "tik_live_secret"),
+    );
     expectIncludesAll(html, [
       '<div class="warning">',
       "Copy your API key now",
@@ -122,7 +118,7 @@ describeWithEnv("API key pages in read-only mode", { db: true }, () => {
   });
 
   it("the list links its docs page and its guide", () => {
-    const html = adminApiKeysPage([API_KEY], OWNER_SESSION, {});
+    const html = withOwnerRole(() => adminApiKeysPage([API_KEY]));
     expectIncludesAll(html, [
       '<a href="/admin/api-keys/docs">',
       'href="/admin/guide#api"',
@@ -135,7 +131,7 @@ describe("adminApiDocsPage", () => {
   beforeAll(setupAdminPageTest);
 
   it("labels and code-fences each endpoint's request and response", () => {
-    const html = adminApiDocsPage(OWNER_SESSION, [ENDPOINT], []);
+    const html = withOwnerRole(() => adminApiDocsPage([ENDPOINT], []));
     // The entry's summary line: method, path, dash, description.
     expectIncludesAll(html, [
       "<code>GET /api/listings</code> — Collect every listing",
@@ -147,16 +143,14 @@ describe("adminApiDocsPage", () => {
   });
 
   it("an endpoint without a request body shows only its response", () => {
-    const html = adminApiDocsPage(
-      OWNER_SESSION,
-      [{ ...ENDPOINT, request: "" }],
-      [],
+    const html = withOwnerRole(() =>
+      adminApiDocsPage([{ ...ENDPOINT, request: "" }], []),
     );
     assert(!html.includes("Request:"));
   });
 
   it("the three doc sections keep their headings and intros", () => {
-    const html = adminApiDocsPage(OWNER_SESSION, [ENDPOINT], [ENDPOINT]);
+    const html = withOwnerRole(() => adminApiDocsPage([ENDPOINT], [ENDPOINT]));
     // Every docs section is a prose block, so its copy sits in .prose.
     expectIncludesAll(html, [
       '<div class="prose"><h3>Authentication</h3>',
@@ -170,7 +164,7 @@ describe("adminApiDocsPage", () => {
   });
 
   it("the authentication section code-fences its bearer header", () => {
-    const html = adminApiDocsPage(OWNER_SESSION, [ENDPOINT], []);
+    const html = withOwnerRole(() => adminApiDocsPage([ENDPOINT], []));
     expectIncludesAll(html, [
       "<pre><code>Authorization: Bearer YOUR_API_KEY</code></pre>",
       "Public API endpoints require no authentication.",
@@ -183,7 +177,7 @@ describeWithEnv("adminApiDocsPage with API keys on", { db: true }, () => {
 
   it("the docs page sits in the Users section, beside the key list", async () => {
     await enableFeature("apiKeys");
-    const html = adminApiDocsPage(OWNER_SESSION, [ENDPOINT], []);
+    const html = withOwnerRole(() => adminApiDocsPage([ENDPOINT], []));
 
     expectIncludesAll(html, [
       '<a class="active" href="/admin/users">Users</a>',

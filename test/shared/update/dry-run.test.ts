@@ -4,7 +4,7 @@ import {
   runWithSubrequestBudget,
   withSubrequestAllowance,
 } from "#shared/subrequest-budget.ts";
-import { fetchLatestRelease } from "#shared/update.ts";
+import { fetchLatestRelease } from "#shared/update/index.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 

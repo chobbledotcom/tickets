@@ -1,6 +1,6 @@
 import type { RunCommand } from "#scripts/precommit/git.ts";
 import type { CapturedOutput } from "#scripts/process.ts";
-import { bindFirst } from "#shared/fp-bind.ts";
+import { bindFirst } from "#shared/fp/bind.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { capturedFail, capturedOk } from "#test-utils/captured-output.ts";
 

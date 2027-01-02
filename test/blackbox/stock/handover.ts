@@ -1,12 +1,8 @@
 import { requireValue } from "#shared/required-value.ts";
 import type { App } from "#test/blackbox/driver.ts";
-import {
-  reserveForm,
-  stockAction,
-  stockBooking,
-} from "#test/blackbox/stock/reservations.ts";
 import { optionsOffered } from "#test/specs/support/form-controls/reading.ts";
 import { selectedEntries } from "#test-utils/test-browser/pressing.ts";
+import { reserveForm, stockAction, stockBooking } from "./reservations.ts";
 export const directCheckout = async (
   app: App,
   id: number,

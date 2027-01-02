@@ -6,7 +6,7 @@ import {
   withUploadedImage,
 } from "#features/images/upload.ts";
 import { ensureMessageGroups } from "#i18n";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { expectRedirect } from "#test-utils/assertions.ts";

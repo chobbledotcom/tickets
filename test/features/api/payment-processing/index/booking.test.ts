@@ -14,7 +14,7 @@ import { sql } from "#db/sql.ts";
 import { settlePaymentCallback } from "#features/api/payment-callback.ts";
 import { processPaymentSession } from "#features/api/payment-processing/index.ts";
 import type { ValidatedSession } from "#features/api/webhook-types.ts";
-import { setSuppressDebugLogs } from "#shared/log-settings.ts";
+import { setSuppressDebugLogs } from "#shared/logger/settings.ts";
 import { stageDue, storedRow } from "#test/shared/square/link-end-helpers.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

@@ -6,11 +6,8 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import {
-  choicesOffered,
-  optionsOffered,
-} from "#test/specs/support/form-controls/reading.ts";
-import { whyValueCannotBeSent } from "#test/specs/support/form-controls/rules.ts";
+import { choicesOffered, optionsOffered } from "./reading.ts";
+import { whyValueCannotBeSent } from "./rules.ts";
 
 describe("what a visitor can send", () => {
   const chooser = (options: string, attributes = 'name="date"') =>

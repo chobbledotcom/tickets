@@ -14,7 +14,7 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { IMAGE_ORDERS } from "#shared/ordered-lists.ts";
+import { IMAGE_ORDERS } from "#shared/ordered-lists/lists.ts";
 import type { App, Page } from "#test/blackbox/driver.ts";
 import { activityLogEntries } from "#test/blackbox/record-pages.ts";
 import {

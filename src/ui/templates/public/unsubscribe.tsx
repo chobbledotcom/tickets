@@ -7,24 +7,21 @@
  * contact state — link prefetchers and scanners follow GETs).
  */
 
-import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
-import { Flash } from "#shared/forms/flash.tsx";
+import { Flash, requestFlash } from "#shared/forms/flash.tsx";
 import type { UnsubscribeAction } from "#shared/forms/unsubscribe-action.ts";
-import { flashProps } from "#templates/admin/admin-page-spec.tsx";
 import { RawParagraph } from "#templates/components/prose-heading.tsx";
 import { ProseSection } from "#templates/components/prose-section.tsx";
 import { Layout } from "#templates/layout.tsx";
+import { titleWithSiteName } from "./shared.tsx";
 
 export type UnsubscribeState = {
   /** Opaque contact hash from the link, or null when missing/invalid. */
   hash: string | null;
   unsubscribed: boolean;
-  success?: string | undefined;
   error?: string | undefined;
-  info?: string | undefined;
 };
 
 /** A hidden form field paired with the form's submit button — the shared tail
@@ -84,13 +81,11 @@ const ForgetSection = ({ hash }: { hash: string }): JSX.Element => (
 );
 
 export const unsubscribePage = (state: UnsubscribeState): string => {
-  const title = settingsRead.websiteTitle
-    ? `${t("unsubscribe.email_preferences")} - ${settingsRead.websiteTitle}`
-    : t("unsubscribe.email_preferences");
+  const title = titleWithSiteName(t("unsubscribe.email_preferences"));
   return String(
     <Layout contentClassName="public-page" family="public" title={title}>
       <h1>{t("unsubscribe.email_preferences")}</h1>
-      <Flash {...flashProps(state.error, state.success, state.info)} />
+      {state.error ? <Flash error={state.error} /> : requestFlash()}
       {!state.hash ? (
         <div class="prose">
           <p>{t("unsubscribe.invalid_link")}</p>

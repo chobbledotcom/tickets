@@ -5,7 +5,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { settleAttendeeBalance } from "#db/attendees/balance.ts";
 import { handleRequest } from "#routes";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import { postAttendeePayment } from "#test/integration/server/ledger/helpers.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { createReservedAttendee, settle } from "#test-utils/balance.ts";

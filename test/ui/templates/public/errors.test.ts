@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import { notActivatedPageMeta } from "#shared/update-page-markers.ts";
+import { notActivatedPageMeta } from "#shared/update/page-markers.ts";
 import {
   databaseBusyPage,
   migrationInProgressPage,

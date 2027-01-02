@@ -15,6 +15,7 @@ import {
 } from "#shared/config.ts";
 import { errorMessage } from "#shared/error-message.ts";
 import { type FetchResult, jsonHeaders } from "#shared/fetch.ts";
+import { apiFaultText, paramFault } from "#shared/param-faults.ts";
 import type {
   CreateDatabaseFn,
   DatabaseCredentials,
@@ -137,8 +138,19 @@ export const createTursoApi = (
     label: string,
   ): Result<Output> => {
     const body = client.read(response, schema, label);
-    return body.ok ? body : errorResult(`${label} failed: ${body.error}`);
+    return body.ok
+      ? body
+      : errorResult(
+          apiFaultText(paramFault("step", label, `failed: ${body.error}`)),
+        );
   };
+
+  const cleanupFailure = (failure: string, detail: string) =>
+    errorResult(
+      apiFaultText(
+        paramFault("cleanup", `${failure}.`, `Cleanup also failed: ${detail}`),
+      ),
+    );
 
   const cleanUpFailedCreate = async (
     organization: string,
@@ -149,11 +161,9 @@ export const createTursoApi = (
       const cleanup = await deleteDatabase(organization, name);
       return cleanup.ok
         ? errorResult(failure)
-        : errorResult(`${failure}. Cleanup also failed: ${cleanup.error}`);
+        : cleanupFailure(failure, cleanup.error);
     } catch (error) {
-      return errorResult(
-        `${failure}. Cleanup also failed: ${errorMessage(error)}`,
-      );
+      return cleanupFailure(failure, errorMessage(error));
     }
   };
 
@@ -198,7 +208,11 @@ export const createTursoApi = (
       const token = readChanged(issued.value, TursoTokenSchema, label);
       return token.ok ? okResult(token.value.jwt) : token;
     } catch (error) {
-      return errorResult(`${label} failed: ${errorMessage(error)}`);
+      return errorResult(
+        apiFaultText(
+          paramFault("step", label, `failed: ${errorMessage(error)}`),
+        ),
+      );
     }
   };
 
@@ -221,7 +235,13 @@ export const createTursoApi = (
     const { database } = body.value;
     if (database.Name !== name) {
       return errorResult(
-        `Create database returned an unexpected name: ${database.Name}`,
+        apiFaultText(
+          paramFault(
+            "name",
+            "Create database",
+            `returned an unexpected name: ${database.Name}`,
+          ),
+        ),
       );
     }
     const dbUrl = `libsql://${database.Hostname}`;

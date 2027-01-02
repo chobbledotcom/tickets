@@ -2,13 +2,8 @@ import { expect } from "@std/expect";
 import { t } from "#i18n";
 import { firstOf } from "#shared/required-value.ts";
 import { reservationApi } from "#shared/stock/reservation-wire.ts";
-import {
-  bookingRequest,
-  path,
-  reviewed,
-  saved,
-} from "#test/blackbox/admin-api/stock-reservations.ts";
 import { type Answer, type Api, expectJson } from "#test/blackbox/api.ts";
+import { bookingRequest, path, reviewed, saved } from "./stock-reservations.ts";
 
 export const handoverPath = `${path}/handover`;
 export const lossPreviewPath = `${path}/loss-preview`;

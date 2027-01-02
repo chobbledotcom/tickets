@@ -7,19 +7,17 @@ import {
   ADMIN_FEATURES,
   type AdminFeatureDefinition,
   type EnabledFeatures,
-} from "#shared/admin-features.ts";
-import { adminPath } from "#shared/admin-surface.ts";
-import { Flash } from "#shared/forms/flash.tsx";
+} from "#shared/admin/features.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
 import { renderField } from "#shared/forms/rendering.tsx";
-import { isReadOnly } from "#shared/read-only-mode.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
+import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { ProseArticle } from "#templates/components/prose-article.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
-import type { AdminSession, Theme } from "#types";
-import { settingsPage } from "./page-shell.tsx";
 
 type FeatureRow = {
   enabled: boolean;
@@ -87,66 +85,64 @@ const WarehouseUsage = ({
   </>
 );
 
-export const adminFeaturePage = ({
-  enabled,
-  error,
-  feature,
-  inUse,
-  session,
-  success,
-  theme,
-  warehouse,
-}: {
+type FeatureDetailProps = {
   enabled: boolean;
-  error?: string | undefined;
   feature: AdminFeatureDefinition;
   inUse: boolean;
-  session: AdminSession;
-  success?: string | undefined;
-  theme: Theme;
-  warehouse?: WarehouseBlockingOrders | null;
-}): string =>
-  settingsPage(t(feature.labelKey), "settingsFeatures")(session, theme)(
-    <>
+  warehouse?: WarehouseBlockingOrders | null | undefined;
+};
+
+const FeatureDetailBody = ({
+  enabled,
+  feature,
+  inUse,
+  warehouse,
+}: FeatureDetailProps): JSX.Element => (
+  <>
+    <div class="prose">
+      <h1>{t(feature.labelKey)}</h1>
+      <p>{t(feature.descriptionKey)}</p>
+    </div>
+    {inUse || currentAdminSurface().mode !== "normal" ? (
       <div class="prose">
-        <h1>{t(feature.labelKey)}</h1>
-        <p>{t(feature.descriptionKey)}</p>
+        <p>
+          <strong>{t("features.status_label")}</strong>{" "}
+          {t(enabled ? "features.status.enabled" : "features.status.disabled")}
+        </p>
+        {inUse && (
+          <>
+            <p>{t("features.in_use")}</p>
+            <p>{featureInUseHelp(feature)}</p>
+            {warehouse && <WarehouseUsage {...warehouse} />}
+          </>
+        )}
       </div>
-      <Flash error={error} success={success} />
-      {inUse || isReadOnly() ? (
-        <div class="prose">
-          <p>
-            <strong>{t("features.status_label")}</strong>{" "}
-            {t(
-              enabled ? "features.status.enabled" : "features.status.disabled",
-            )}
-          </p>
-          {inUse && (
-            <>
-              <p>{t("features.in_use")}</p>
-              <p>{featureInUseHelp(feature)}</p>
-              {warehouse && <WarehouseUsage {...warehouse} />}
-            </>
+    ) : (
+      <AdminSaveForm
+        action={`/admin/features/${feature.slug}`}
+        legend={t(feature.labelKey)}
+        submitLabel={t("features.save")}
+      >
+        <Raw
+          html={renderField(
+            {
+              label: t("features.enable_label"),
+              labelClass: "checkbox",
+              name: "enabled",
+              type: "checkbox",
+            },
+            enabled ? "true" : undefined,
           )}
-        </div>
-      ) : (
-        <AdminSaveForm
-          action={`/admin/features/${feature.slug}`}
-          legend={t(feature.labelKey)}
-          submitLabel={t("features.save")}
-        >
-          <Raw
-            html={renderField(
-              {
-                label: t("features.enable_label"),
-                labelClass: "checkbox",
-                name: "enabled",
-                type: "checkbox",
-              },
-              enabled ? "true" : undefined,
-            )}
-          />
-        </AdminSaveForm>
-      )}
-    </>,
-  );
+        />
+      </AdminSaveForm>
+    )}
+  </>
+);
+
+export const adminFeaturePage = (props: FeatureDetailProps): string =>
+  renderAdminPageSpec({
+    body: () => <FeatureDetailBody {...props} />,
+    guide: true,
+    route: "settingsFeatures",
+    title: t(props.feature.labelKey),
+  });

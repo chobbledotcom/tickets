@@ -14,7 +14,10 @@ import {
   sendRegistrationWebhooks,
   sendWebhook,
 } from "#shared/webhook/delivery.ts";
-import { buildWebhookPayload, type WebhookPayload } from "#shared/webhook.ts";
+import {
+  buildWebhookPayload,
+  type WebhookPayload,
+} from "#shared/webhook/index.ts";
 import {
   defaultEntries,
   stubWebhookFetch,

@@ -1,13 +1,13 @@
 import type * as v from "valibot";
 import { partition } from "#fp";
-import { DeleteBodySchema } from "#shared/admin-api-delete.ts";
+import { DeleteBodySchema } from "#shared/admin-api/delete.ts";
 import {
   type AdminApiChild,
   type AdminApiCustomRoute,
   type AdminApiResource,
   adminApiCustomRouteTakesId,
   adminApiServes,
-} from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api/resources.ts";
 import { CliError } from "./errors.ts";
 
 /** The resource table the parser and describe read. The CLI passes the

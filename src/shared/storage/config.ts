@@ -7,7 +7,7 @@
 
 import { lazyRef } from "#fp";
 import { getEnv } from "#shared/env.ts";
-import { createScopedValue } from "#shared/request-scoped.ts";
+import { createScopedValue } from "#shared/request/scoped.ts";
 
 export interface StorageConfig {
   /** Local path override for tests. Bunny credentials still take priority. */

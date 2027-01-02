@@ -17,7 +17,7 @@ import {
 } from "@formatjs/icu-messageformat-parser";
 import { iterateUntil, mapNotNullish, requiredMapValue, uniqueBy } from "#fp";
 import { includesAny } from "#fp-strings";
-import { mapAccum, unfoldWithState } from "#shared/fp-cells.ts";
+import { mapAccum, unfoldWithState } from "#shared/fp/cells.ts";
 import { escapeRegExp } from "#shared/regexp.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { quoteStateAfter } from "#shared/top-level-commas.ts";

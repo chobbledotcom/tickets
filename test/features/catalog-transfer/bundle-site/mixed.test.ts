@@ -5,9 +5,9 @@ import { execute } from "#db/client.ts";
 import { getGroupPackagePrices } from "#db/groups.ts";
 import { listingParents } from "#db/listing-parents.ts";
 import { sql } from "#db/sql.ts";
-import { importCatalog } from "#features/catalog-transfer/import.ts";
 import type { CatalogBundle } from "#features/catalog-transfer/schema.ts";
 import {
+  importCatalogAsOwner,
   requireBundleImport,
   storedGroupIdOf,
   storedListingIdOf,
@@ -53,7 +53,7 @@ describeWithEnv("bundle references to stored rows", { db: true }, () => {
   it("writes memberships and parent edges against stored rows", async () => {
     await createTestListing({ name: "Stored Parent" });
     await createTestGroup({ isPackage: true, name: "Stored Pack" });
-    const result = await importCatalog(mixedBundle());
+    const result = await importCatalogAsOwner(mixedBundle());
     if (!result.ok) throw new Error(result.error);
     expect(result.value).toEqual({ groups: 0, kind: "bundle", listings: 2 });
     // The stored package now carries the planned member at its override.
@@ -82,7 +82,7 @@ describeWithEnv("bundle references to stored rows", { db: true }, () => {
         members: [{ listing: "Joiner", packagePrice: 800, quantity: 1 }],
       },
     ];
-    const result = await importCatalog(bundle);
+    const result = await importCatalogAsOwner(bundle);
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error("unreachable");
     assertStringIncludes(result.error, "linked twice, with different settings");
@@ -94,7 +94,7 @@ describeWithEnv("bundle references to stored rows", { db: true }, () => {
     bundle.listings[0]!.groups = [
       { group: "Stored Pack", packagePrice: 700, quantity: 4 },
     ];
-    const result = await importCatalog(bundle);
+    const result = await importCatalogAsOwner(bundle);
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error("unreachable");
     assertStringIncludes(result.error, '"Joiner"');
@@ -104,7 +104,7 @@ describeWithEnv("bundle references to stored rows", { db: true }, () => {
     await createGroupWithListings("Plain Group", ["Stored Parent"]);
     const bundle = mixedBundle();
     bundle.listings[0]!.groups = [{ group: "Plain Group" }];
-    const result = await importCatalog(bundle);
+    const result = await importCatalogAsOwner(bundle);
     expect(requireBundleImport(result).listings).toBe(2);
   });
 
@@ -116,7 +116,7 @@ describeWithEnv("bundle references to stored rows", { db: true }, () => {
     bundle.listings[0]!.groups = [
       { group: "Shown Pack", packagePrice: 700, quantity: 1 },
     ];
-    const result = await importCatalog(bundle);
+    const result = await importCatalogAsOwner(bundle);
     expect(requireBundleImport(result).listings).toBe(2);
   });
 
@@ -143,7 +143,7 @@ describeWithEnv("bundle references to stored rows", { db: true }, () => {
       ],
       version: 1,
     };
-    const result = await importCatalog(bundle);
+    const result = await importCatalogAsOwner(bundle);
     if (!result.ok) throw new Error(result.error);
     expect(result.value).toEqual({ groups: 1, kind: "bundle", listings: 1 });
   });
@@ -156,7 +156,7 @@ describeWithEnv("bundle references to stored rows", { db: true }, () => {
     );
     const bundle = mixedBundle();
     bundle.listings[0]!.groups = [];
-    const result = await importCatalog(bundle);
+    const result = await importCatalogAsOwner(bundle);
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error("unreachable");
     assertStringIncludes(
@@ -170,7 +170,7 @@ describeWithEnv("bundle references to stored rows", { db: true }, () => {
     await createTestGroup({ isPackage: true, name: "Stored Pack" });
     const bundle = mixedBundle();
     bundle.listings[0]!.parents = ["Stored Parent"];
-    const result = await importCatalog(bundle);
+    const result = await importCatalogAsOwner(bundle);
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error("unreachable");
     assertStringIncludes(result.error, "can't also be an add-on");
@@ -186,7 +186,7 @@ describeWithEnv("bundle references to stored rows", { db: true }, () => {
       name: "Add-on",
       unitPrice: 100,
     };
-    const result = await importCatalog(bundle);
+    const result = await importCatalogAsOwner(bundle);
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error("unreachable");
     assertStringIncludes(result.error, "Add-on");

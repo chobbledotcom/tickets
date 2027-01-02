@@ -25,7 +25,7 @@ import {
   STOCK_LOCATION_MACHINE,
 } from "#shared/stock/machines.ts";
 import { stockOptionLabel } from "#shared/stock/targets.ts";
-import type { AdminLevel, NamedRecord } from "#types";
+import type { NamedRecord } from "#types";
 import {
   type ItemLinkOption,
   type ItemLinkType,
@@ -91,12 +91,11 @@ const optionParts: Record<ItemLinkType, () => PagePart<ItemLinkOption[]>> = {
 
 /** Check access before a target adds its reads. Keep the API's kind order. */
 export const itemLinkOptionsPart = (
-  adminLevel: AdminLevel,
   kinds: readonly ItemLinkType[] = ItemLinkTypeSchema.options,
 ): PagePart<ItemLinkOption[]> => {
   const features = settingsRead.features;
   const parts = mapNotNullish((kind: ItemLinkType) =>
-    itemLinkKindRefusal(adminLevel, features, kind) === null
+    itemLinkKindRefusal(features, kind) === null
       ? ([kind, optionParts[kind]()] as const)
       : null,
   )(kinds);
@@ -108,12 +107,11 @@ export const itemLinkOptionsPart = (
 type StoredTarget = { itemType: ItemLinkType; itemId: number };
 
 export const readItemLinkChoices = async (
-  adminLevel: AdminLevel,
   selected: PagePart<StoredTarget[]> | StoredTarget[],
   kinds?: readonly ItemLinkType[],
 ) => {
   const choices = choicePart({
-    options: itemLinkOptionsPart(adminLevel, kinds),
+    options: itemLinkOptionsPart(kinds),
     selected,
   });
   const { options, selected: targets } = await readPart(choices);

@@ -1,6 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
+import type { PaymentProvider } from "#payment/index.ts";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import {
   type RefundAttemptResult,
@@ -12,11 +13,10 @@ import {
   authorizeDurableRefundSend,
 } from "#payment/refund-provider-authorization.ts";
 import type { ChargeMoney } from "#payment/resources.ts";
-import type { PaymentProvider } from "#shared/payments.ts";
 import { squareApi } from "#shared/square/api.ts";
-import { squarePaymentProvider } from "#shared/square-provider.ts";
-import { stripeApi } from "#shared/stripe.ts";
-import { stripePaymentProvider } from "#shared/stripe-provider.ts";
+import { squarePaymentProvider } from "#shared/square/provider.ts";
+import { stripeApi } from "#shared/stripe/index.ts";
+import { stripePaymentProvider } from "#shared/stripe/provider.ts";
 import { withMocks } from "#test-utils/mocks.ts";
 import {
   chargeMoney,

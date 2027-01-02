@@ -4,9 +4,9 @@
  * reads the same refusal on both.
  */
 
-import { paymentErrorResponse } from "#features/payment-response.ts";
+import { paymentErrorResponse } from "#features/http/payment-response.ts";
 import { t } from "#i18n";
-import { ErrorCode, logError } from "#shared/logger.ts";
+import { ErrorCode, logError } from "#shared/logger/index.ts";
 import { staffPaymentDiagnostics } from "./staff-diagnostics.ts";
 
 /** Makes a logger that records a payment-session error, prefixed with the

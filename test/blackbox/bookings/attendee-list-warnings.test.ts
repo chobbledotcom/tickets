@@ -11,16 +11,16 @@ import {
   type Shop,
   setQuantity,
 } from "#test/blackbox/answers/hidden.ts";
+import { addListing } from "#test/blackbox/seed.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { createPaidTestAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import {
   addGlowPack,
   book,
   type Discos,
   openDiscos,
   textOf,
-} from "#test/blackbox/bookings/discos.ts";
-import { addListing } from "#test/blackbox/seed.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { createPaidTestAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
+} from "./discos.ts";
 
 /** The lists of attendees that sum up their warnings, and their paths. */
 const LIST_PAGES: [string, (shop: Shop) => string, string][] = [

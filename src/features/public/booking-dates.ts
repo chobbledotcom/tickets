@@ -18,11 +18,14 @@ import {
 } from "#booking/model.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { hydrateListingLinks, listingChildren } from "#db/listing-parents.ts";
-import { isRegistrationClosed } from "#features/format.ts";
 import { getActiveHolidays, type Holiday } from "#features/holidays/db.ts";
+import { isRegistrationClosed } from "#features/http/format.ts";
 import { requiredMapValue } from "#fp";
-import { getBookableStartDates, isBookingRangeValid } from "#shared/dates.ts";
-import { tightestGroupLimit } from "#shared/group-capacity.ts";
+import { tightestGroupLimit } from "#shared/capacity/group.ts";
+import {
+  getBookableStartDates,
+  isBookingRangeValid,
+} from "#shared/dates/index.ts";
 import { pairKey } from "#shared/keys.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";

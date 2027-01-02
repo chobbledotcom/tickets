@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { waitForRows } from "#test/scripts/specs/fixtures/concurrent.steps.ts";
+import { waitForRows } from "./concurrent.steps.ts";
 
 describe("waitForRows", () => {
   it("returns at once when every row has already written", async () => {

@@ -9,18 +9,12 @@ import { renderSVG } from "uqr";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { openApi } from "#test/blackbox/seed.ts";
 import { loggedIn } from "#test/blackbox/settings.ts";
-import {
-  addItem,
-  itemBody,
-  LIST,
-  PATH,
-  stockRoom,
-} from "#test/blackbox/stock/items.ts";
-import { addLocation } from "#test/blackbox/stock/locations.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestScannerSession } from "#test-utils/role-sessions.ts";
 import { createTestManagerSession } from "#test-utils/session.ts";
+import { addItem, itemBody, LIST, PATH, stockRoom } from "./items.ts";
+import { addLocation } from "./locations.ts";
 
 const LABELS_HTML = "/admin/stock/labels";
 const LABELS_API = "/api/admin/warehouse/labels";
@@ -76,10 +70,16 @@ describeWithEnv(
       expect(loc.scan_token).toMatch(/^[A-Za-z0-9_-]{22}$/);
       expect(Object.keys(loc)).not.toContain("scan_token_index");
 
-      // Rename item SKU and location code (even with forged scan_token); stored tokens stay unchanged.
-      const renamedItem = await room.api.put(`${PATH}/${item.id}`, {
+      // Forged scan_token is refused; clean renames keep stored tokens unchanged.
+      const forgedItem = await room.api.put(`${PATH}/${item.id}`, {
         revision: item.revision,
         scan_token: "ForGedToken12345678901",
+        sku: "TENT-RENAMED",
+      });
+      expect(forgedItem.status).toBe(400);
+
+      const renamedItem = await room.api.put(`${PATH}/${item.id}`, {
+        revision: item.revision,
         sku: "TENT-RENAMED",
       });
       expect(renamedItem.status).toBe(200);
@@ -87,12 +87,21 @@ describeWithEnv(
         item.scan_token,
       );
 
-      const renamedLoc = await room.api.put(
+      const forgedLoc = await room.api.put(
         `/api/admin/stock-locations/${loc.id}`,
         {
           code: "B9",
           revision: loc.revision,
           scan_token: "ForGedLoc123456789012",
+        },
+      );
+      expect(forgedLoc.status).toBe(400);
+
+      const renamedLoc = await room.api.put(
+        `/api/admin/stock-locations/${loc.id}`,
+        {
+          code: "B9",
+          revision: loc.revision,
         },
       );
       expect(renamedLoc.status).toBe(200);

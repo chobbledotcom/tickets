@@ -22,8 +22,8 @@ import {
   jsonResponse,
   notFoundResponse,
   redirectResponse,
-} from "#features/response.ts";
-import { createRouter, defineRoutes } from "#features/router.ts";
+} from "#features/http/response.ts";
+import { createRouter, defineRoutes } from "#features/http/router.ts";
 import { compact, requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { evaluateOrder } from "#shared/order/evaluate.ts";
@@ -35,8 +35,8 @@ import type {
 import {
   orderedSelectionKeys,
   selectedStartDate,
-} from "#shared/order-select.ts";
-import { PUBLIC_PAGES } from "#shared/public-pages.ts";
+} from "#shared/order/select.ts";
+import { PUBLIC_PAGES } from "#shared/public/pages.ts";
 import { orderGalleryPage } from "#templates/public/order-gallery.tsx";
 import { orderGalleryPart } from "./catalog.ts";
 import {
@@ -216,7 +216,6 @@ const showGallery = async (
         labelFor: (key) => stateLabel(requiredMapValue(evaluation.states, key)),
       },
       nav,
-      settingsRead.websiteTitle,
       settingsRead.orderIntroText || null,
       attributesByListing,
       catalog.holidays,

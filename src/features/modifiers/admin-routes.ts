@@ -24,18 +24,19 @@ import {
   defineAdminRoutes,
   recordRoutes,
 } from "#features/admin/route-tables.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
 import { accountLedgerPart } from "#features/ledger/statements.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
 import { t } from "#i18n";
-import { toMinorUnits } from "#shared/currency.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
+import { toMinorUnits } from "#shared/currency/index.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { matchKey } from "#shared/keys.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { exceedsCurrencyPrecision } from "#shared/validation/money.ts";
 import { aggregateRecalculatePage } from "#templates/admin/aggregate-owners.tsx";
 import { getModifierAggregateFields } from "#templates/fields/aggregate.ts";
-import type { AdminSession, Modifier } from "#types";
+import type { Modifier } from "#types";
 import type { ScopeLinks } from "./admin-links.tsx";
 import {
   adjustModifierRevenue,
@@ -139,7 +140,6 @@ const scopeLinksFor = ({
 
 const loadModifierEditPanel = async (
   modifier: Modifier,
-  session: AdminSession,
   error?: string,
   values?: Record<string, string | number | null>,
 ): Promise<JSX.Element> => {
@@ -152,7 +152,7 @@ const loadModifierEditPanel = async (
           })
         : knownPart(null),
     ledger:
-      session.adminLevel === "owner"
+      currentAdminSurface().adminLevel === "owner"
         ? accountLedgerPart(modifierAccount(modifier.id), {
             modifiers: new Map([[modifier.id, modifier.name]]),
           })
@@ -160,7 +160,6 @@ const loadModifierEditPanel = async (
     links: scopeLinksFor(modifier),
   });
   return ModifierEditPanel({
-    adminLevel: session.adminLevel,
     answerLinks,
     links,
     modifier,
@@ -171,10 +170,9 @@ const loadModifierEditPanel = async (
 };
 
 const modifierPage: EditEntityPage<Modifier> = recordEditPage(modifierRecord, {
-  edit: (modifier, ctx, rejected) =>
+  edit: (modifier, _ctx, rejected) =>
     loadModifierEditPanel(
       modifier,
-      ctx.session,
       rejected?.error,
       rejected?.form.toRenderValues(),
     ),

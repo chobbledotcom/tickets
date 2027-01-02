@@ -3,7 +3,7 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import { getDatetimeValue } from "#shared/forms/datetime-value.ts";
 
 describe("getDatetimeValue", () => {

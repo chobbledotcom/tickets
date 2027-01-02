@@ -6,47 +6,39 @@ import {
   combinePageParts,
   type PagePart,
   projectPart,
-  readPage,
   readPart,
+  readWhenPresent,
 } from "#db/fill-together.ts";
-import { getListingWithAttendeeRaw } from "#db/listings/attendees.ts";
-import { requireListingWithCount } from "#db/listings/records.ts";
+import { listingWithAttendeeRawPart } from "#db/listings/attendees.ts";
+import { requireListingsWithCountsByIds } from "#db/listings/records.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { verifyOrRedirect } from "#features/admin/confirmation.ts";
 import { withEntityLoader } from "#features/admin/entity-handlers.ts";
-import type { AuthSession } from "#features/auth.ts";
-import { applyFlash } from "#features/csrf.ts";
 import {
   createEntityHandler,
   entityFormById,
   type IdFormHandler,
-} from "#features/entity.ts";
-import { htmlResponse } from "#features/response.ts";
+} from "#features/http/entity.ts";
+import { htmlResponse } from "#features/http/response.ts";
 import {
   formGuardAt,
   formPolicyAt,
   pageGuardAt,
-} from "#features/route-gates.ts";
-import { getSearchParam } from "#features/url.ts";
-import { requiredMapValue } from "#fp";
+} from "#features/http/route-gates.ts";
+import { getSearchParam } from "#features/http/url.ts";
+import { byId, requiredMapValue, unique } from "#fp";
 import { t } from "#i18n";
 import type { PaymentRecoveryAction } from "#payment/admit-move.ts";
-import { createAuthedHandler } from "#shared/app-forms.ts";
 import {
   PENDING_NOTIFICATION,
   type PendingNotificationFlag,
 } from "#shared/attendees/notification-flags.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import { createAuthedHandler } from "#shared/forms/app.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { pairKey } from "#shared/keys.ts";
-import { parseListingFields } from "#shared/listing-fields.ts";
-import type { ParamsRoute, ResponseHandler } from "#shared/response-steps.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import type {
-  AdminSession,
-  Attendee,
-  ListingFields,
-  ListingWithCount,
-} from "#types";
+import { parseListingFields } from "#shared/listings/fields.ts";
+import type { ParamsRoute, ResponseHandler } from "#shared/response/steps.ts";
+import type { Attendee, ListingFields, ListingWithCount } from "#types";
 import { type AttendeeFormLine, isNoQuantityLine } from "./form-model.ts";
 
 /**
@@ -93,14 +85,17 @@ export const emailPendingForAdminLines = (
 /** Decrypt each raw row and resolve its listing, as notification entries. */
 export const attendeeListingEntries = async (
   rows: Attendee[],
-  pk: CryptoKey,
-): Promise<AttendeeWithListing[]> =>
-  Promise.all(
-    rows.map(async (row) => ({
-      attendee: await decryptAttendeeFields(row, pk),
-      listing: await requireListingWithCount(row.listing_id),
-    })),
-  );
+): Promise<AttendeeWithListing[]> => {
+  const [attendees, listings] = await Promise.all([
+    Promise.all(rows.map((row) => decryptAttendeeFields(row))),
+    requireListingsWithCountsByIds(unique(rows.map((row) => row.listing_id))),
+  ]);
+  const listingsById = byId(listings);
+  return attendees.map((attendee) => ({
+    attendee,
+    listing: requiredMapValue(listingsById, attendee.listing_id),
+  }));
+};
 
 /** Loads one person's booking on one listing, or null when they hold none. */
 type ListingAttendeeLoader = (
@@ -108,24 +103,30 @@ type ListingAttendeeLoader = (
   attendeeId: number,
 ) => Promise<AttendeeWithListing | null>;
 
+/** Load one attendee's booking line for a listing as a batchable page part. */
+export const attendeeForListingPart = (
+  listingId: number,
+  attendeeId: number,
+): PagePart<AttendeeWithListing | null> =>
+  projectPart(
+    listingWithAttendeeRawPart(listingId, attendeeId),
+    async (raw) => {
+      if (raw === null) return null;
+      const [firstRow] = raw.attendeeRows;
+      if (firstRow === undefined) return null;
+      // The row exists, so its decrypt always answers — the null-tolerant helper
+      // is for the batch reads that can hold no row.
+      const attendee = await decryptAttendeeFields(firstRow);
+      return { attendee, listing: raw.listing };
+    },
+  );
+
 /** Load the attendee's booking line for one listing. An attendee with no
  * booking on the listing reads as null — the route then answers 404. */
-export const loadAttendeeForListing: ListingAttendeeLoader = async (
+export const loadAttendeeForListing: ListingAttendeeLoader = (
   listingId,
   attendeeId,
-) => {
-  const result = await getListingWithAttendeeRaw(listingId, attendeeId);
-  if (result === null) return null;
-  const [firstRow] = result.attendeeRows;
-  if (firstRow === undefined) return null;
-  // The row exists, so its decrypt always answers — the null-tolerant helper
-  // is for the batch reads that can hold no row.
-  const attendee = await decryptAttendeeFields(
-    firstRow,
-    await requireRequestPrivateKey(),
-  );
-  return { attendee, listing: result.listing };
-};
+) => readPart(attendeeForListingPart(listingId, attendeeId));
 
 /** Load the person's whole booking on one listing. Several lines can share
  * the pair: two parents, two dates. A check-in moves the whole booking, so
@@ -155,13 +156,10 @@ export type AttendeeWithBooking = AttendeeActionData & {
 
 type ActionPart<Data> = (id: number) => PagePart<Data | null>;
 
-const customerPart: ActionPart<AttendeeActionData> = (id) =>
+export const customerPart: ActionPart<AttendeeActionData> = (id) =>
   projectPart(rawAttendeePart(id), async (row) => {
     if (!row) return null;
-    const attendee = await decryptAttendeeFields(
-      row,
-      await requireRequestPrivateKey(),
-    );
+    const attendee = await decryptAttendeeFields(row);
     return { attendee };
   });
 
@@ -204,7 +202,6 @@ export const attendeeActionUrlWithReturn = (
 
 type AttendeeActionRenderer<Data> = (
   data: Data,
-  session: AdminSession,
   returnUrl?: string,
   error?: string,
 ) => string | Promise<string>;
@@ -252,19 +249,20 @@ const confirmationPage =
   <Data>(customer: ActionPart<Data>): ConfirmationPage<Data> =>
   (pattern, details, prepare) => {
     const load = async ({ attendeeId }: AttendeeIdRouteParams) => {
-      const { data, extra } = await readPage({
-        data: customer(attendeeId),
+      const loaded = await readWhenPresent(customer(attendeeId), {
         extra: details(attendeeId),
       });
-      return data === null ? null : { data, extra };
+      return loaded === null
+        ? null
+        : { data: loaded.primary, extra: loaded.extra };
     };
     return createEntityHandler(load)(pageGuardAt(pattern))(
-      async ({ data, extra }, session, request) => {
+      async ({ data, extra }, request) => {
         const returnUrl = getSearchParam(request, "return_url");
         const page = await prepare(data, extra);
-        const error = page.reason ?? applyFlash(request).error;
+        const error = page.reason ?? undefined;
         return htmlResponse(
-          await page.render(data, session, returnUrl, error),
+          await page.render(data, returnUrl, error),
           page.reason === null ? 200 : 400,
         );
       },
@@ -291,7 +289,7 @@ const scopedAction =
       page: confirmationPage(customer),
       url: (attendeeId) => attendeeActionUrl(attendeeId, action),
       verified: (pattern, actionLabel, handler) =>
-        actionHandler(formGuardAt(pattern))((data, _session, form) => {
+        actionHandler(formGuardAt(pattern))((data, form) => {
           const error = verifyOrRedirect(
             form,
             data.attendee.name,
@@ -352,7 +350,6 @@ export const attendeeFormPost =
 type AttendeeFormAction = ResponseHandler<
   [
     data: AttendeeWithListing,
-    session: AuthSession,
     form: FormParams,
     listingId: number,
     attendeeId: number,
@@ -376,8 +373,8 @@ const attendeeFormActionLoading =
   ): ((request: Request, params: TicketPair) => Promise<Response>) =>
     createAuthedHandler<TicketPair, AttendeeWithListing>({
       auth: formPolicyAt(pattern),
-      handle: ({ context, form, params, session }) =>
-        handler(context, session, form, params.listingId, params.attendeeId),
+      handle: ({ context, form, params }) =>
+        handler(context, form, params.listingId, params.attendeeId),
       loadContext: ({ listingId, attendeeId }) => load(listingId, attendeeId),
     });
 

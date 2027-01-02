@@ -1,12 +1,12 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import type { SessionMetadata } from "#payment/index.ts";
 import {
   isSessionRejection,
   paidPaymentReferenceOf,
   paymentReferenceOf,
   validatedPaymentSession,
 } from "#payment/validated-session.ts";
-import type { SessionMetadata } from "#shared/payments.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
 import {
   asSession,

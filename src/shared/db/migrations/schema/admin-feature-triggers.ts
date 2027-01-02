@@ -15,7 +15,7 @@ import {
   parseEnabledFeatures,
   serializeEnabledFeatures,
   setFeatureEnabled,
-} from "#shared/admin-features.ts";
+} from "#shared/admin/features.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import type { Trigger } from "./types.ts";
 

@@ -6,6 +6,7 @@
  * mid-checkout.
  */
 
+import type { BookingIntent } from "#booking/intent.ts";
 import { belowMinError } from "#booking/min-refusal.ts";
 import {
   bookedOutsideParent,
@@ -17,16 +18,16 @@ import type {
   ListingValidation,
   PaymentFailureResult,
 } from "#features/api/webhook-types.ts";
-import { isRegistrationClosed } from "#features/format.ts";
+import { isRegistrationClosed } from "#features/http/format.ts";
 import { requiredMapValue, sumByKey } from "#fp";
 import { t } from "#i18n";
-import type { BookingIntent } from "#shared/booking-intent.ts";
+import type { ValidatedPaymentSession } from "#payment/index.ts";
 import {
   allocatedChildIds,
   allocatedQuantityByChildId,
 } from "#shared/child-parents.ts";
-import { hasNamedBookingPath } from "#shared/package-privacy.ts";
-import type { ValidatedPaymentSession } from "#shared/payments.ts";
+import { hasNamedBookingPath } from "#shared/packages/privacy.ts";
+import { apiFaultText, paramFault } from "#shared/param-faults.ts";
 import type { ListingWithCount } from "#types";
 import {
   anyPackageBundleMismatch,
@@ -272,7 +273,12 @@ export const validateAllItems = async (
       } => {
     const listing = listingsById.get(item.e);
     if (!listing) {
-      return { error: "Listing not found", item, ok: false, status: 404 };
+      return {
+        error: apiFaultText(paramFault("not_found", "", "Listing not found")),
+        item,
+        ok: false,
+        status: 404,
+      };
     }
     const name = nameFor(item, listing);
     const vp = validateListingForPayment(listing, name, item.q);

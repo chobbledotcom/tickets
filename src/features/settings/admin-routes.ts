@@ -4,7 +4,7 @@
  */
 
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import type { RequestRoute } from "#shared/response-steps.ts";
+import type { RequestRoute } from "#shared/response/steps.ts";
 import {
   SETTINGS_ENDPOINT_NAMES,
   type SettingsEndpointName,

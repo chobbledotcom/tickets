@@ -23,6 +23,7 @@ import { requireValue } from "#shared/required-value.ts";
 import { type Result, requireSuccess } from "#shared/result.ts";
 import { StockTargetKindSchema } from "#shared/stock/targets.ts";
 import { NonEmptyStringSchema } from "#shared/validation/string.ts";
+import { withOwnerRole } from "#test-utils/admin-page-test.ts";
 import {
   addItem,
   addLocation,
@@ -111,7 +112,8 @@ it("keeps the current option on stale saves and removes all links on deletion", 
         filenameThumb: filename,
         name: kind,
       });
-      const attach = () => chooseItemImages(target, [image.id], "owner");
+      const attach = () =>
+        withOwnerRole(() => chooseItemImages(target, [image.id]));
       requireSuccess(await attach(), `Cannot add an image to ${kind}`);
       // The image write invalidates the settings cache. Notes need the owner key.
       await settings.loadKeys([CONFIG_KEYS.PUBLIC_KEY]);

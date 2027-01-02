@@ -3,12 +3,13 @@
  */
 
 import { loadStockLabelsForParams } from "#db/stock/labels.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
+import { htmlResponse, notFoundResponse } from "#features/http/response.ts";
 import {
-  defineAdminRoutes,
-  destinationRoutes,
-} from "#features/admin/route-tables.ts";
-import { htmlResponse, notFoundResponse } from "#features/response.ts";
-import { featureRoutes, pageGuardRun } from "#features/route-gates.ts";
+  featureRoutes,
+  guardedDestinationRoutes,
+} from "#features/http/route-gates.ts";
+import { getSearchParams } from "#features/http/url.ts";
 import {
   DEFAULT_LABEL_PRESET,
   STOCK_LABEL_PRESETS,
@@ -25,36 +26,35 @@ const EMPTY_SHEET: StockLabelPage = {
   total: 0,
 };
 
-const handleStockLabelsGet = (request: Request) =>
-  pageGuardRun("stockLabels", request, async (session) => {
-    const params = new URL(request.url).searchParams;
-    const loaded = await loadStockLabelsForParams(params);
-    if (!loaded.ok) {
-      return htmlResponse(
-        stockLabelSheetPage({
-          fault: loaded.error,
-          params,
-          session,
-          sheet: EMPTY_SHEET,
-        }),
-        400,
-      );
-    }
-    if (loaded.value === null) return notFoundResponse();
+const renderStockLabels = async (request: Request): Promise<Response> => {
+  const params = getSearchParams(request);
+  const loaded = await loadStockLabelsForParams(params);
+  if (!loaded.ok) {
     return htmlResponse(
       stockLabelSheetPage({
-        fault: null,
+        fault: loaded.error,
         params,
-        session,
-        sheet: loaded.value,
+        sheet: EMPTY_SHEET,
       }),
+      400,
     );
-  });
+  }
+  if (loaded.value === null) return notFoundResponse();
+  return htmlResponse(
+    stockLabelSheetPage({
+      fault: null,
+      params,
+      sheet: loaded.value,
+    }),
+  );
+};
 
-const stockLabelRoutes = defineAdminRoutes({
-  ...destinationRoutes({
-    stockLabels: { get: handleStockLabelsGet },
+const stockLabelRoutes = defineAdminRoutes(
+  guardedDestinationRoutes({
+    stockLabels: {
+      get: ({ responsePage }) => responsePage(renderStockLabels),
+    },
   }),
-});
+);
 
 export const adminHandlers = featureRoutes("warehouse", stockLabelRoutes);

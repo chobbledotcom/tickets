@@ -31,7 +31,7 @@ export const setupMismatchWithFailingRefund = async (
 }> => {
   await setupStripe();
   const l = await createTestListing({ maxAttendees: 50, unitPrice: price });
-  const { stripePaymentProvider } = await import("#shared/stripe-provider.ts");
+  const { stripePaymentProvider } = await import("#shared/stripe/provider.ts");
   const refundStub = stub(
     stripePaymentProvider,
     "refundCharge",

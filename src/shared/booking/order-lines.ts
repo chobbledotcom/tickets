@@ -1,5 +1,5 @@
 import { requiredMapValue, sumQuantityBy, uniqueBy } from "#fp";
-import { type CheckoutItem, checkoutItem } from "#shared/payments.ts";
+import { type CheckoutItem, checkoutItem } from "#payment/index.ts";
 import type { PurchaseContext } from "#shared/purchase-unit.ts";
 import { effectivePrice } from "./price-tree.ts";
 import {

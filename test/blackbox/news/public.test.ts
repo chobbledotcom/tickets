@@ -9,11 +9,11 @@ import { FakeTime } from "@std/testing/time";
 import { PREVIEW_IMAGES } from "#scripts/preview/fixtures.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
-import { ADMIN_NEWS, createNewsPostForm } from "#test/blackbox/news/support.ts";
 import { openShop, uploadImage } from "#test/blackbox/seed.ts";
 import { activityLog, boxText, followed } from "#test/blackbox/settings.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { ADMIN_NEWS, createNewsPostForm } from "./support.ts";
 
 const LISTINGS_RSS_LINK =
   '<link rel="alternate" type="application/rss+xml" title="Listings" href="/feeds/listings.rss" />';

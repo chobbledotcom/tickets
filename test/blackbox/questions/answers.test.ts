@@ -9,11 +9,6 @@ import { it } from "@std/testing/bdd";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { checkAdminPage } from "#test/blackbox/admin-reads/shop.ts";
 import { expectApiDeleteOk } from "#test/blackbox/api.ts";
-import {
-  ADMIN_QUESTIONS,
-  API_QUESTIONS,
-  createQuestionApi,
-} from "#test/blackbox/questions/support.ts";
 import { addedThrough, addListing, openShop } from "#test/blackbox/seed.ts";
 import {
   activityLog,
@@ -25,6 +20,11 @@ import {
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { recordQueries } from "#test-utils/record-queries.ts";
+import {
+  ADMIN_QUESTIONS,
+  API_QUESTIONS,
+  createQuestionApi,
+} from "./support.ts";
 
 describeWithEnv("blackbox > admin question answers", { db: true }, () => {
   it("runs HTML answer add, edit, modifier linking, drift recalculate, and delete", async () => {
@@ -65,9 +65,7 @@ describeWithEnv("blackbox > admin question answers", { db: true }, () => {
       `${ADMIN_QUESTIONS}/999999/answers`,
       { csrfToken, text: "" },
     );
-    expect((await followed(app, blankMissing)).html).toContain(
-      "Answer text is required",
-    );
+    expect(blankMissing.status).toBe(404);
     expect(
       (
         await app.postRaw(`${ADMIN_QUESTIONS}/999999/answers`, {

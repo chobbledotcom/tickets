@@ -210,7 +210,7 @@ export const WarehouseLabelsResponseSchema = v.object({
 });
 
 /** Request body for `POST /api/admin/stock-items/:itemId/transition`. */
-export const StockItemTransitionBodySchema = v.object({
+export const StockItemTransitionBodySchema = v.strictObject({
   ...STOCK_ITEM_MACHINE.TransitionSchema.entries,
   idempotency_key: v.optional(IdempotencyKeySchema),
 });
@@ -225,7 +225,7 @@ export const StockItemTransitionCommandSchema = v.pipe(
 );
 
 /** Request body for `POST /api/admin/stock-items/:itemId/move`. */
-export const StockItemMoveBodySchema = v.object({
+export const StockItemMoveBodySchema = v.strictObject({
   allow_overload: v.optional(v.boolean("allow_overload must be true or false")),
   idempotency_key: v.optional(IdempotencyKeySchema),
   include_accessories: v.optional(

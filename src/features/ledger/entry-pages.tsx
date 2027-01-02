@@ -4,18 +4,20 @@ import {
 } from "#accounting/manual-entries.ts";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
-import { formatCurrency } from "#shared/currency.ts";
-import { formatDateLongLabel } from "#shared/date-labels.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
+import { formatDateLongLabel } from "#shared/dates/labels.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
 import type { TaxedOrder } from "#shared/tax/charges.ts";
 import { taxRatePercent } from "#shared/tax/types.ts";
-import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
+import {
+  type PageBody,
+  resolvePageBody,
+} from "#templates/admin/admin-page-spec.tsx";
 import { ActionButton, SubmitButton } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { ConfirmForm } from "#templates/components/admin-save-forms.tsx";
 import { SelectField } from "#templates/components/select-field.tsx";
-import type { AdminSession } from "#types";
 import {
   defineLedgerEntryAddForm,
   type LedgerEntryAddOption,
@@ -27,6 +29,7 @@ import {
   accountCellFor,
   accountLabelText,
   type LedgerNames,
+  ledgerPage,
 } from "./templates.tsx";
 
 type LedgerEntryFormValues = {
@@ -39,7 +42,6 @@ type LedgerEntryPageData = {
   error?: string | undefined;
   names: LedgerNames;
   returnUrl: string;
-  session: AdminSession;
   values: LedgerEntryFormValues;
 };
 
@@ -57,22 +59,19 @@ const LedgerEntryCancel = ({
 
 const ledgerEntryPage = (
   headingKey: string,
-  session: AdminSession,
   error: string | undefined,
-  child: Child,
+  child: PageBody,
 ): string =>
-  renderAdminPageSpec({
-    body: (
+  ledgerPage(
+    t(headingKey),
+    () => (
       <>
         <h1>{t(headingKey)}</h1>
-        {child}
+        {resolvePageBody(child)}
       </>
     ),
-    flash: { error },
-    route: "ledger",
-    session,
-    title: t(headingKey),
-  });
+    { error },
+  );
 
 const LedgerEntryForm = ({
   action,
@@ -141,7 +140,6 @@ export const adminLedgerEntryNewPage = ({
   taxOrders,
   values,
   returnUrl,
-  session,
   error,
 }: LedgerEntryPageData & {
   account: AccountRef;
@@ -150,7 +148,6 @@ export const adminLedgerEntryNewPage = ({
 }): string =>
   ledgerEntryPage(
     "admin.ledger.add.heading",
-    session,
     error,
     <LedgerEntryForm
       action={`/admin/ledger/${account.type}/${account.id}/add`}
@@ -188,7 +185,6 @@ export const adminLedgerEntryEditPage = ({
   names,
   values,
   returnUrl,
-  session,
   error,
   taxRevision,
 }: LedgerEntryPageData & {
@@ -196,10 +192,7 @@ export const adminLedgerEntryEditPage = ({
   taxRevision: number | null;
   transfer: Transfer;
 }): string =>
-  ledgerEntryPage(
-    "admin.ledger.edit.heading",
-    session,
-    error,
+  ledgerEntryPage("admin.ledger.edit.heading", error, () => (
     <>
       <div class="prose">
         <p>{humanDescription(transfer, accountCellFor(names))}</p>
@@ -240,5 +233,5 @@ export const adminLedgerEntryEditPage = ({
         </p>
       </ConfirmForm>
       <LedgerEntryCancel returnUrl={returnUrl} />
-    </>,
-  );
+    </>
+  ));

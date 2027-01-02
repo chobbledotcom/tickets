@@ -5,7 +5,7 @@ import {
   parseBookingSlotKey,
 } from "#db/attendees/booking-slot.ts";
 import { mapNotNullish, uniqueBy } from "#fp";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import {
   parseNonNegativeInt,
   parsePositiveInt,

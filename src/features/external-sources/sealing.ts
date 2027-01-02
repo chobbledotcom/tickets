@@ -10,7 +10,7 @@
 import { decryptWithOwnerKey, encryptWithOwnerKey } from "#crypto/hybrid.ts";
 import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 
 /** Seal one value under the owner public key. A write needs no session. */
 export const sealForAdmin = (text: string): Promise<OwnerKeyEncrypted> =>

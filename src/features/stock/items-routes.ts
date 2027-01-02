@@ -26,26 +26,24 @@ import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
 import { panelPart } from "#features/admin/entity-pages.ts";
 import { submittedValueProps } from "#features/admin/entity-write-tab.ts";
 import { recordEditPage } from "#features/admin/record-edit-page.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import {
-  defineAdminRoutes,
-  destinationRoutes,
-} from "#features/admin/route-tables.ts";
-import { applyFlash } from "#features/csrf.ts";
-import { createIdEntityHandler } from "#features/entity.ts";
+  createIdEntityHandler,
+  type IdFormHandler,
+} from "#features/http/entity.ts";
 import {
   errorRedirect,
   htmlResponse,
   infoRedirect,
   redirect,
-} from "#features/response.ts";
+} from "#features/http/response.ts";
 import {
   featureRoutes,
-  formGuardAt,
-  pageGuardAt,
-} from "#features/route-gates.ts";
+  guardedDestinationRoutes,
+} from "#features/http/route-gates.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
-import { adminPath } from "#shared/admin-surface.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
 import { maxLengthMessage } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
@@ -55,7 +53,7 @@ import { CreateStockHoldBodySchema } from "#shared/stock/hold-wire.ts";
 import { holdState, type StockHoldFailure } from "#shared/stock/holds.ts";
 import { STOCK_ITEM_MACHINE } from "#shared/stock/machines.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
-import { todayDateInTz } from "#shared/timezone.ts";
+import { todayDateInTz } from "#shared/timezone/index.ts";
 import { PositiveIntSchema } from "#shared/validation/number.ts";
 import { revisionForm, singleFields } from "./form-input.ts";
 import { stockHoldReview } from "./holds.tsx";
@@ -134,75 +132,71 @@ const releaseForm = v.strictObject({
 // Review and confirmation each read the item with its current holds.
 const holdAction = createIdEntityHandler((id) => Promise.resolve(id));
 
-const placeHold = holdAction(formGuardAt("stockItemHold"))(
-  async (stockItemId, session, form) => {
-    const reject = (failure: StockHoldFailure, message?: string) => {
-      const { code, error } = stockHoldFailureDetails(failure);
-      return stockItemPage.renderPage(session, stockItemId, "", {
-        panel: overviewPanel(message ?? error),
-        status: stockHoldRefusals.status(code),
-      });
-    };
-    const parsed = v.safeParse(createForm, singleFields(form));
-    if (!parsed.success) {
-      return reject(
-        "hold_invalid",
-        parsed.issues[0].type === "max_length"
-          ? maxLengthMessage(t("stock.hold.held_for"), MAX_INPUT_LENGTH)
-          : undefined,
-      );
-    }
-    const { heldFor, idempotencyKey, intent, lastDay, quantity, revision } =
-      parsed.output;
-    const claim = {
-      heldFor,
-      idempotencyKey,
-      lastDay,
-      quantity,
-      revision,
-      stockItemId,
-    };
-    if (intent === "review") {
-      const review = await reviewStockHold(claim);
-      if (!review.ok) return reject(review.error);
-      return stockItemPage.renderPage(session, stockItemId, "", {
-        panel: () => Promise.resolve(stockHoldReview(claim, review.value)),
-      });
-    }
-    const result = await createStockHold(claim);
-    if (!result.ok) return reject(result.error);
-    const { hold, replayed } = result.value;
-    const target = adminPath("stockItem", { id: stockItemId });
-    if (!replayed)
-      return redirect(target, t("stock.hold.created", { id: hold.id }), true);
-    const state = holdState(hold, todayDateInTz(settingsRead.timezone));
-    return infoRedirect(
-      target,
-      t(`stock.hold.replay.${state}`, {
-        id: hold.id,
-        reservation: String(hold.allocationId),
-      }),
+const placeHold: IdFormHandler = async (stockItemId, form) => {
+  const reject = (failure: StockHoldFailure, message?: string) => {
+    const { code, error } = stockHoldFailureDetails(failure);
+    return stockItemPage.renderPage(stockItemId, "", {
+      panel: overviewPanel(message ?? error),
+      status: stockHoldRefusals.status(code),
+    });
+  };
+  const parsed = v.safeParse(createForm, singleFields(form));
+  if (!parsed.success) {
+    return reject(
+      "hold_invalid",
+      parsed.issues[0].type === "max_length"
+        ? maxLengthMessage(t("stock.hold.held_for"), MAX_INPUT_LENGTH)
+        : undefined,
     );
-  },
-);
+  }
+  const { heldFor, idempotencyKey, intent, lastDay, quantity, revision } =
+    parsed.output;
+  const claim = {
+    heldFor,
+    idempotencyKey,
+    lastDay,
+    quantity,
+    revision,
+    stockItemId,
+  };
+  if (intent === "review") {
+    const review = await reviewStockHold(claim);
+    if (!review.ok) return reject(review.error);
+    return stockItemPage.renderPage(stockItemId, "", {
+      panel: () => Promise.resolve(stockHoldReview(claim, review.value)),
+    });
+  }
+  const result = await createStockHold(claim);
+  if (!result.ok) return reject(result.error);
+  const { hold, replayed } = result.value;
+  const target = adminPath("stockItem", { id: stockItemId });
+  if (!replayed)
+    return redirect(target, t("stock.hold.created", { id: hold.id }), true);
+  const state = holdState(hold, todayDateInTz(settingsRead.timezone));
+  return infoRedirect(
+    target,
+    t(`stock.hold.replay.${state}`, {
+      id: hold.id,
+      reservation: String(hold.allocationId),
+    }),
+  );
+};
 
 const itemExists = stockRowExistsPrimary(tables.stock_items);
 const releaseAction = createIdEntityHandler(async (id) =>
   (await itemExists(id)) ? id : null,
 );
-const releaseHold = releaseAction(formGuardAt("stockItemHoldRelease"))(
-  async (stockItemId, _session, form) => {
-    const target = adminPath("stockItem", { id: stockItemId });
-    const parsed = v.safeParse(releaseForm, singleFields(form));
-    if (!parsed.success)
-      return errorRedirect(target, stockHoldRefusals.message("stale"));
-    const { holdId, revision } = parsed.output;
-    const result = await releaseStockHold({ holdId, revision, stockItemId });
-    return result.ok
-      ? redirect(target, t("stock.hold.released", { id: holdId }), true)
-      : errorRedirect(target, stockHoldRefusals.message(result.error));
-  },
-);
+const releaseHold: IdFormHandler = async (stockItemId, form) => {
+  const target = adminPath("stockItem", { id: stockItemId });
+  const parsed = v.safeParse(releaseForm, singleFields(form));
+  if (!parsed.success)
+    return errorRedirect(target, stockHoldRefusals.message("stale"));
+  const { holdId, revision } = parsed.output;
+  const result = await releaseStockHold({ holdId, revision, stockItemId });
+  return result.ok
+    ? redirect(target, t("stock.hold.released", { id: holdId }), true)
+    : errorRedirect(target, stockHoldRefusals.message(result.error));
+};
 
 /** The rows and totals of the list, or none of either when the page refuses
  *  its filters. A wider list under a refused filter reads as the answer. */
@@ -260,15 +254,10 @@ const stockItemListContent = async (
   };
 };
 
-const handleStockItemsListGet = (request: Request) =>
-  pageGuardAt("stockItems")(request, async (session) => {
-    const flash = applyFlash(request);
-    const { rows, status, view } = await stockItemListContent(request);
-    return htmlResponse(
-      stockItemListPage(rows, view, session, flash.success, flash.error),
-      status,
-    );
-  });
+const renderStockItemsList = async (request: Request) => {
+  const { rows, status, view } = await stockItemListContent(request);
+  return htmlResponse(stockItemListPage(rows, view), status);
+};
 
 const pages = recordPages(stockItemRecord, {
   ...revisionForm(STOCK_SYSTEM.fields.item, getStockItemForm),
@@ -280,9 +269,7 @@ const pages = recordPages(stockItemRecord, {
 
 const accessoryHandlers = stockLinkHandlers("stockItem", "accessoryId", {
   attach: attachStockItemAccessory,
-  attachDestination: "stockItemAccessoryAttach",
   detach: kitLinkOps.detach,
-  detachDestination: "stockItemAccessoryDetach",
   detached: (id, from, accessoryId) => [
     adminPath("stockItem", { id: from === "accessory" ? accessoryId : id }),
     "stock.item.success.accessory_detached",
@@ -301,14 +288,21 @@ const stockItemRoutes = defineAdminRoutes({
     tabs: stockItemPage,
   }),
   ...itemExtras.routes,
-  ...destinationRoutes({
+  ...guardedDestinationRoutes({
     stockItemAccessoryAttach: { post: accessoryHandlers.attach },
     stockItemAccessoryDetach: { post: accessoryHandlers.detach },
-    stockItemHold: { post: placeHold },
-    stockItemHoldRelease: { post: releaseHold },
+    stockItemHold: {
+      post: ({ formGuard }) => holdAction(formGuard)(placeHold),
+    },
+    stockItemHoldRelease: {
+      post: ({ formGuard }) => releaseAction(formGuard)(releaseHold),
+    },
     stockItemListingAttach: { post: itemListingForms.attach },
     stockItemListingDetach: { post: itemListingForms.detach },
-    stockItems: { get: handleStockItemsListGet },
+    stockItems: {
+      get: ({ responsePage }) =>
+        responsePage((request) => renderStockItemsList(request)),
+    },
   }),
 });
 

@@ -18,14 +18,6 @@ import {
   tabText,
   withBooking,
 } from "#test/blackbox/answers/hidden.ts";
-import {
-  book,
-  fieldFor,
-  openDiscos,
-  pupilNames,
-  textOf,
-  withPupilName,
-} from "#test/blackbox/bookings/discos.ts";
 import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -36,6 +28,14 @@ import {
   createTestEditorSession,
   createTestManagerSession,
 } from "#test-utils/session.ts";
+import {
+  book,
+  fieldFor,
+  openDiscos,
+  pupilNames,
+  textOf,
+  withPupilName,
+} from "./discos.ts";
 
 const QUESTION_BOOKINGS = v.object({
   bookings: v.array(

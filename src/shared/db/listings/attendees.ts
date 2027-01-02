@@ -1,6 +1,5 @@
 /** Listing reads batched with attendee data and daily attendee queries. */
 
-import type { ResultSet } from "@libsql/client";
 import { rosterBookedLines } from "#db/attendees/booked-lines.ts";
 import {
   BROWSING_FIELDS,
@@ -32,24 +31,10 @@ import {
   typedSql,
 } from "#db/sql.ts";
 import { flatMap, sortStrings, unique } from "#fp";
-import { coveredDays } from "#shared/dates.ts";
+import { coveredDays } from "#shared/dates/index.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
 import type { Attendee, ListingWithCount } from "#types";
-import { decryptListingWithCount, listingWithCountPart } from "./records.ts";
-import { type ListingRecordRow, listingReader } from "./select.ts";
-
-const withBatchListing = async <T>(
-  listingResult: ResultSet,
-  build: (listing: ListingWithCount) => T,
-): Promise<T | null> => {
-  const listingRow = resultRows<ListingRecordRow>(listingResult)[0];
-  if (!listingRow) return null;
-  return build(await decryptListingWithCount(listingRow));
-};
-
-/** The listing half of these one-round-trip batch reads. */
-const oneListing = (id: number): SqlStatement =>
-  listingReader.statement({ where: { ids: [id] } });
+import { listingWithCountPart } from "./records.ts";
 
 export type ListingWithAttendees = {
   attendeesRaw: Attendee[];
@@ -83,13 +68,6 @@ export const listingWithAttendeesRawPart = (id: number) =>
     },
     ({ attendeesRaw, listing }) => (listing ? { attendeesRaw, listing } : null),
   );
-
-/** Read one listing and a matching attendee batch in one round-trip. */
-const queryListingAttendeeBatch = (listingId: number, attendeeId?: number) =>
-  queryBatch([
-    oneListing(listingId),
-    listingAttendeesStatement(listingId, attendeeId),
-  ]);
 
 /** Read all attendee rows for one listing, or null when the listing is gone. */
 export const getListingWithAttendeesRaw = async (
@@ -332,21 +310,15 @@ export type ListingWithAttendeeRaw = {
   listing: ListingWithCount;
 };
 
-/** Read one listing and the attendee's booking rows on it in one round-trip.
- * The attendee half is every line for THIS listing. A person booked on
- * several listings has lines per listing. The listing-scoped routes act on
- * the ones the address names, never on whichever line a scan reaches first.
- * A person with no booking on the listing reads as no rows. */
-export const getListingWithAttendeeRaw = async (
+export const listingWithAttendeeRawPart = (
   listingId: number,
   attendeeId: number,
-): Promise<ListingWithAttendeeRaw | null> => {
-  const [listingResult, attendeesResult] = await queryListingAttendeeBatch(
-    listingId,
-    attendeeId,
+) =>
+  combinePageParts(
+    {
+      attendeeRows: pageRows(listingAttendeesStatement(listingId, attendeeId)),
+      listing: listingWithCountPart(listingId),
+    },
+    ({ attendeeRows, listing }): ListingWithAttendeeRaw | null =>
+      listing ? { attendeeRows, listing } : null,
   );
-  return withBatchListing(listingResult, (listing) => ({
-    attendeeRows: resultRows<Attendee>(attendeesResult),
-    listing,
-  }));
-};

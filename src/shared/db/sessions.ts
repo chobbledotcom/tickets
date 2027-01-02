@@ -7,7 +7,9 @@ import { hashSessionToken } from "#crypto/hashing.ts";
 import type { WrappedKey } from "#crypto/sealed.ts";
 import { execute, queryAll, queryOne, type TxScope } from "#db/client.ts";
 import {
+  cachedPart,
   type FillableRead,
+  primaryPart,
   projectPageRows,
   readPart,
 } from "#db/fill-together.ts";
@@ -28,7 +30,7 @@ import {
   type CacheInvalidation,
   registerCache,
   registerTableInvalidation,
-} from "#shared/cache-registry.ts";
+} from "#shared/cache/registry.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { Session, User } from "#types";
 
@@ -177,11 +179,8 @@ const joinedSessionOrNull = (
   return { session, user: joinedUser(row) };
 };
 
-/** Read the current role with the session. The session cache cannot grant access. */
-export const getSessionWithUser = async (
-  token: string,
-  ...prime: FillableRead[]
-): Promise<SessionWithUser | null> => {
+/** Read the current role with the session for a caller's shared batch. */
+export const sessionWithUserPart = async (token: string) => {
   const tokenHash = await hashSessionToken(token);
   const statement = typedSql<RowsStatement<SessionUserRow>>(
     sql`SELECT ${SESSION_COLUMNS},
@@ -190,11 +189,22 @@ export const getSessionWithUser = async (
          LEFT JOIN users AS adminUser ON adminUser.id = session.user_id
         WHERE session.token = ${tokenHash}`,
   );
-  const lookup = projectPageRows(statement, ([row]) =>
-    joinedSessionOrNull(tokenHash, row),
-  );
   // Revocation on another server does not invalidate this server's cache.
-  return runWithPrimaryReads(() => readPart(lookup, prime));
+  return primaryPart(
+    projectPageRows(statement, ([row]) => joinedSessionOrNull(tokenHash, row)),
+  );
+};
+
+/** Read the current role with the session. The session cache cannot grant access. */
+export const getSessionWithUser = async (
+  token: string,
+  ...prime: FillableRead[]
+): Promise<SessionWithUser | null> => {
+  const lookup = await sessionWithUserPart(token);
+  const part = prime.length
+    ? cachedPart([...prime, ...lookup.reads], lookup.rows)
+    : lookup;
+  return runWithPrimaryReads(() => readPart(part));
 };
 
 /**

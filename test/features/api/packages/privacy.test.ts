@@ -9,7 +9,6 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { setGroupPackageMembers } from "#db/groups.ts";
 import { settings } from "#db/settings.ts";
-import { apiBookPackage } from "#test/features/api/packages/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import {
@@ -21,6 +20,9 @@ import {
   createDailyTestListing,
   createTestListing,
 } from "#test-utils/db-helpers/listings.ts";
+import { apiGet } from "#test-utils/parents.ts";
+import { recordQueries } from "#test-utils/record-queries.ts";
+import { apiBookPackage } from "./helpers.ts";
 
 /** The generic refusal every failed client request reads on a concealed
  * package: no probe may distinguish a real member or child from a guess. */
@@ -129,5 +131,23 @@ describeWithEnv("concealed package API privacy", { db: true }, () => {
 
     expect(response.status).toBe(400);
     expect(body).toEqual({ error: REFUSED });
+  });
+
+  it("GET on a concealed package skips the standalone holidays read", async () => {
+    const { group } = await concealedKit();
+    const seen: string[] = [];
+    const restore = recordQueries(seen);
+    try {
+      const response = await apiGet(`/api/packages/${group.slug}`);
+      expect(response.status).toBe(200);
+    } finally {
+      restore();
+    }
+    expect(
+      seen.some(
+        (sql) =>
+          !sql.startsWith("batch[") && /\bFROM\s+"?holidays\b/i.test(sql),
+      ),
+    ).toBe(false);
   });
 });

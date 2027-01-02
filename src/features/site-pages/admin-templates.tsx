@@ -5,7 +5,7 @@
 
 import { t } from "#i18n";
 import type { SelectOption } from "#shared/forms/rendering.tsx";
-import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { ORDERED_LISTS } from "#shared/ordered-lists/lists.ts";
 import type {
   ReorderColumnOptions,
   TableColumn,
@@ -26,12 +26,7 @@ import {
   translatedTableColumn,
   translatedTableHeader,
 } from "#templates/components/translated-table-column.ts";
-import type {
-  AdminSession,
-  SitePage,
-  SitePageItemType,
-  SitePageNavRow,
-} from "#types";
+import type { SitePage, SitePageItemType, SitePageNavRow } from "#types";
 import { getSitePageEditForm, getSitePageForm } from "./form.ts";
 import { sitePageRecord } from "./record.ts";
 
@@ -155,10 +150,8 @@ const sitePagePages = (nested: NestedPageRow[]) =>
 
 export const adminSitePagesListPage = (
   model: ListModel,
-  session: AdminSession,
   successMessage?: string,
-): string =>
-  sitePagePages(model.nested).listPage(model.roots, session, successMessage);
+): string => sitePagePages(model.nested).listPage(model.roots, successMessage);
 
 /** The create page reads no nested pages. */
 export const adminSitePageNewPage = sitePagePages([]).newPage;

@@ -5,17 +5,16 @@
  */
 
 import { findStockIdByScanToken } from "#db/stock/scan.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
+import type { SessionGuard } from "#features/auth/index.ts";
+import { notFoundResponse, redirectResponse } from "#features/http/response.ts";
 import {
-  defineAdminRoutes,
-  destinationRoutes,
-} from "#features/admin/route-tables.ts";
-import { notFoundResponse, redirectResponse } from "#features/response.ts";
-import {
-  authPageAt,
   featureRoutes,
-  pageGuardRun,
-} from "#features/route-gates.ts";
-import { adminPath } from "#shared/admin-surface.ts";
+  guardedDestinationRoutes,
+} from "#features/http/route-gates.ts";
+import { getSearchParam } from "#features/http/url.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
 import { StockScanTokenSchema } from "#shared/stock/primitives.ts";
 import {
   STOCK_TARGETS,
@@ -26,38 +25,38 @@ import { parseOrNull } from "#shared/validation/parse.ts";
 import { isStaffRole } from "#types";
 import { stockScannerPage } from "./scanner-templates.tsx";
 
-const handleStockScannerGet = authPageAt("stockScanner")((session, request) =>
-  stockScannerPage({
-    initialQuery: new URL(request.url).searchParams.get("q") ?? "",
-    session,
-  }),
-);
-
 const scanRedirectHandler =
-  (kind: StockTargetKind, route: "stockScanItem" | "stockScanLocation") =>
-  (request: Request, params: { readonly token: string }) =>
-    pageGuardRun(route, request, async (session) => {
+  (kind: StockTargetKind, pageGuard: SessionGuard) =>
+  (request: Request, params: { readonly token: string }): Promise<Response> =>
+    pageGuard(request, async () => {
       const token = parseOrNull(StockScanTokenSchema, params.token);
       if (token === null) return notFoundResponse();
       const id = await findStockIdByScanToken(kind, token);
       if (id === null) return notFoundResponse();
-      if (isStaffRole(session.adminLevel)) {
+      if (isStaffRole(currentAdminSurface().adminLevel)) {
         return redirectResponse(`${STOCK_TARGETS[kind].basePath}/${id}`);
       }
       const q = encodeURIComponent(stockCompactScanCode(kind, token));
       return redirectResponse(`${adminPath("stockScanner", {})}?q=${q}`);
     });
 
-const stockScannerRoutes = defineAdminRoutes({
-  ...destinationRoutes({
+const renderStockScanner = (request: Request): string =>
+  stockScannerPage({
+    initialQuery: getSearchParam(request, "q"),
+  });
+
+const stockScannerRoutes = defineAdminRoutes(
+  guardedDestinationRoutes({
     stockScanItem: {
-      get: scanRedirectHandler("stock_item", "stockScanItem"),
+      get: ({ pageGuard }) => scanRedirectHandler("stock_item", pageGuard),
     },
     stockScanLocation: {
-      get: scanRedirectHandler("stock_location", "stockScanLocation"),
+      get: ({ pageGuard }) => scanRedirectHandler("stock_location", pageGuard),
     },
-    stockScanner: { get: handleStockScannerGet },
+    stockScanner: {
+      get: ({ page }) => page(renderStockScanner),
+    },
   }),
-});
+);
 
 export const adminHandlers = featureRoutes("warehouse", stockScannerRoutes);

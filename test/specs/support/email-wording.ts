@@ -11,19 +11,16 @@ import { loadOrderAnswerLines } from "#shared/email/answers.ts";
 import {
   buildTemplateData,
   renderEmailContent,
-} from "#shared/email-renderer.ts";
+} from "#shared/email/renderer.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { EmailContent } from "#templates/email/shared.ts";
-import {
-  openAdminPage,
-  organiserSendsTheFormAt,
-} from "#test/specs/support/browser.ts";
-import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { makeTestEntry } from "#test-utils/factories.ts";
 import { settingsAsStored } from "#test-utils/settings.ts";
 import { extractFormEntries } from "#test-utils/test-browser/forms.ts";
 import { type PageScope, pageRoot } from "#test-utils/test-browser/page.ts";
 import type { EmailTemplateType } from "#types";
+import { openAdminPage, organiserSendsTheFormAt } from "./browser.ts";
+import type { TicketsWorld } from "./world.ts";
 
 /** The settings tab that edits one email template. */
 export const templatePagePath = (which: EmailTemplateType): string =>

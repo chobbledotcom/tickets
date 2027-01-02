@@ -1,7 +1,7 @@
 /** The words and links of a served page, or of one part of that page. */
 
 import { requiredMapValue } from "#fp";
-import { type PageScope, pageRoot } from "#test-utils/test-browser/page.ts";
+import { type PageScope, pageRoot } from "./page.ts";
 
 /** The entities our templates emit, and the character a reader sees for each. */
 /* jscpd:ignore-start -- static HTML entity lookup table */

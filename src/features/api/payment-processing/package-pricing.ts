@@ -11,6 +11,7 @@
  */
 
 import { buildBookingTree } from "#booking/build-tree.ts";
+import type { BookingIntent, BookingItem } from "#booking/intent.ts";
 import { buildTicketListing, type TicketListing } from "#booking/model.ts";
 import type { TreePackage } from "#booking/page-packages.ts";
 import {
@@ -26,7 +27,6 @@ import {
   standaloneLineListingIds,
 } from "#booking/signed-metadata.ts";
 import { requiredMapValue, uniqueBy } from "#fp";
-import type { BookingIntent, BookingItem } from "#shared/booking-intent.ts";
 import { childIdsMatching } from "#shared/child-parents.ts";
 import type { RegistrationPackagePricing } from "#shared/registration-package-facts.ts";
 import type { ListingWithCount } from "#types";

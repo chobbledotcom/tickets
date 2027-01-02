@@ -1,8 +1,9 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { addListing } from "#test/blackbox/seed.ts";
-import { disableBeforeWrite, placeHold } from "#test/blackbox/stock/holds.ts";
-import { link } from "#test/blackbox/stock/items.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { disableBeforeWrite, placeHold } from "./holds.ts";
+import { link } from "./items.ts";
 import {
   cancelForm,
   cancelReservation,
@@ -10,8 +11,7 @@ import {
   reserveForm,
   stockBooking,
   unitBooking,
-} from "#test/blackbox/stock/reservations.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
+} from "./reservations.ts";
 
 const attempt = async () => {
   const room = await unitBooking();

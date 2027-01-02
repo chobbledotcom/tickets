@@ -9,18 +9,18 @@ import { logActivity } from "#db/activity-log.ts";
 import { settings } from "#db/settings.ts";
 import { builtSites, updateBuiltSite } from "#features/built-sites/db.ts";
 import { providerOrBunny } from "#features/built-sites/types.ts";
-import { adminRedirect, notFoundResponse } from "#features/response.ts";
-import { authPageAt, formPolicyAt } from "#features/route-gates.ts";
+import { adminRedirect, notFoundResponse } from "#features/http/response.ts";
+import { authPageAt, formPolicyAt } from "#features/http/route-gates.ts";
 import { lazyRef } from "#fp";
 import { t } from "#i18n";
-import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import {
   isBuilderEnabled,
   isBunnyDbEnabled,
   isDenoDeployEnabled,
   isTursoEnabled,
 } from "#shared/config.ts";
-import { siteBaseUrl } from "#shared/site-address.ts";
+import { createAuthedFormRoute } from "#shared/forms/app.ts";
+import { siteBaseUrl } from "#shared/site/address.ts";
 import { builderApi } from "./build.ts";
 import { builderForm } from "./fields.ts";
 import { retainPreparedSite } from "./site-build.ts";
@@ -40,14 +40,8 @@ const toDisplay = (
     siteUrl: s.siteUrl,
   }));
 
-const renderBuilderPage = authPageAt("/admin/builder")(
-  async (session, _request, flash) =>
-    adminBuilderPage(
-      session,
-      toDisplay(await builtSites.getAll()),
-      flash.error,
-      flash.success,
-    ),
+const renderBuilderPage = authPageAt("/admin/builder")(async () =>
+  adminBuilderPage(toDisplay(await builtSites.getAll())),
 );
 
 /** GET /admin/builder — show builder form and built sites list */

@@ -5,7 +5,7 @@ import {
   extractCallSites,
   isConstantLiteral,
   parseArgList,
-} from "#test/scripts/code-quality/detectors.ts";
+} from "./detectors.ts";
 
 /**
  * Tests for the call-site scanner and its supporting tokenizer helpers

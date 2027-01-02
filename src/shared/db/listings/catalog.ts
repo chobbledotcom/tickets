@@ -2,7 +2,6 @@
 
 import { liveTicketLine } from "#db/attendees/ticket-lines.ts";
 import {
-  type FillableRead,
   type PagePart,
   pageRows,
   projectPageRows,
@@ -10,7 +9,6 @@ import {
   readPart,
 } from "#db/fill-together.ts";
 import { groupNamesPart } from "#db/groups.ts";
-import { readOneRow } from "#db/read.ts";
 import {
   and,
   type Expr,
@@ -25,12 +23,14 @@ import { from } from "#db/select/query.ts";
 import type { Node, Where } from "#db/select/shape.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import { type RowsStatement, sql, typedSql } from "#db/sql.ts";
 import type { CatalogSourceListing } from "#shared/external-order.ts";
 import {
   type ResolvableListing,
   resolveListingDate,
   resolveListingDefaults,
-} from "#shared/listing-defaults.ts";
+} from "#shared/listings/defaults.ts";
+import { requireValue } from "#shared/required-value.ts";
 import type { Listing } from "#types";
 import { listingReadsNeedPrimary } from "./records.ts";
 import { LISTING_ORDER_SQL, LISTING_ROW } from "./select.ts";
@@ -156,10 +156,8 @@ export const listingAndGroupParts = <T>(listings: PagePart<T>) => ({
   listings,
 });
 
-export const readListingAndGroupChoices = <T>(
-  listings: PagePart<T>,
-  prime?: readonly FillableRead[],
-) => readPage(listingAndGroupParts(listings), prime);
+export const readListingAndGroupChoices = <T>(listings: PagePart<T>) =>
+  readPage(listingAndGroupParts(listings));
 
 /** Every listing in id order. */
 const listingsInIdOrder = from(tables.listings).sortedBy("id");
@@ -170,16 +168,16 @@ export const listingLinkPart = () =>
   pageRows(listingLinkRows, listingReadsNeedPrimary);
 
 /** Read the flags that decide whether one listing can be offered. */
-export const getListingOfferFlags = async (
+export const listingOfferFlagsPart = (
   id: number,
-): Promise<ListingOfferFlags | undefined> => {
-  const row = await readOneRow(
+): PagePart<ListingOfferFlags | undefined> =>
+  projectPageRows(
     from(tables.listings)
       .where({ id })
       .pick(...OFFER_FLAG_COLUMNS),
+    ([row]) => row,
+    listingReadsNeedPrimary,
   );
-  return row ?? undefined;
-};
 
 const pickerRows = listingsInIdOrder.pick("id", "name", ...OFFER_FLAG_COLUMNS);
 
@@ -201,11 +199,15 @@ const catalogVisible = (hiddenDefault: boolean | undefined): Expr<boolean> => {
   return hiddenDefault ? and(shown, not(inheriting)) : or(inheriting, shown);
 };
 
-/** A required child needs its own sale option to get a public link. */
-const standaloneListings = () =>
+const publicListings = () =>
   from(tables.listings).where(() => [
     equal(LISTING_ROW.active, literal(1)),
     catalogVisible(settingsRead.listingDefaults.hidden),
+  ]);
+
+/** A required child needs its own sale option to get a public link. */
+const standaloneListings = () =>
+  publicListings().where(() => [
     or(
       equal(LISTING_ROW.bookableAlone, literal(1)),
       notInQuery(
@@ -214,6 +216,19 @@ const standaloneListings = () =>
       ),
     ),
   ]);
+
+/** Count active, visible listings, respecting the default hidden setting. */
+export const countPublicListings = async (): Promise<number> => {
+  const rows = await readPart(
+    pageRows(
+      typedSql<RowsStatement<{ n: number }>>(
+        sql`SELECT COUNT(*) AS n FROM (${publicListings().values((listing) => listing.id)})`,
+      ),
+      listingReadsNeedPrimary,
+    ),
+  );
+  return Number(requireValue(rows[0], "Missing public listing count").n);
+};
 
 export const sitemapListingsPart = () =>
   pageRows(

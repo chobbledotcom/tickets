@@ -1,14 +1,18 @@
 import { expect } from "@std/expect";
 import { describe, test } from "@std/testing/bdd";
-import { findApiKeyForUser, getApiKeysForUser } from "#features/api-keys/db.ts";
+import {
+  apiKeysForUserPart,
+  findApiKeyForUser,
+} from "#features/api-keys/db.ts";
 import { apiKeyRecord } from "#features/api-keys/record.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { emptyResultSet } from "#test-utils/db-helpers/result-set.ts";
 import { deleteConfirmLabel } from "#test-utils/record-labels.ts";
-import { wrapDbClient } from "#test-utils/record-queries.ts";
+import { readTestPart, wrapDbClient } from "#test-utils/record-queries.ts";
 import {
   createTestApiKeyFull,
   getTestAuthSession,
+  withTestSession,
 } from "#test-utils/session.ts";
 
 /** Run one record command against a database whose matching statements answer
@@ -35,7 +39,7 @@ describeWithEnv("API key records", { db: true }, () => {
   describe("record declaration", () => {
     test("refuses a collection read with no request session", () => {
       expect(() => apiKeyRecord.getAll()).toThrow(
-        "An API key read requires the request session",
+        "Request session is not active",
       );
     });
 
@@ -90,34 +94,25 @@ describeWithEnv("API key records", { db: true }, () => {
   });
 
   describe("record commands", () => {
-    const ownerActor = async () => ({
-      session: await getTestAuthSession(),
-    });
-
     test("create answers the stored key with its one-time secret", async () => {
-      const actor = await ownerActor();
-      const verdict = await apiKeyRecord.create(
-        { name: "  Deploy key  " },
-        undefined,
-        actor,
-      );
+      const session = await getTestAuthSession();
+      await withTestSession(async () => {
+        const verdict = await apiKeyRecord.create({ name: "  Deploy key  " });
 
-      if (verdict.kind !== "written") throw new Error("create was refused");
-      expect(verdict.row.name).toBe("Deploy key");
-      expect(verdict.row.secret).toMatch(/^[\w-]+$/);
-      expect(
-        await findApiKeyForUser(verdict.row.id, actor.session.userId),
-      ).toEqual({ id: verdict.row.id, name: "Deploy key" });
+        if (verdict.kind !== "written") throw new Error("create was refused");
+        expect(verdict.row.name).toBe("Deploy key");
+        expect(verdict.row.secret).toMatch(/^[\w-]+$/);
+        expect(await findApiKeyForUser(verdict.row.id, session.userId)).toEqual(
+          { id: verdict.row.id, name: "Deploy key" },
+        );
+      });
     });
 
     test("create answers the key it just made among several", async () => {
-      const actor = await ownerActor();
       await createTestApiKeyFull("Older key");
 
-      const verdict = await apiKeyRecord.create(
-        { name: "Newer key" },
-        undefined,
-        actor,
+      const verdict = await withTestSession(() =>
+        apiKeyRecord.create({ name: "Newer key" }),
       );
 
       expect(verdict).toMatchObject({
@@ -127,73 +122,70 @@ describeWithEnv("API key records", { db: true }, () => {
     });
 
     test("lists and loads the keys of the session's user", async () => {
-      const actor = await ownerActor();
       const { id } = await createTestApiKeyFull("Listed key");
 
-      const listed = await apiKeyRecord.getAll(actor);
-      expect(listed.map((key) => [key.id, key.name])).toEqual([
-        [id, "Listed key"],
-      ]);
-      expect(await apiKeyRecord.load(id, actor)).toEqual(listed[0]);
-      expect(await apiKeyRecord.load(999_999, actor)).toBe(null);
+      await withTestSession(async () => {
+        const listed = await apiKeyRecord.getAll();
+        expect(listed.map((key) => [key.id, key.name])).toEqual([
+          [id, "Listed key"],
+        ]);
+        expect(await apiKeyRecord.load(id)).toEqual(listed[0]);
+        expect(await apiKeyRecord.load(999_999)).toBe(null);
+      });
     });
 
     test("create refuses a name with nothing in it", async () => {
-      const actor = await ownerActor();
-
       expect(
-        await apiKeyRecord.create({ name: " " }, undefined, actor),
+        await withTestSession(() => apiKeyRecord.create({ name: " " })),
       ).toEqual({ kind: "refused", message: "Name is required" });
-      expect(await getApiKeysForUser(1)).toEqual([]);
+      expect(await readTestPart(apiKeysForUserPart(1))).toEqual([]);
     });
 
     test("create refuses when the new key cannot be read back", async () => {
-      const actor = await ownerActor();
       await withStubbedStatements(
         (sql) => sql.startsWith("SELECT") && sql.includes("FROM api_keys"),
         () =>
           expect(
-            apiKeyRecord.create({ name: "Ghost key" }, undefined, actor),
+            withTestSession(() => apiKeyRecord.create({ name: "Ghost key" })),
           ).rejects.toThrow(/was created but not read back/),
       );
     });
 
     test("remove deletes the key its id names", async () => {
-      const actor = await ownerActor();
       const { id } = await createTestApiKeyFull("Doomed key");
 
-      expect(await apiKeyRecord.remove(id, undefined, actor)).toEqual({
+      expect(await withTestSession(() => apiKeyRecord.remove(id))).toEqual({
         kind: "deleted",
       });
-      expect(await getApiKeysForUser(1)).toEqual([]);
+      expect(await readTestPart(apiKeysForUserPart(1))).toEqual([]);
     });
 
     test("remove answers not-found for an unknown key", async () => {
-      const actor = await ownerActor();
-
-      expect(await apiKeyRecord.remove(999_999, undefined, actor)).toEqual({
-        kind: "not-found",
-      });
+      expect(await withTestSession(() => apiKeyRecord.remove(999_999))).toEqual(
+        {
+          kind: "not-found",
+        },
+      );
     });
 
     test("remove answers not-found when the row vanishes before the delete", async () => {
-      const actor = await ownerActor();
       const { id } = await createTestApiKeyFull("Vanishing key");
       await withStubbedStatements(
         (sql) => sql.startsWith("DELETE FROM api_keys"),
         async () =>
-          expect(await apiKeyRecord.remove(id, undefined, actor)).toEqual({
+          expect(await withTestSession(() => apiKeyRecord.remove(id))).toEqual({
             kind: "not-found",
           }),
       );
     });
 
     test("update refuses to rename an existing key", async () => {
-      const actor = await ownerActor();
       const { id } = await createTestApiKeyFull("Fixed name");
 
       expect(
-        await apiKeyRecord.update(id, { name: "Renamed" }, undefined, actor),
+        await withTestSession(() =>
+          apiKeyRecord.update(id, { name: "Renamed" }),
+        ),
       ).toEqual({
         kind: "refused",
         message: "An API key cannot be renamed",
@@ -201,10 +193,10 @@ describeWithEnv("API key records", { db: true }, () => {
     });
 
     test("update answers not-found for an unknown key", async () => {
-      const actor = await ownerActor();
-
       expect(
-        await apiKeyRecord.update(999_999, { name: "Nope" }, undefined, actor),
+        await withTestSession(() =>
+          apiKeyRecord.update(999_999, { name: "Nope" }),
+        ),
       ).toEqual({ kind: "not-found" });
     });
   });

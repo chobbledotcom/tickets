@@ -3,11 +3,7 @@
  */
 
 import { compact } from "#fp";
-import {
-  codeOnly,
-  codeOnlyCorpus,
-  usageOnly,
-} from "#test/scripts/code-quality/code-only.ts";
+import { codeOnly, codeOnlyCorpus, usageOnly } from "./code-only.ts";
 
 const EXPORT_PATTERNS = [
   /^export\s+(?:const|let)\s+(\w+)/gm,

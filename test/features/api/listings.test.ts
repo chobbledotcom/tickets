@@ -2,8 +2,8 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { insertImageRecord, setImagesForItem } from "#db/images.ts";
-import { addDays } from "#shared/dates.ts";
-import { todayInTz } from "#shared/timezone.ts";
+import { addDays } from "#shared/dates/index.ts";
+import { todayInTz } from "#shared/timezone/index.ts";
 import { nonEmptyString } from "#shared/validation/string.ts";
 import {
   describePublicApi,
@@ -324,38 +324,13 @@ describePublicApi(() => {
       expect(response.status).toBe(404);
     });
 
-    it("preserves quantity 0 instead of defaulting to 1", async () => {
-      const listing = await createTestListing({ maxAttendees: 1 });
-      await createTestAttendeeDirect(listing.id, "Alice", "a@test.com");
-      const { response, body } = await fetchAvailability(
-        listing.slug,
-        "quantity=0",
-      );
-      expect(response.status).toBe(200);
-      // quantity=0 should be treated as 0, not silently become 1
-      expect(body.available).toBe(true);
-    });
-
-    it("handles invalid quantity gracefully", async () => {
-      const listing = await createTestListing({ maxAttendees: 1 });
-      await createTestAttendeeDirect(listing.id, "Alice", "a@test.com");
-      const { response, body } = await fetchAvailability(
-        listing.slug,
-        "quantity=abc",
-      );
-      expect(response.status).toBe(200);
-      expect(body.available).toBe(false);
-    });
-
-    it("does not parse a malformed quantity prefix", async () => {
+    it("rejects zero, non-numeric, and malformed quantity values", async () => {
       const listing = await createTestListing({ maxAttendees: 2 });
-      await createTestAttendeeDirect(listing.id, "Alice", "a@test.com");
-      const { response, body } = await fetchAvailability(
-        listing.slug,
-        "quantity=2x",
-      );
-      expect(response.status).toBe(200);
-      expect(body.available).toBe(true);
+      for (const query of ["quantity=0", "quantity=abc", "quantity=2x"]) {
+        const { response, body } = await fetchAvailability(listing.slug, query);
+        expect(response.status).toBe(400);
+        expect(body.error).toBe("Quantity must be a positive whole number");
+      }
     });
   });
 });

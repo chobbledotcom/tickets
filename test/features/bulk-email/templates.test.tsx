@@ -2,8 +2,8 @@ import { assertStringIncludes } from "@std/assert";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import { bulkEmailTemplateDeletePage } from "#features/bulk-email/templates.tsx";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
@@ -13,7 +13,7 @@ describe("bulkEmailTemplateDeletePage", () => {
   beforeAll(setupAdminPageTest);
 
   it("renders the heading, intro, and prompt for the named template", () => {
-    const html = bulkEmailTemplateDeletePage(template, OWNER_SESSION);
+    const html = withOwnerRole(() => bulkEmailTemplateDeletePage(template));
 
     expectIncludesAll(html, [
       'action="/admin/emails/templates/9/delete"',
@@ -26,7 +26,7 @@ describe("bulkEmailTemplateDeletePage", () => {
   });
 
   it("renders a dangerous submit button", () => {
-    const html = bulkEmailTemplateDeletePage(template, OWNER_SESSION);
+    const html = withOwnerRole(() => bulkEmailTemplateDeletePage(template));
 
     expectIncludesAll(html, [
       '<button class="danger" type="submit">',
@@ -36,10 +36,8 @@ describe("bulkEmailTemplateDeletePage", () => {
   });
 
   it("renders a rejected-submit error", () => {
-    const html = bulkEmailTemplateDeletePage(
-      template,
-      OWNER_SESSION,
-      "Template subject does not match.",
+    const html = withOwnerRole(() =>
+      bulkEmailTemplateDeletePage(template, "Template subject does not match."),
     );
 
     assertStringIncludes(html, "Template subject does not match.");

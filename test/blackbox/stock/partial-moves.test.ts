@@ -1,7 +1,8 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { addBooking } from "#test/blackbox/seed.ts";
-import { directCheckout, returnUnit } from "#test/blackbox/stock/handover.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { directCheckout, returnUnit } from "./handover.ts";
 import {
   addBulkItem,
   addItem,
@@ -15,9 +16,8 @@ import {
   PATH,
   savedItem,
   stockRoom,
-} from "#test/blackbox/stock/items.ts";
-import { addLocation } from "#test/blackbox/stock/locations.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
+} from "./items.ts";
+import { addLocation } from "./locations.ts";
 
 const cablesOut = async () => {
   const room = await stockRoom();

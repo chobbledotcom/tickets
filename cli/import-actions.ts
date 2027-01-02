@@ -3,8 +3,8 @@ import { sumOf } from "#fp";
 import {
   type AdminApiTransport,
   adminApiWrite,
-} from "#shared/admin-api-client.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api/client.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import type { CatalogProduct } from "./product-catalog/parse.ts";
 import type { ImportAction, ImportPlan } from "./product-plan.ts";
 

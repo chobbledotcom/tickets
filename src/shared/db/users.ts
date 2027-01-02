@@ -24,7 +24,7 @@ import {
 } from "#db/sql.ts";
 import { tableCache } from "#db/table-cache.ts";
 import { insertInto } from "#db/write.ts";
-import type { CacheInvalidation } from "#shared/cache-registry.ts";
+import type { CacheInvalidation } from "#shared/cache/registry.ts";
 import { now } from "#shared/now.ts";
 import { type AdminLevel, isAdminLevel, type User } from "#types";
 
@@ -85,6 +85,7 @@ export const onUsersInvalidated = (listener: () => void): void => {
   usersInvalidationListeners.push(listener);
 };
 
+export const allUsersPart = () => usersCache.allPart();
 export const getAllUsers = (): Promise<User[]> => usersCache.getAll();
 
 /** Invalidate the users cache (for testing or after writes). */

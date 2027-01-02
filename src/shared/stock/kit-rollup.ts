@@ -5,7 +5,7 @@ import { pick } from "@std/collections/pick";
 import { sortBy } from "@std/collections/sort-by";
 import * as v from "valibot";
 import { mapBy, mapById, mapNotNullish, requiredMapValue, sumOf } from "#fp";
-import { bindFirst } from "#shared/fp-bind.ts";
+import { bindFirst } from "#shared/fp/bind.ts";
 import {
   type PhysicalTotals,
   type StockKitLink,

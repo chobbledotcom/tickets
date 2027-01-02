@@ -3,7 +3,7 @@ import { compact } from "#fp";
 import { requireEnv } from "#shared/env.ts";
 import { MAX_BACKUPS } from "#shared/limits.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { deleteFile, getBasename, listFiles } from "#shared/storage.ts";
+import { deleteFile, getBasename, listFiles } from "#shared/storage/index.ts";
 import { parseDateMs } from "#shared/time-constants.ts";
 
 /** Check if DB_URL points to a remote database */

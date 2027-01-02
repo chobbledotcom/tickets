@@ -1,5 +1,5 @@
 /** The controls a form owns and the values it sends without a submit button. */
-import { type PageScope, pageRoot } from "#test-utils/test-browser/page.ts";
+import { type PageScope, pageRoot } from "./page.ts";
 
 export type FormEntry = [name: string, value: string];
 

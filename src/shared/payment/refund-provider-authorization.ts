@@ -1,9 +1,9 @@
 // effects: pure
 /** The unforgeable permit carried by every provider refund call. */
 
-import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
 import type { PaymentProviderType } from "#types";
 import type { ProviderReader } from "./provider-read.ts";
+import { PAYMENT_PROVIDERS } from "./providers.ts";
 import {
   type RefundAttemptResult,
   type RefundRequest,

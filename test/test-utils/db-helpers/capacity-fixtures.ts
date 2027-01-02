@@ -1,11 +1,8 @@
 import { listingAggregates } from "#db/listings/aggregates.ts";
-import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
-import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
-import {
-  createDailyTestListing,
-  createTestListing,
-} from "#test-utils/db-helpers/listings.ts";
 import type { Group, ListingWithCount } from "#types";
+import { bookAttendee } from "./attendee-payments.ts";
+import { createTestGroup } from "./groups.ts";
+import { createDailyTestListing, createTestListing } from "./listings.ts";
 
 /**
  * Fixtures for the capacity rules: a capped group and its member listings, a

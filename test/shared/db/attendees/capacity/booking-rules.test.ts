@@ -5,7 +5,7 @@ import { parentAndChildFitGroup } from "#booking/model.ts";
 import { sql } from "#db/sql.ts";
 import { servicingStateRevision } from "#features/servicing/rules.ts";
 import { withModelDb } from "#scripts/verify-models/fixtures/db.ts";
-import { sharedGroupCapacity } from "#shared/group-capacity.ts";
+import { sharedGroupCapacity } from "#shared/capacity/group.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { withDbFault } from "#test-utils/db-fault.ts";
 import {

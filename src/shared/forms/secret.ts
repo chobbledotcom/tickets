@@ -5,7 +5,7 @@
  */
 
 import { isMaskSentinel } from "#db/settings/mask.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "./data.ts";
 
 /**
  * Result of processing a secret form field.

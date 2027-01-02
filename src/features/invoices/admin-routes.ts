@@ -7,38 +7,37 @@ import {
   storedOrderSummaryPart,
 } from "#db/attendees/balance.ts";
 import { attendeeNames, openStoredContact } from "#db/attendees/queries.ts";
-import { readPart } from "#db/fill-together.ts";
+import { readWhenPresent } from "#db/fill-together.ts";
 import { records } from "#db/record-table.ts";
 import { settings } from "#db/settings.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import { withAuth } from "#features/auth.ts";
-import { applyFlash } from "#features/csrf.ts";
-import { createIdEntityHandler } from "#features/entity.ts";
+import { withAuth } from "#features/auth/index.ts";
+import { createIdEntityHandler } from "#features/http/entity.ts";
 import {
   adminRedirect,
   errorRedirect,
   htmlResponse,
-} from "#features/response.ts";
+} from "#features/http/response.ts";
 import {
   authPageAt,
   formGuardAt,
   formPolicyAt,
   pageGuardAt,
-} from "#features/route-gates.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
+} from "#features/http/route-gates.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
-import { adminPath } from "#shared/admin-surface.ts";
-import { getActiveEmailConfig } from "#shared/email.ts";
-import { sendEmailOk } from "#shared/email-ok.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
+import { getActiveEmailConfig } from "#shared/email/index.ts";
+import { sendEmailOk } from "#shared/email/ok.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { markdownSource } from "#shared/markdown-source.ts";
+import { markdownSource } from "#shared/markdown/source.ts";
 import { nowIso } from "#shared/now.ts";
-import { orderLineItems } from "#shared/order-line-items.ts";
-import type { ResponseHandler } from "#shared/response-steps.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { orderLineItems } from "#shared/order/line-items.ts";
+import type { ResponseHandler } from "#shared/response/steps.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { parseEmail, type ValidEmail } from "#shared/validation/email.ts";
 import { PositiveIntSchema } from "#shared/validation/number.ts";
 import { paramOr, readSearchParams } from "#shared/validation/params.ts";
@@ -98,34 +97,27 @@ const createdMessage = (number: number, delivered: boolean): string =>
     { number },
   );
 
-const handleInvoicesGet = authPageAt("invoices")(
-  async (session, _request, flash) => {
-    const privateKey = await requireRequestPrivateKey();
-    const { contacts, invoices } = await getInvoices();
-    return adminInvoicesPage({
-      attendeeNames: await attendeeNames(contacts, privateKey),
-      flash,
-      invoices,
-      session,
-    });
-  },
-);
+const handleInvoicesGet = authPageAt("invoices")(async () => {
+  const { contacts, invoices } = await getInvoices();
+  return adminInvoicesPage({
+    attendeeNames: await attendeeNames(contacts),
+    invoices,
+  });
+});
 
 const InvoiceNewQuerySchema = v.object({
   attendee: paramOr(PositiveIntSchema, null),
 });
 
 const handleInvoiceNewGet: TypedRouteHandler<"GET /admin/invoices/new"> =
-  authPageAt("invoiceNew")(async (session, request, flash) => {
+  authPageAt("invoiceNew")(async (request) => {
     const { attendee: attendeeId } = readSearchParams(
       request,
       InvoiceNewQuerySchema,
     );
     return adminInvoiceNewPage({
       attendeeId,
-      flash,
       nextNumber: await nextInvoiceNumber(),
-      session,
     });
   });
 
@@ -147,13 +139,13 @@ const loadInvoiceDraft = async (
   const checked = getInvoiceForm().validate(form);
   if (!checked.valid) return errorRedirect(newInvoicePath, checked.error);
   const { attendeeId, number } = checked.values;
-  // Read the order now, but only decrypt its names if the draft is valid.
-  const order = storedOrderSummaryPart(attendeeId);
-  const [customer] = await readPart(
+  const loaded = await readWhenPresent(
     invoiceCustomerPart(attendeeId, number),
-    order.reads,
+    { summary: storedOrderSummaryPart(attendeeId) },
+    ([row]) => row !== undefined,
   );
-  if (!customer) {
+  const customer = loaded?.primary[0];
+  if (!loaded || !customer) {
     return errorRedirect(newInvoicePath, t("invoices.error.attendee_missing"));
   }
   const amountDue = Number(customer.amountDue);
@@ -169,17 +161,14 @@ const loadInvoiceDraft = async (
   if (customer.numberTaken) {
     return errorRedirect(newInvoicePath, t("invoices.error.number_taken"));
   }
-  const { email, name } = await openStoredContact(
-    customer.piiBlob,
-    await requireRequestPrivateKey(),
-  );
+  const { email, name } = await openStoredContact(customer.piiBlob);
   return {
     amountDue,
     attendee: { email, name },
     attendeeId,
     number,
     piiBlob: customer.piiBlob,
-    summary: await order.rows(),
+    summary: loaded.summary,
   };
 };
 
@@ -230,7 +219,7 @@ const withInvoiceForm = async (
 const handleInvoicePreviewPost: TypedRouteHandler<
   "POST /admin/invoices/preview"
 > = (request) =>
-  withAuth(request, formPolicyAt("invoicePreview"), async (session, form) =>
+  withAuth(request, formPolicyAt("invoicePreview"), async (form) =>
     withInvoiceForm(
       form,
       settings.invoiceBodyTemplate === ""
@@ -251,7 +240,6 @@ const handleInvoicePreviewPost: TypedRouteHandler<
             previewHtml: renderInvoiceBody(
               await renderInvoiceText(data, template),
             ),
-            session,
             template,
           }),
         );
@@ -263,7 +251,7 @@ const handleInvoicePreviewPost: TypedRouteHandler<
 const handleInvoiceNewPost: TypedRouteHandler<"POST /admin/invoices/new"> = (
   request,
 ) =>
-  withAuth(request, formPolicyAt("invoiceNew"), async (_session, form) =>
+  withAuth(request, formPolicyAt("invoiceNew"), async (form) =>
     withInvoiceForm(form, INVOICE_BODY_TEMPLATE, async (draft, template) => {
       const bodyHtml = renderInvoiceBody(
         await renderInvoiceText(draftBodyData(draft), template),
@@ -306,26 +294,22 @@ const invoicePageFor = createIdEntityHandler(getAdminInvoiceOrNull)(
 );
 
 const handleInvoiceGet: TypedRouteHandler<"GET /admin/invoices/:id"> =
-  invoicePageFor(
-    async ({ body, piiBlob, shareToken, ...invoice }, session, request) => {
-      const privateKey = await requireRequestPrivateKey();
-      const [attendee, token] = await Promise.all([
-        openStoredContact(piiBlob, privateKey),
-        decryptWithOwnerKey(shareToken, privateKey),
-      ]);
-      return htmlResponse(
-        adminInvoicePage({
-          attendeeEmail: attendee.email,
-          attendeeName: attendee.name,
-          bodyHtml: await openInvoiceBody(body, token),
-          flash: applyFlash(request),
-          invoice,
-          session,
-          shareUrl: invoiceShareUrl(token),
-        }),
-      );
-    },
-  );
+  invoicePageFor(async ({ body, piiBlob, shareToken, ...invoice }) => {
+    const privateKey = await requireRequestPrivateKey();
+    const [attendee, token] = await Promise.all([
+      openStoredContact(piiBlob),
+      decryptWithOwnerKey(shareToken, privateKey),
+    ]);
+    return htmlResponse(
+      adminInvoicePage({
+        attendeeEmail: attendee.email,
+        attendeeName: attendee.name,
+        bodyHtml: await openInvoiceBody(body, token),
+        invoice,
+        shareUrl: invoiceShareUrl(token),
+      }),
+    );
+  });
 
 /** A command route on one stored invoice, gated by its route declaration. */
 const invoiceCommand = (pattern: AdminDestinationId) =>

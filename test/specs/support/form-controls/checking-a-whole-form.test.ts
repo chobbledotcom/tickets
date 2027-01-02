@@ -4,10 +4,7 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import {
-  expectCanReallySend,
-  expectNothingInsistedIsEmpty,
-} from "#test/specs/support/form-controls/rules.ts";
+import { expectCanReallySend, expectNothingInsistedIsEmpty } from "./rules.ts";
 
 describe("checking a whole form's worth of values at once", () => {
   const form =

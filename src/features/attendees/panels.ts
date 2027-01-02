@@ -10,28 +10,23 @@ import {
   type PostPartFactory,
   postPanelPart,
 } from "#features/admin/entity-pages.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import { ActivityLogTable } from "#templates/admin/activity-log.tsx";
-import { isOwnerRole } from "#types";
+import { activityLogForPage } from "#templates/admin/activity-log.tsx";
 import type { CustomerMoneyRecord } from "./ledger-panel.ts";
 import { attendeeBannerPart } from "./overview-data.ts";
 import { attendeeBanner } from "./page.tsx";
 import { AttendeeStockPanel } from "./stock.tsx";
 
 /** Stage 2 banner part batched with the active attendee tab's `afterPart`. */
-export const customerBannerPart: PostBannerPart<CustomerMoneyRecord> = async (
+export const customerBannerPart: PostBannerPart<CustomerMoneyRecord> = (
   entity,
   ctx,
 ) =>
-  projectPart(
-    attendeeBannerPart(entity, await requireRequestPrivateKey()),
-    (banner) =>
-      attendeeBanner({
-        attendee: entity.attendee,
-        isOwner: isOwnerRole(ctx.session.adminLevel),
-        returnUrl: ctx.returnUrl,
-        ...banner,
-      }),
+  projectPart(attendeeBannerPart(entity), (banner) =>
+    attendeeBanner({
+      attendee: entity.attendee,
+      returnUrl: ctx.returnUrl,
+      ...banner,
+    }),
   );
 
 const ATTENDEE_LOG_LIMIT = 1000;
@@ -47,7 +42,7 @@ const customerPanel = <Data>(
 
 export const activityPanel = customerPanel(
   (entity) => attendeeActivityPart(entity.attendee.id, ATTENDEE_LOG_LIMIT),
-  (entries) => ActivityLogTable({ entries }),
+  activityLogForPage,
 );
 
 export const stockPanel = (error?: string) =>

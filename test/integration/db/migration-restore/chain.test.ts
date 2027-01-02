@@ -24,10 +24,13 @@ import {
 } from "#db/migrations/schema/version.ts";
 import { initDb, LATEST_UPDATE, SCHEMA_HASH } from "#db/migrations.ts";
 import { sql, sqlName } from "#db/sql.ts";
+import { seedPreDropLedgerColumns } from "#test-utils/db/migration-test-helpers.ts";
+import { describeWithEnv, setupTestDbEnvironment } from "#test-utils/db.ts";
+import { settingsValueOrNull } from "#test-utils/migrations.ts";
 import {
   assertPopulatedFixtureSurvived,
   seedPopulatedMigrationFixture,
-} from "#test/integration/db/migration-restore/fixture.ts";
+} from "./fixture.ts";
 import {
   executeSql,
   MIGRATIONS,
@@ -39,10 +42,7 @@ import {
   queryRows,
   restoreSchemaBeforeMigrations,
   verifyMigratedSchema,
-} from "#test/integration/db/migration-restore/helpers.ts";
-import { seedPreDropLedgerColumns } from "#test-utils/db/migration-test-helpers.ts";
-import { describeWithEnv, setupTestDbEnvironment } from "#test-utils/db.ts";
-import { settingsValueOrNull } from "#test-utils/migrations.ts";
+} from "./helpers.ts";
 
 /**
  * The boundaries whose migrations write a value that only their own column or

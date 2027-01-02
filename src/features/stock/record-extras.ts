@@ -10,17 +10,16 @@ import {
   bindNoteRoutes,
   recordNoteFeature,
 } from "#features/admin/record-notes.ts";
-import { destinationRoutes } from "#features/admin/route-tables.ts";
 import { attributeChoicesPart } from "#features/attributes/db.ts";
 import { RecordAttributesPanel } from "#features/attributes/templates.tsx";
-import { createIdEntityHandler, type EntityLoader } from "#features/entity.ts";
+import type { EntityLoader } from "#features/http/entity.ts";
+import { redirect } from "#features/http/response.ts";
+import { featureRoutes } from "#features/http/route-gates.ts";
 import {
   imagePanelRoutes,
   itemImagesPart,
 } from "#features/images/item-routes.ts";
 import { ItemImagesPanel } from "#features/images/templates.tsx";
-import { redirect } from "#features/response.ts";
-import { featureRoutes, formGuardAt } from "#features/route-gates.ts";
 import { t } from "#i18n";
 import { pageFailureResponse } from "#shared/rest/record-failure.ts";
 import { formRevisionOrNull } from "#shared/stock/revision.ts";
@@ -28,9 +27,9 @@ import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { StockTargetKind } from "#shared/stock/targets.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import { parseIdList } from "#shared/validation/params.ts";
-import { isOwnerRole } from "#types";
 import { STOCK_EDITS } from "./edit.ts";
 import { StockLabelPanel } from "./labels-templates.tsx";
+import { stockFormPost } from "./status.ts";
 
 /** Build the Notes banner/routes, Label tab, Images tab/routes, and Attributes
  *  tab/POST for one stock record kind (`stock_item` or `stock_location`). */
@@ -79,11 +78,10 @@ export const stockRecordExtras = <
     "entity.tab.attributes",
     panelPart(
       (id) => attributeChoicesPart(kind, id),
-      ({ options, selected }, row, { session }) =>
+      ({ options, selected }, row) =>
         RecordAttributesPanel({
           action: `${meta.basePath}/${row.id}/attributes`,
           attributes: options,
-          canManageAttributes: isOwnerRole(session.adminLevel),
           recordName: row.name,
           revision: row.revision,
           selectedOptionIds: new Set(selected),
@@ -91,26 +89,6 @@ export const stockRecordExtras = <
     ),
     { visibleWhen: () => settingsRead.features.attributes },
   );
-
-  const attributesPost = createIdEntityHandler(load)(
-    formGuardAt(attributeDestination),
-  )(async (row, _session, form) => {
-    const path = `${meta.basePath}/${row.id}/attributes`;
-    const submitted = parseIdList(
-      form,
-      "optionIds",
-      t("attributes.record.invalid_choice"),
-    );
-    if (!submitted.ok) return redirect(path, submitted.error, false);
-    const verdict = await STOCK_EDITS[kind].updateFromBody(row.id, {
-      attribute_option_ids: submitted.value,
-      attributeRefusalMessage: t("attributes.record.invalid_choice"),
-      revision: formRevisionOrNull(form),
-    });
-    return verdict.kind === "written"
-      ? redirect(path, t("attributes.record.saved"), true)
-      : pageFailureResponse(verdict, path);
-  });
 
   const routes = {
     ...bindNoteRoutes(meta.basePath, "id", notes.routes),
@@ -121,8 +99,22 @@ export const stockRecordExtras = <
     }),
     ...featureRoutes(
       "attributes",
-      destinationRoutes({
-        [attributeDestination]: { post: attributesPost },
+      stockFormPost(attributeDestination, load, async (row, form) => {
+        const path = `${meta.basePath}/${row.id}/attributes`;
+        const submitted = parseIdList(
+          form,
+          "optionIds",
+          t("attributes.record.invalid_choice"),
+        );
+        if (!submitted.ok) return redirect(path, submitted.error, false);
+        const verdict = await STOCK_EDITS[kind].updateFromBody(row.id, {
+          attribute_option_ids: submitted.value,
+          attributeRefusalMessage: t("attributes.record.invalid_choice"),
+          revision: formRevisionOrNull(form),
+        });
+        return verdict.kind === "written"
+          ? redirect(path, t("attributes.record.saved"), true)
+          : pageFailureResponse(verdict, path);
       }),
     ),
   };

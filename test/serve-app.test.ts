@@ -20,7 +20,7 @@ import { sql } from "#db/sql.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { buildFlashCookie } from "#shared/cookies.ts";
 import { MAX_LOGIN_ATTEMPTS } from "#shared/limits.ts";
-import { setSuppressDebugLogs } from "#shared/log-settings.ts";
+import { setSuppressDebugLogs } from "#shared/logger/settings.ts";
 import {
   bunnyServeHandler,
   denoServeHandler,

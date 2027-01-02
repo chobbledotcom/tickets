@@ -18,7 +18,8 @@ import { invoiceCreatePath } from "#features/invoices/attendee-link.ts";
 import { accountLedgerPart } from "#features/ledger/statements.ts";
 import { signBalanceToken } from "#shared/balance-link.ts";
 import { isPaymentsEnabled } from "#shared/config.ts";
-import { computeReservationDeposit } from "#shared/reservation-amount.ts";
+import { getRequestBaseUrl } from "#shared/request/context.ts";
+import { computeReservationDeposit } from "#shared/reservation/amount.ts";
 import type { CustomerRecord } from "./overview-data.ts";
 
 export type CustomerMoneyRecord = CustomerRecord & {
@@ -62,7 +63,7 @@ export const attendeeLedgerPart = (
         fullLedgerHref: `/admin/ledger/${account.type}/${account.id}`,
         invoiceHref: canCreateInvoice ? invoiceCreatePath(attendee.id) : null,
         ledger,
-        link: `${ctx.baseUrl}/pay/${token}`,
+        link: `${getRequestBaseUrl()}/pay/${token}`,
         paymentsEnabled: isPaymentsEnabled(),
         remainingBalance: balance.remainingBalance,
         returnUrl: ctx.returnUrl,

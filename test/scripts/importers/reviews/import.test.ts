@@ -2,6 +2,12 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { runReviewImport } from "#scripts/importers/reviews/import.ts";
 import {
+  assertActorInput,
+  callBody,
+  callPaths,
+} from "#test/scripts/importers/transport-support.ts";
+import { requestLines, stubFetch } from "#test-utils/fetch-stub.ts";
+import {
   author,
   date,
   deps,
@@ -21,13 +27,7 @@ import {
   stored,
   targetLinks,
   token,
-} from "#test/scripts/importers/reviews/support.ts";
-import {
-  assertActorInput,
-  callBody,
-  callPaths,
-} from "#test/scripts/importers/transport-support.ts";
-import { requestLines, stubFetch } from "#test-utils/fetch-stub.ts";
+} from "./support.ts";
 
 const postReview = (body: unknown) => ({
   review: { ...stored(20), ...(body as object) },

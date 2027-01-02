@@ -7,20 +7,20 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
+import type { CheckoutIntent } from "#payment/index.ts";
 import { handleRequest } from "#routes";
-import type { CheckoutIntent } from "#shared/payments.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
+import { STUB_CHECKOUT_URL } from "#test-utils/checkout.ts";
+import { deactivateTestListing } from "#test-utils/db-helpers/listings.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import {
   definedFields,
   openAdminPage,
   openAsNewcomer,
   requireGroup,
-} from "#test/specs/support/browser.ts";
-import { listingIdNamed } from "#test/specs/support/listings.ts";
-import type { ActOnOneThing, TicketsWorld } from "#test/specs/support/world.ts";
-import { STUB_CHECKOUT_URL } from "#test-utils/checkout.ts";
-import { deactivateTestListing } from "#test-utils/db-helpers/listings.ts";
-import { mockRequest } from "#test-utils/request.ts";
+} from "./browser.ts";
+import { listingIdNamed } from "./listings.ts";
+import type { ActOnOneThing, TicketsWorld } from "./world.ts";
 
 /** What the organiser types on the page that makes the code. A box left out is
  * left as the page had it, the way it would be for a person who fills in one

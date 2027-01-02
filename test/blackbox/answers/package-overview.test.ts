@@ -1,12 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import {
-  hidden,
-  setQuantity,
-  tabText,
-  withBooking,
-} from "#test/blackbox/answers/hidden.ts";
-import {
   addPartyPack,
   fieldFor,
   openDiscos,
@@ -16,6 +10,7 @@ import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { measureWarmRequest } from "#test-utils/record-queries.ts";
+import { hidden, setQuantity, tabText, withBooking } from "./hidden.ts";
 
 describeWithEnv("package answers on Overview", { db: true }, () => {
   it("names both tickets without an extra read when one answer moves to the warning", async () => {

@@ -1,13 +1,13 @@
 // effects: pure
 /** Reusable compact date and date-range elements with ordinal hover tooltips. */
 
-import type { BookingPeriod } from "#shared/booking-timing.ts";
+import type { BookingPeriod } from "#booking/timing.ts";
 import {
   bookingDayRangeOrNull,
   formatOrdinalDate,
   formatShortDate,
   formatShortDateRange,
-} from "#shared/short-dates.ts";
+} from "#shared/dates/short.ts";
 
 /** Render a single calendar date as "1 Jan 27" with a full ordinal tooltip. */
 export const ShortDate = ({ date }: { readonly date: string }) => (

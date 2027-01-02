@@ -11,8 +11,8 @@ import {
   builtSiteToFieldValues,
 } from "#features/built-sites/templates.tsx";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectExcludesAll } from "#test-utils/assertions/absent.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -22,27 +22,27 @@ import { testBuiltSite, testListingWithCount } from "#test-utils/factories.ts";
 describe("built-site templates", () => {
   beforeAll(setupAdminPageTest);
 
+  const sitesPage = (...args: Parameters<typeof adminBuiltSitesPage>): string =>
+    withOwnerRole(() => adminBuiltSitesPage(...args));
+
   describe("adminBuiltSitesPage", () => {
     it("renders formatted deadline column", () => {
       const site = testBuiltSite({ readOnlyFrom: "2099-06-01T00:00:00Z" });
-      const html = adminBuiltSitesPage([site], OWNER_SESSION);
+      const html = sitesPage([site]);
       expectIncludesAll(html, ["Read-only from", "in", "day"]);
     });
 
     it("shows the build count above the list, singular for 1", () => {
-      const one = adminBuiltSitesPage([testBuiltSite()], OWNER_SESSION);
+      const one = sitesPage([testBuiltSite()]);
       assertStringIncludes(one, "1 build");
-      const two = adminBuiltSitesPage(
-        [testBuiltSite(), testBuiltSite({ id: 2 })],
-        OWNER_SESSION,
-      );
+      const two = sitesPage([testBuiltSite(), testBuiltSite({ id: 2 })]);
       assertStringIncludes(two, "2 builds");
       // The count names the number before the list itself starts.
       expect(two.indexOf("2 builds")).toBeLessThan(two.indexOf("<table"));
     });
 
     it("links each sortable header and marks the sort in force", () => {
-      const html = adminBuiltSitesPage([testBuiltSite()], OWNER_SESSION);
+      const html = sitesPage([testBuiltSite()]);
       // Name is the default sort, so its heading is plain text and the
       // others link to their sort.
       expectIncludesAll(html, [
@@ -50,13 +50,7 @@ describe("built-site templates", () => {
         'href="/admin/built-sites?sort=created"',
         'href="/admin/built-sites?sort=read_only_from"',
       ]);
-      const byCreated = adminBuiltSitesPage(
-        [testBuiltSite()],
-        OWNER_SESSION,
-        undefined,
-        [],
-        "created",
-      );
+      const byCreated = sitesPage([testBuiltSite()], [], "created");
       expectIncludesAll(byCreated, [
         "<strong>Created</strong>",
         'href="/admin/built-sites?sort=name"',
@@ -64,26 +58,26 @@ describe("built-site templates", () => {
     });
 
     it("renders the created column as a short datetime", () => {
-      const html = adminBuiltSitesPage([testBuiltSite()], OWNER_SESSION);
+      const html = sitesPage([testBuiltSite()]);
       expectIncludesAll(html, ["Created", "<td>2026-01-01 00:00</td>"]);
     });
 
     it("renders 'never' for empty deadline", () => {
       const site = testBuiltSite({ readOnlyFrom: "" });
-      const html = adminBuiltSitesPage([site], OWNER_SESSION);
+      const html = sitesPage([site]);
       assertStringIncludes(html, "never");
     });
 
     it("links each site name to its entity page and has no list delete link", () => {
       const site = testBuiltSite({ id: 7, name: "Linky", readOnlyFrom: "" });
-      const html = adminBuiltSitesPage([site], OWNER_SESSION);
+      const html = sitesPage([site]);
       assertStringIncludes(html, 'href="/admin/built-sites/7">Linky</a>');
       assert(!html.includes("/admin/built-sites/7/delete"));
     });
 
     it("warns when no qualifying renewal tier is configured", () => {
       const site = testBuiltSite({ readOnlyFrom: "" });
-      const html = adminBuiltSitesPage([site], OWNER_SESSION, undefined, []);
+      const html = sitesPage([site], []);
       expectIncludesAll(html, [
         "Renewal tiers",
         "No renewal tier listing is configured",
@@ -94,21 +88,18 @@ describe("built-site templates", () => {
     it("keeps the read-only entity link but hides create actions", () => {
       using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
       const site = testBuiltSite({ id: 7, name: "Linky", readOnlyFrom: "" });
-      const html = adminBuiltSitesPage([site], OWNER_SESSION);
+      const html = sitesPage([site]);
       assertStringIncludes(html, "Linky");
       assert(!html.includes('href="/admin/built-sites/new"'));
       assertStringIncludes(html, 'href="/admin/built-sites/7"');
     });
 
     it("lists only Bunny hosting ids in the shared host marker", () => {
-      const html = adminBuiltSitesPage(
-        [
-          testBuiltSite({ hostingId: "bunny-1", hostingProvider: "bunny" }),
-          testBuiltSite({ hostingId: "deno-1", hostingProvider: "deno" }),
-          testBuiltSite({ hostingId: "", hostingProvider: "bunny" }),
-        ],
-        OWNER_SESSION,
-      );
+      const html = sitesPage([
+        testBuiltSite({ hostingId: "bunny-1", hostingProvider: "bunny" }),
+        testBuiltSite({ hostingId: "deno-1", hostingProvider: "deno" }),
+        testBuiltSite({ hostingId: "", hostingProvider: "bunny" }),
+      ]);
       assertStringIncludes(html, "bunny-1");
       assert(!html.includes("deno-1</p>"));
     });
@@ -133,10 +124,7 @@ describe("built-site templates", () => {
         unitPrice: 5000,
       });
       const site = testBuiltSite({ readOnlyFrom: "" });
-      const html = adminBuiltSitesPage([site], OWNER_SESSION, undefined, [
-        monthly,
-        annual,
-      ]);
+      const html = sitesPage([site], [monthly, annual]);
       expectIncludesAll(html, [
         "Monthly tier",
         "Annual tier",
@@ -191,7 +179,7 @@ describe("built-site templates", () => {
 
     it("renders new, edit, and delete destinations and labels", () => {
       const site = testBuiltSite({ id: 42, name: "Delete <site>" });
-      const newPage = builtSitePages.newPage(OWNER_SESSION);
+      const newPage = withOwnerRole(() => builtSitePages.newPage());
       expectIncludesAll(newPage, [
         'action="/admin/built-sites"',
         "Add Built Site",
@@ -201,7 +189,7 @@ describe("built-site templates", () => {
         'action="/admin/built-sites/42/edit"',
         "Save Changes",
       ]);
-      const deletePage = adminBuiltSiteDeletePage(site, OWNER_SESSION);
+      const deletePage = withOwnerRole(() => adminBuiltSiteDeletePage(site));
       expectIncludesAll(deletePage, [
         'action="/admin/built-sites/42/delete"',
         "Delete Built Site",

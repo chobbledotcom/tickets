@@ -13,7 +13,7 @@ import type { TableHandle, TableWithId } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { refusingTheWriteOn } from "#db/transaction.ts";
 import { compact } from "#fp";
-import type { AdminApiResource } from "#shared/admin-api-resources.ts";
+import type { AdminApiResource } from "#shared/admin-api/resources.ts";
 import type { RecordAreaId } from "#shared/admin-surface/ids.ts";
 import { okResult } from "#shared/result.ts";
 import { fieldsTooLongErrorOrNull } from "./field-caps.ts";
@@ -25,7 +25,6 @@ import {
   type DeleteVerdict,
   type FullRowOf,
   type InputOf,
-  type RecordActor,
   type RecordAnswers,
   type RecordApiDeclaration,
   type RecordShape,
@@ -332,24 +331,20 @@ export const buildRecord = <
 
   /** Read the row an update or delete works on. A table record reads the
    * primary, so a write sees its own row rather than a stale replica. */
-  const loadForWrite = async (
-    id: number,
-    actor: RecordActor | undefined,
-  ): Promise<LoadedRow> => {
+  const loadForWrite = async (id: number): Promise<LoadedRow> => {
     const row =
       spec.table !== undefined || spec.loadAfterWrite !== undefined
         ? await loadAfterWrite(id)
-        : await load(id, actor);
+        : await load(id);
     return row === null ? { kind: "not-found" } : { kind: "loaded", row };
   };
 
   /** Run one update or delete against the row it loaded, or answer not-found. */
   const withWriteRow = async <Answer>(
     id: number,
-    actor: RecordActor | undefined,
     run: (row: FullRow) => Promise<Answer>,
   ): Promise<Answer | { kind: "not-found" }> => {
-    const current = await loadForWrite(id, actor);
+    const current = await loadForWrite(id);
     return current.kind === "not-found" ? current : run(current.row);
   };
 
@@ -365,8 +360,8 @@ export const buildRecord = <
     });
   };
 
-  const update: AdminRecord<Shape>["update"] = async (id, input, plan, actor) =>
-    withWriteRow(id, actor, (existing) => {
+  const update: AdminRecord<Shape>["update"] = async (id, input, plan) =>
+    withWriteRow(id, (existing) => {
       const table = requireTable();
       return runWrite(input, existing, {
         plan,
@@ -383,7 +378,6 @@ export const buildRecord = <
   const removeRow = async (
     id: number,
     input: unknown,
-    actor: RecordActor | undefined,
     existing: FullRow,
   ): Promise<DeleteVerdict> => {
     // The confirmation page loaded the row earlier. Re-check it here so a
@@ -391,12 +385,10 @@ export const buildRecord = <
     if (spec.table !== undefined && !(await recordsOf(spec.table).has(id))) {
       return { kind: "not-found" };
     }
-    const refusal = spec.deleteRefusal
-      ? await spec.deleteRefusal(id, actor)
-      : null;
+    const refusal = spec.deleteRefusal ? await spec.deleteRefusal(id) : null;
     if (refusal !== null) return { kind: "refused", message: refusal };
     if (spec.onDelete) {
-      await spec.onDelete(id, input, actor);
+      await spec.onDelete(id, input);
     } else {
       await recordsOf(requireTable()).remove(id);
     }
@@ -407,11 +399,11 @@ export const buildRecord = <
     return { kind: "deleted" };
   };
 
-  const remove: DeleteCommand = async (id, input, actor) =>
-    withWriteRow(id, actor, (existing) =>
+  const remove: DeleteCommand = async (id, input) =>
+    withWriteRow(id, (existing) =>
       spec.deleteRow
-        ? spec.deleteRow(existing, input, actor)
-        : removeRow(id, input, actor, existing),
+        ? spec.deleteRow(existing, input)
+        : removeRow(id, input, existing),
     );
 
   /** Domain writes built from the record's facts read its load, its rule, and
@@ -439,13 +431,12 @@ export const buildRecord = <
   const rawUpdate: AdminRecord<Shape>["update"] =
     write === undefined
       ? update
-      : (id, input, plan, actor) => updateOf(write)(id, input, plan, actor);
+      : (id, input, plan) => updateOf(write)(id, input, plan);
   const commands: Pick<AdminRecord<Shape>, "create" | "remove" | "update"> = {
-    create: (input, plan, actor) =>
-      checked(input, () => rawCreate(input, plan, actor)),
+    create: (input, plan) => checked(input, () => rawCreate(input, plan)),
     remove: write === undefined ? remove : write.remove,
-    update: (id, input, plan, actor) =>
-      checked(input, () => rawUpdate(id, input, plan, actor)),
+    update: (id, input, plan) =>
+      checked(input, () => rawUpdate(id, input, plan)),
   };
 
   return {
@@ -453,7 +444,7 @@ export const buildRecord = <
     ...surface,
     ...commands,
     activityName,
-    ...(allPart === undefined ? {} : { allPart }),
+    allPart,
     getAll,
     load,
     loadAfterWrite,

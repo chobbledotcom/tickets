@@ -3,7 +3,7 @@ import { admitObservedRefund } from "#payment/admit-refund.ts";
 import {
   type ProviderRefundResult,
   requestProviderRefund,
-} from "#shared/provider-refunds.ts";
+} from "#shared/provider-refunds/index.ts";
 import type { RefundCandidate } from "./candidates.ts";
 import type { HeldRefundWork } from "./claim.ts";
 import { rememberFailedRefundLedger } from "./ledger-findings.ts";

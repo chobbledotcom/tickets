@@ -9,7 +9,7 @@ import {
   validatePackageMemberForm,
 } from "#features/admin/package-member-rules.ts";
 import { t } from "#i18n";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 
 const formOf = (entries: [string, string][]): FormParams =>
   new FormParams(entries);

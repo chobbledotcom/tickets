@@ -8,13 +8,10 @@
  */
 
 import {
-  requiredWorldValue,
-  type TicketsWorld,
-} from "#test/specs/support/world.ts";
-import {
   installRecordingFetch,
   type RecordedFetchCall,
 } from "#test-utils/mocks.ts";
+import { requiredWorldValue, type TicketsWorld } from "./world.ts";
 
 /** How a story answers one call to the outside world, or nothing to let it
  * through untouched. */

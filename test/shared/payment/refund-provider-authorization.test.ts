@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { PAYMENT_PROVIDER_IDS, PAYMENT_PROVIDERS } from "#payment/providers.ts";
 import type { RefundRequest } from "#payment/refund-attempt.ts";
 import {
   type AuthorizedRefundRequest,
@@ -8,10 +9,6 @@ import {
   type RefundAuthorization,
   requireProviderRefundAuthorization,
 } from "#payment/refund-provider-authorization.ts";
-import {
-  PAYMENT_PROVIDER_IDS,
-  PAYMENT_PROVIDERS,
-} from "#shared/payment-providers.ts";
 import { chargeMoney } from "#test-utils/payment-state.ts";
 
 const request: RefundRequest = {

@@ -4,7 +4,7 @@ import { sql } from "#db/sql.ts";
 import {
   createLegacyMigrationHarness,
   stubPragmaForeignKeysOff,
-} from "#test/integration/db/legacy-migration/helpers.ts";
+} from "./helpers.ts";
 
 describe("db > legacy migration harness > stubPragmaForeignKeysOff", () => {
   const h = createLegacyMigrationHarness();

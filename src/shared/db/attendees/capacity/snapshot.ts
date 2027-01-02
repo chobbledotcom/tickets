@@ -11,24 +11,59 @@ import {
   combinePageParts,
   knownPart,
   type PagePart,
+  pageRows,
   projectPageRows,
   readPart,
 } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
+import {
+  inQuery,
+  literal,
+  type ValuesStatement,
+  valued,
+} from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
+import { sql } from "#db/sql.ts";
 import { mapById, mapNotNullish, partition, requiredMapValue } from "#fp";
-import { countsPerDate } from "#shared/capacity-rules.ts";
-import { foldGroupedForKeys, mapMapValues } from "#shared/fp-records.ts";
+import { countsPerDate } from "#shared/capacity/rules.ts";
+import { foldGroupedForKeys, mapMapValues } from "#shared/fp/records.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
-import { clampDurationDays } from "#types";
+import { clampDurationDays, MAX_DURATION_DAYS } from "#types";
+import {
+  type CappedGroupTotal,
+  cappedGroupDatelessTotals,
+  cappedGroups,
+  groupByDayFromRows,
+  groupDayLoadsOver,
+  groupIdsForListingQuery,
+} from "./capped-groups.ts";
 import {
   datelessGroupRemainingForListingsPart,
   groupPerDayForListingsPart,
+  relatedListings,
 } from "./groups.ts";
 import { dailyCountsPart, getListingGroupMembership } from "./listing.ts";
-import { expandDailyRange, perDayLoads, spanLoadsOf } from "./range.ts";
+import {
+  expandDailyRange,
+  type OwnedIntervalRow,
+  perDayLoads,
+  type SpanBounds,
+  spanLoadsOf,
+  spanLoadsOver,
+} from "./range.ts";
 import type { ListingCapacityRow } from "./types.ts";
+
+const bookedByDayFromRows = (
+  listingIds: number[],
+  rows: readonly OwnedIntervalRow[],
+  days: string[],
+) =>
+  foldGroupedForKeys(
+    listingIds,
+    (row: OwnedIntervalRow) => row.owner_id,
+    (listingRows) => perDayLoads(listingRows, days),
+  )(rows);
 
 /** Booked units per day for each listing, in one query. */
 const listingLoadsPart = (ids: number[], days: string[]) =>
@@ -41,13 +76,94 @@ const listingLoadsPart = (ids: number[], days: string[]) =>
       (line) => line.listingId,
     );
     return projectPageRows(statement, (rows) =>
-      foldGroupedForKeys(
-        listingIds,
-        (row: (typeof rows)[number]) => row.owner_id,
-        (listingRows) => perDayLoads(listingRows, days),
-      )(rows),
+      bookedByDayFromRows(listingIds, rows, days),
     );
   });
+
+/** Preloaded dated capacity rows covering listings and direct link neighbours. */
+export type LinkedDateCapacityRows = {
+  groupCaps: CappedGroupTotal[];
+  groupLines: OwnedIntervalRow[];
+  listingLines: OwnedIntervalRow[];
+};
+
+const snapshotDays = (date: string, widestSpanDays: number) =>
+  expandDailyRange(
+    parseDateStringOrThrow(date, "a capacity snapshot date"),
+    widestSpanDays,
+  );
+
+const dateSpanForListings = (
+  date: string,
+  related: ReturnType<typeof relatedListings>,
+): SpanBounds => {
+  const widestDays = from(tables.listings)
+    .as("spanListing")
+    .where((listing) => inQuery(listing.id, related))
+    .scalar((listing) =>
+      valued<number>(
+        sql`COALESCE(MIN(MAX(${listing.durationDays}), ${literal(MAX_DURATION_DAYS)}), 1)`,
+      ),
+    );
+  return {
+    endAt: valued<string>(
+      sql`date(${date}, '+' || ${widestDays} || ' days') || 'T00:00:00.000Z'`,
+    ),
+    startAt: `${date}T00:00:00Z`,
+  };
+};
+
+/** Dated capacity rows for `listingIds` and their direct parent/child neighbours,
+ *  so a catalog batch can build its snapshot without a second round trip. */
+export const linkedDateCapacityRowsPart = (
+  listingIds: ValuesStatement<number>,
+  date: string,
+): PagePart<LinkedDateCapacityRows> => {
+  const related = relatedListings(listingIds);
+  const span = dateSpanForListings(date, related);
+  const caps = cappedGroups((group) =>
+    inQuery(group.id, groupIdsForListingQuery(related)),
+  );
+  return combinePageParts(
+    {
+      groupCaps: pageRows<CappedGroupTotal>(cappedGroupDatelessTotals(caps)),
+      groupLines: pageRows<OwnedIntervalRow>(groupDayLoadsOver(caps, span)),
+      listingLines: pageRows<OwnedIntervalRow>(
+        spanLoadsOver(
+          from(tables.listing_attendees)
+            .as("attendee")
+            .where((line) => inQuery(line.listingId, related)),
+          span,
+          (line) => line.listingId,
+        ),
+      ),
+    },
+    (rows) => rows,
+  );
+};
+
+/** Build a capacity snapshot from preloaded dated capacity rows. */
+export const snapshotFromDateRows = (
+  rows: LinkedDateCapacityRows,
+  listings: readonly ListingCapacityRow[],
+  date: string,
+  widestSpanDays: number,
+  membership: CapacitySnapshot["membership"],
+  datelessGroupRemaining: CapacitySnapshot["datelessGroupRemaining"],
+): CapacitySnapshot => {
+  const days = snapshotDays(date, widestSpanDays);
+  return {
+    bookedByDay: bookedByDayFromRows(
+      listings.map((listing) => listing.id),
+      rows.listingLines,
+      days,
+    ),
+    datelessGroupRemaining,
+    days,
+    groupByDay: groupByDayFromRows(rows.groupCaps, rows.groupLines, days),
+    membership,
+  };
+};
 
 /**
  * Everything a span calculation reads, loaded once for the widest span in play.
@@ -81,12 +197,7 @@ export const capacitySnapshotPart = (
   widestSpanDays: number,
   known: KnownGroups,
 ): PagePart<CapacitySnapshot> => {
-  const days = date
-    ? expandDailyRange(
-        parseDateStringOrThrow(date, "a capacity snapshot date"),
-        widestSpanDays,
-      )
-    : [];
+  const days = date ? snapshotDays(date, widestSpanDays) : [];
   const [byDay, byTotal] = partition((listing: ListingCapacityRow) =>
     judgedByDay(listing, { days }),
   )(listings);

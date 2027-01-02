@@ -20,7 +20,7 @@ import { tables } from "#db/select/tables.ts";
 import { recordSettingsLoaded } from "#db/settings-audit.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { deleteFrom, insertInto } from "#db/write.ts";
-import { bindFirst } from "#shared/fp-bind.ts";
+import { bindFirst } from "#shared/fp/bind.ts";
 import type { PlaintextSettingKey } from "#shared/settings/registry.ts";
 import type { EncryptedUpdateFn } from "#shared/wallets/wallet-settings-types.ts";
 import {

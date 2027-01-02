@@ -6,6 +6,14 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import {
+  type App,
+  createApp,
+  type Fields,
+  inProcess,
+} from "#test/blackbox/driver.ts";
+import { openApi, openShop } from "#test/blackbox/seed.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import {
   addTicket,
   assignListing,
   CATEGORIES,
@@ -18,15 +26,7 @@ import {
   shopWithListing,
   shopWithTwoTickets,
   topLevel,
-} from "#test/blackbox/categories/support.ts";
-import {
-  type App,
-  createApp,
-  type Fields,
-  inProcess,
-} from "#test/blackbox/driver.ts";
-import { openApi, openShop } from "#test/blackbox/seed.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
+} from "./support.ts";
 
 /** Create a category that the form refuses, and read the message it shows. */
 const createRefused = async (

@@ -23,18 +23,17 @@ import {
 import { getAttendeesPageByListingIds } from "#db/listings/attendees.ts";
 import { decryptUsername, getUserById } from "#db/users.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
-import type { AuthSession } from "#features/auth.ts";
-import { jsonResponse } from "#features/response.ts";
+import type { AuthSession } from "#features/auth/index.ts";
+import { jsonResponse } from "#features/http/response.ts";
 import { chunk, flatMap, mapParallel } from "#fp";
 import { sortedByString } from "#fp-strings";
 import { expiresIn } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { hmacHex, importHmacKey } from "#shared/sha256.ts";
 import type {
   TicketCacheEntry,
   TicketCachePageSchema,
-} from "#shared/ticket-cache.ts";
+} from "#shared/tickets/cache.ts";
 import type { Attendee } from "#types";
 import type { ScanScope } from "./answer.ts";
 import {
@@ -97,10 +96,7 @@ const ticketCachePage = async (
     "start_then_listing",
     lineMark,
   );
-  const rows = await decryptAttendees(
-    page.attendees,
-    await requireRequestPrivateKey(),
-  );
+  const rows = await decryptAttendees(page.attendees);
   const rowsByAttendee = Map.groupBy(rows, (row) => row.id);
   // One token resolves the whole booking, so a token two lines share is
   // one entry.

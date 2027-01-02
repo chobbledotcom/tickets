@@ -18,8 +18,8 @@ import {
   returnRefundToReady,
 } from "#payment/refund-authority.ts";
 import { returnedRefundMoney } from "#payment/resources.ts";
+import { requestProviderRefund } from "#shared/provider-refunds/index.ts";
 import { initialRefundState } from "#shared/provider-refunds/state.ts";
-import { requestProviderRefund } from "#shared/provider-refunds.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
 import {

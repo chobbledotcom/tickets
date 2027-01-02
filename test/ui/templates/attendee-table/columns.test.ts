@@ -1,11 +1,15 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import {
+  resetEffectiveDomain,
+  setEffectiveDomainForTest,
+} from "#shared/config.ts";
 import { expectExcludesAll } from "#test-utils/assertions/absent.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testAttendee } from "#test-utils/factories.ts";
+import { withSetting } from "#test-utils/settings.ts";
 import {
-  ALLOWED_DOMAIN,
   attendeeTableSuite,
   makeOpts,
   makeRow,
@@ -61,10 +65,17 @@ attendeeTableSuite(() => {
     });
 
     it("renders Ticket column with link", () => {
-      const html = render(makeOpts());
+      setEffectiveDomainForTest("example.com");
+      const html = (() => {
+        try {
+          return render(makeOpts());
+        } finally {
+          resetEffectiveDomain();
+        }
+      })();
       expectIncludesAll(html, [
         "<th>Order</th>",
-        `<a href="https://${ALLOWED_DOMAIN}/t/test-token-1">test-token-1</a>`,
+        '<a href="https://example.com/t/test-token-1">test-token-1</a>',
       ]);
     });
 
@@ -221,19 +232,17 @@ attendeeTableSuite(() => {
 
     it("renders phone as a normalized tel link", () => {
       const attendee = testAttendee({ phone: "07700 900000" });
-      const html = render(
-        makeOpts({ phonePrefix: "44", rows: [makeRow({ attendee })] }),
-      );
+      const html = render(makeOpts({ rows: [makeRow({ attendee })] }));
       expectIncludesAll(html, [
         'href="tel:+447700900000"',
         ">07700 900000</a>",
       ]);
     });
 
-    it("uses the supplied phone prefix", () => {
+    it("uses the configured phone prefix", async () => {
       const attendee = testAttendee({ phone: "0234 567 8900" });
-      const html = render(
-        makeOpts({ phonePrefix: "1", rows: [makeRow({ attendee })] }),
+      const html = await withSetting({ phone_prefix: "+1" }, () =>
+        render(makeOpts({ rows: [makeRow({ attendee })] })),
       );
       assertStringIncludes(html, 'href="tel:+12345678900"');
     });

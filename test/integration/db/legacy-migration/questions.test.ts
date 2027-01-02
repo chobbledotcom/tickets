@@ -6,11 +6,11 @@ import { initDb } from "#db/migrations.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import { insertInto } from "#db/write.ts";
+import { expectSoleRow } from "#test-utils/assertions/sole-row.ts";
 import {
   createLegacyMigrationHarness,
   stubPragmaForeignKeysOff,
-} from "#test/integration/db/legacy-migration/helpers.ts";
-import { expectSoleRow } from "#test-utils/assertions/sole-row.ts";
+} from "./helpers.ts";
 
 describe("db > listing_attendees migration from legacy schema (questions)", () => {
   const h = createLegacyMigrationHarness();

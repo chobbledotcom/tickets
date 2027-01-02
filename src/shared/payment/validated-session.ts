@@ -1,11 +1,11 @@
-import { ErrorCode, logError } from "#shared/logger.ts";
+import { ErrorCode, logError } from "#shared/logger/index.ts";
+import { extractSessionMetadata } from "#shared/session/metadata.ts";
+import { isPaymentProvider, isRecord } from "#types";
 import type {
   PaymentProviderType,
   SessionMetadata,
   ValidatedPaymentSession,
-} from "#shared/payments.ts";
-import { extractSessionMetadata } from "#shared/session-metadata.ts";
-import { isPaymentProvider, isRecord } from "#types";
+} from "./index.ts";
 import { money } from "./money.ts";
 import {
   type TaggedPaymentReference,

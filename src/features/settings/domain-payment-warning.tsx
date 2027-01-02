@@ -10,7 +10,7 @@
  */
 
 import { t } from "#i18n";
-import { providerWebhook } from "#shared/payment-providers.ts";
+import { providerWebhook } from "#payment/providers.ts";
 import { rawParagraph } from "#templates/components/raw-paragraph.tsx";
 import type { PaymentProviderType } from "#types";
 

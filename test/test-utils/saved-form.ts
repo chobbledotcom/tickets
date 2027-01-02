@@ -1,4 +1,4 @@
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import { setSavedFormData } from "#shared/forms/saved-data.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 

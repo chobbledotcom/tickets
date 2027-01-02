@@ -7,7 +7,7 @@ import {
   type EmailConfig,
   type EmailMessage,
   sendEmail,
-} from "#shared/email.ts";
+} from "#shared/email/index.ts";
 import {
   minimalEmailMessage,
   testEmailConfig,

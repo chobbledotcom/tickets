@@ -39,15 +39,11 @@ export const loadPreviousBookingsFromRows = async (
   currentTicketToken: string,
   hashes: AttendeeContactHashes,
   rowsByHash: ReadonlyMap<string, ContactPreferenceRow>,
-  privateKey: CryptoKey,
   statuses: readonly AttendeeStatus[],
 ) => {
   const tokenLists = await Promise.all(
     presentContactHashes(hashes).map((hash) =>
-      decodeBookingTokens(
-        rowsByHash.get(hash)?.attendeeTokensBlob ?? null,
-        privateKey,
-      ),
+      decodeBookingTokens(rowsByHash.get(hash)?.attendeeTokensBlob ?? null),
     ),
   );
   const otherToken = mapNotNullish(({ token }: BookingToken) =>

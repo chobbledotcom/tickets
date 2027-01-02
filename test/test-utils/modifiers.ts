@@ -4,10 +4,13 @@ import { newRecordOf, records } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql, sqlCommas, sqlName } from "#db/sql.ts";
 import {
-  getAllModifiers,
+  allModifiersPart,
   type ModifierInput,
   setModifierAnswers,
 } from "#features/modifiers/db.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
+
+export const getAllModifiers = () => readTestPart(allModifiersPart());
 
 /** Insert a modifier through the production table, defaulting to a £5 charge. */
 export const insertModifier = (overrides: Partial<ModifierInput> = {}) =>

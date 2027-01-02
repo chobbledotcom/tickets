@@ -65,7 +65,7 @@ const AMBIENT_REFUND_PROVIDER_MARKERS = [
   /\bexistingPaymentProviderState\b/,
   /\borderedCredentialedPaymentProviderTypes\b/,
   /\bloadPaymentProvider\b/,
-  /#shared\/(?:square|stripe|sumup)-provider\.ts/,
+  /#shared\/(?:square|stripe|sumup)\/provider\.ts/,
 ] as const;
 
 export const couldChooseAmbientRefundProvider = (code: string): boolean =>
@@ -77,23 +77,23 @@ export const AMBIENT_REFUND_PROVIDER_FORMS = [
   "existingPaymentProviderState().provider",
   "orderedCredentialedPaymentProviderTypes().map(loadPaymentProvider)",
   "await loadPaymentProvider(reference.provider)",
-  'import { stripePaymentProvider } from "#shared/stripe-provider.ts"',
+  'import { stripePaymentProvider } from "#shared/stripe/provider.ts"',
 ] as const;
 
 export const TEST_AUTHORITY_BUILDING_PATHS = [
-  "features/admin/attendee-refunds/authorization.test.ts",
-  "features/admin/refunds/attempt/outcomes.test.ts",
-  "features/admin/refunds/attempt/unrecorded.test.ts",
-  "features/admin/refunds/provider/engine-outcomes.test.ts",
-  "features/admin/refunds/provider/helpers.ts",
-  "features/admin/refunds/readiness-findings/authority-failure.test.ts",
-  "features/admin/refunds/refresh/helpers.ts",
   "features/api/payment-processing/classify.test.ts",
   "features/api/payment-processing/index/refunds.test.ts",
   "features/api/payment-processing/refunds.test.ts",
   "features/api/payment-processing/refunds/provider-result.test.ts",
   "features/api/webhooks/helpers.ts",
   "features/api/webhooks/provider.test.ts",
+  "features/refunds/attempt/outcomes.test.ts",
+  "features/refunds/attempt/unrecorded.test.ts",
+  "features/refunds/authorization.test.ts",
+  "features/refunds/provider/engine-outcomes.test.ts",
+  "features/refunds/provider/helpers.ts",
+  "features/refunds/readiness-findings/authority-failure.test.ts",
+  "features/refunds/refresh/helpers.ts",
   "integration/server/payments-success-refunds.test.ts",
   "integration/server/payments/confirm.test.ts",
   "integration/server/payments/replay.test.ts",
@@ -111,18 +111,18 @@ export const TEST_AUTHORITY_BUILDING_PATHS = [
   "shared/payment/refund-attempt.test.ts",
   "shared/payment/refund-authority-choice.test.ts",
   "shared/payment/refund-authority-state.test.ts",
-  "shared/provider-refunds.test.ts",
   "shared/provider-refunds/engine-helpers.ts",
+  "shared/provider-refunds/index.test.ts",
   "shared/provider-refunds/send.test.ts",
   "shared/provider-refunds/state-owner-revision.test.ts",
   "shared/provider-refunds/state.test.ts",
   "shared/provider-refunds/state/contracts.test.ts",
   "shared/provider-refunds/target.test.ts",
-  "shared/square-provider/provider.test.ts",
   "shared/square/payment-outcomes/refund-failures.test.ts",
   "shared/square/payment-outcomes/refund.test.ts",
-  "shared/stripe-provider/refund-outcomes.test.ts",
-  "shared/sumup-provider/refund.test.ts",
+  "shared/square/provider/provider.test.ts",
+  "shared/stripe/provider/refund-outcomes.test.ts",
+  "shared/sumup/provider/refund.test.ts",
   "specs/support/refund-safety/provider-script.ts",
   "test-utils/refund-routes.ts",
   "test-utils/rejected-charge.ts",
@@ -132,7 +132,7 @@ export const TEST_AUTHORITY_BUILDING_PATHS = [
 
 export const LOWER_SEND_SOURCE_PATHS = {
   armReadyRefund: [
-    "shared/provider-refunds.ts",
+    "shared/provider-refunds/index.ts",
     "shared/provider-refunds/send.ts",
   ],
   authorizeDurableRefundSend: [
@@ -140,7 +140,7 @@ export const LOWER_SEND_SOURCE_PATHS = {
     "shared/provider-refunds/send.ts",
   ],
   continueActiveRefund: [
-    "shared/provider-refunds.ts",
+    "shared/provider-refunds/index.ts",
     "shared/provider-refunds/send.ts",
   ],
   dispatchRefundBatch: [
@@ -167,18 +167,16 @@ export const LOWER_SEND_TEST_PATHS = {
   authorizeDurableRefundSend: [
     "shared/payment/refund-attempt.test.ts",
     "shared/payment/refund-provider-authorization.test.ts",
-    "shared/sumup-provider/refund.test.ts",
+    "shared/sumup/provider/refund.test.ts",
     "test-utils/square/fixtures.ts",
     "test-utils/stripe/fixtures.ts",
   ],
   continueActiveRefund: [],
   dispatchRefundBatch: [],
-  finishPreparedCandidate: [
-    "features/admin/refunds/provider/dispatch-helpers.ts",
-  ],
+  finishPreparedCandidate: ["features/refunds/provider/dispatch-helpers.ts"],
   prepareReadyCandidate: [
-    "features/admin/refunds/attempt/outcomes.test.ts",
-    "features/admin/refunds/provider/dispatch-helpers.ts",
+    "features/refunds/attempt/outcomes.test.ts",
+    "features/refunds/provider/dispatch-helpers.ts",
   ],
   requestReadyRefund: [],
 } as const;

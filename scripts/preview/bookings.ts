@@ -12,11 +12,11 @@ import {
   type AdminApiTransport,
   adminApiCustomRoute,
   adminApiWrite,
-} from "#shared/admin-api-client.ts";
+} from "#shared/admin-api/client.ts";
 import {
   ADMIN_API_RESOURCES,
   AttendeeRowSchema,
-} from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api/resources.ts";
 
 const { attendees, listings, warehouse } = ADMIN_API_RESOURCES;
 const { customer } = PREVIEW_RESERVATION;

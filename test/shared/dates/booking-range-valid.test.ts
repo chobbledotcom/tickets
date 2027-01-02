@@ -4,8 +4,8 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { isBookingRangeValid } from "#shared/dates.ts";
-import { VALID_DAY_NAMES } from "#shared/day-names.ts";
+import { VALID_DAY_NAMES } from "#shared/dates/day-names.ts";
+import { isBookingRangeValid } from "#shared/dates/index.ts";
 import { testListing } from "#test-utils/factories.ts";
 
 const dailyAllDays = () =>

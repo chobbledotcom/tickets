@@ -2,7 +2,7 @@ import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { queryAll } from "#db/client.ts";
 import type { SqlStatement } from "#db/sql.ts";
-import { columnNames } from "#test-utils/db/migration-test-helpers.ts";
+import { columnNames } from "./migration-test-helpers.ts";
 
 /**
  * Assert a column-drop migration removed `column` from `table` and that the

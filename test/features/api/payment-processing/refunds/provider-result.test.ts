@@ -4,7 +4,7 @@ import { providerRefundReturned } from "#features/api/payment-processing/refunds
 import type {
   ProviderRefundResult,
   RefundAuthorityReceipt,
-} from "#shared/provider-refunds.ts";
+} from "#shared/provider-refunds/index.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
 
 const reference = {

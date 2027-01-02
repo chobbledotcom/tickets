@@ -32,6 +32,13 @@ export const makeImage = (name: string): Promise<Image> =>
     name,
   });
 
+/** Attach one stored image as the sole image on a group. */
+export const linkGroupImage = (
+  imageId: number,
+  groupId: number,
+): Promise<void> =>
+  setImagesForItem({ imageIds: [imageId], itemId: groupId, itemType: "group" });
+
 /** A listing with these library images linked in the given order. */
 export const listingWithImages = async (
   listingName: string,

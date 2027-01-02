@@ -7,10 +7,10 @@ import { queryOne } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import { makeCreateCheckoutSession } from "#payment/checkout-session.ts";
-import type { CheckoutIntent } from "#shared/payments.ts";
-import { extractSessionMetadata } from "#shared/session-metadata.ts";
+import type { CheckoutIntent } from "#payment/index.ts";
+import { extractSessionMetadata } from "#shared/session/metadata.ts";
 import type { CreatePaymentLinkInput } from "#shared/square/client.ts";
-import { squarePaymentProvider } from "#shared/square-provider.ts";
+import { squarePaymentProvider } from "#shared/square/provider.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   configureSquare,
@@ -59,7 +59,7 @@ describeWithEnv("checkout session creation", { db: true }, () => {
       })),
     };
 
-    expect(await square(subscribed, "https://site")).toEqual({
+    expect(await square(subscribed)).toEqual({
       error: t("payment.error.subscription_needs_stripe"),
     });
     expect(create.calls.length).toBe(0);
@@ -74,7 +74,6 @@ describeWithEnv("checkout session creation", { db: true }, () => {
       async ({ checkoutCreate }) => {
         const result = await squarePaymentProvider.createCheckoutSession(
           intent(textAnswers),
-          "https://site",
         );
         expect(result).toMatchObject({ sessionId: orderId });
         return (checkoutCreate.calls[0]!.args[0] as CreatePaymentLinkInput)

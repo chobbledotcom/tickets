@@ -12,8 +12,8 @@ import {
   readCopyBackFiles,
   writeCheckedFiles,
 } from "#scripts/mutation/snapshot-copy-back.ts";
-import { captureConsole } from "#test/scripts/mutation/isolation-helpers.ts";
 import { withTempDir } from "#test-utils/files.ts";
+import { captureConsole } from "./isolation-helpers.ts";
 
 const KEPT = "kept.txt";
 const SECOND = "second.txt";

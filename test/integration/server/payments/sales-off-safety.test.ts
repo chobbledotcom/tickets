@@ -90,7 +90,7 @@ describeWithEnv(
         });
 
         const { stripePaymentProvider } = await import(
-          "#shared/stripe-provider.ts"
+          "#shared/stripe/provider.ts"
         );
         using _mockVerify = stub(
           stripePaymentProvider,
@@ -177,14 +177,14 @@ describeWithEnv(
       it("an operator can refund an existing paid booking", async () => {
         await setupStripe();
         const { setupRefundTest } = await import(
-          "#test/features/admin/refunds-helpers.ts"
+          "#test/features/refunds/helpers.ts"
         );
         const { submitRefund } = await import("#test-utils/refund-routes.ts");
         const ctx = await setupRefundTest("pi_off_admin");
         // New sales off, but the Stripe provider (and its key) remain stored.
         await settings.update.setPaymentProviderNone();
         const { stripePaymentProvider } = await import(
-          "#shared/stripe-provider.ts"
+          "#shared/stripe/provider.ts"
         );
         using _read = stub(stripePaymentProvider, "readCharge", () =>
           Promise.resolve(foundCharge(chargeMoney())),

@@ -15,13 +15,13 @@ import {
   theListing,
 } from "#test/specs/support/world.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { Given, Then, When } from "#test-utils/cucumber.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { signedMeta, singleItem } from "#test-utils/factories.ts";
 import { withExpectedError } from "#test-utils/mocks.ts";
 import { mockWebhookRequest } from "#test-utils/request.ts";
+import { withTestSession } from "#test-utils/session.ts";
 import { setupStripe, stubWebhookVerify } from "#test-utils/settings.ts";
 import { stubRefundPayment } from "#test-utils/webhooks/stripe.ts";
 import {
@@ -180,9 +180,8 @@ Then(
   "the organiser can read why the payment was returned",
   async function (this: TicketsWorld): Promise<void> {
     const attendeeId = requiredWorldValue(this.placeholderId, "kept booking");
-    const notes = await getNotesFor(
-      attendeeNotes(attendeeId),
-      await getTestPrivateKey(),
+    const notes = await withTestSession(() =>
+      getNotesFor(attendeeNotes(attendeeId)),
     );
     expect(notes).toHaveLength(1);
     const note = notes[0]!.note;

@@ -10,7 +10,7 @@
 
 import { CustomerReservations } from "#features/stock/customer-reservations.tsx";
 import { t } from "#i18n";
-import { formatDateRangeLabel } from "#shared/date-labels.ts";
+import { formatDateRangeLabel } from "#shared/dates/labels.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { TitledSection } from "#templates/admin/entity-pages.tsx";
 import { SaveActions } from "#templates/components/actions.tsx";

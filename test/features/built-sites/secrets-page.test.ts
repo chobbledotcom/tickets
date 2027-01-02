@@ -1,8 +1,8 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
-import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
-import type { EdgeScriptSecret } from "#shared/bunny-edge-script.ts";
+import { bunnyCdnApi } from "#shared/bunny/cdn.ts";
+import type { EdgeScriptSecret } from "#shared/bunny/edge-script.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,

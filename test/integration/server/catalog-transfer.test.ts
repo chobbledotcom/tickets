@@ -10,14 +10,12 @@ import { getGroupDayPrices } from "#db/listing-prices.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
-import {
-  exportGroup,
-  exportListing,
-} from "#features/catalog-transfer/export.ts";
-import { importCatalog } from "#features/catalog-transfer/import.ts";
+import { exportGroup } from "#features/catalog-transfer/export.ts";
 import { t } from "#i18n";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import {
+  exportListingAsOwner,
+  importCatalogAsOwner,
   requireEntityImport,
   unwrapExport,
 } from "#test-utils/catalog-import.ts";
@@ -30,6 +28,7 @@ import {
   setupStripe,
   withSetting,
 } from "#test-utils/settings.ts";
+import { countDatabaseCalls } from "#test-utils/subrequest-budget.ts";
 
 describeWithEnv("catalog-transfer", { db: true }, () => {
   describe("listing round-trip", () => {
@@ -46,7 +45,7 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
       });
       await listingChildren.setIds(parent.id, [child.id]);
 
-      const blob = unwrapExport(await exportListing(child.id));
+      const blob = unwrapExport(await exportListingAsOwner(child.id));
       expect(blob.kind).toBe("listing");
       expect(blob.parents).toEqual(["Parent Listing"]);
       expect(blob.groups).toEqual([{ group: "Regular Group" }]);
@@ -54,7 +53,7 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
 
       // Rename and re-import as a fresh listing referencing the same facets.
       blob.listing.name = "Child Copy";
-      const result = await importCatalog(blob);
+      const result = await importCatalogAsOwner(blob);
       expect(result).toEqual({
         ok: true,
         value: {
@@ -84,7 +83,7 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
       await setupStripe();
       await withSetting(featureSetting("subscriptions"), async () => {
         const ordinary = await createTestListing({ name: "Ordinary" });
-        const plain = unwrapExport(await exportListing(ordinary.id));
+        const plain = unwrapExport(await exportListingAsOwner(ordinary.id));
         expect([
           plain.listing.recurringInterval,
           plain.listing.recurringPrice,
@@ -96,8 +95,8 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
           recurringPrice: 500,
           unitPrice: 1000,
         });
-        const monthly = requireEntityImport(await importCatalog(plain));
-        const copy = unwrapExport(await exportListing(monthly.id));
+        const monthly = requireEntityImport(await importCatalogAsOwner(plain));
+        const copy = unwrapExport(await exportListingAsOwner(monthly.id));
         expect([
           copy.listing.recurringInterval,
           copy.listing.recurringPrice,
@@ -113,12 +112,12 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
       });
       await listingChildren.setIds(parent.id, [child.id]);
 
-      const blob = unwrapExport(await exportListing(child.id));
+      const blob = unwrapExport(await exportListingAsOwner(child.id));
       // The flag must survive the export (otherwise import defaults it to false).
       expect(blob.listing.bookableAlone).toBe(true);
 
       blob.listing.name = "Alone Copy";
-      const result = await importCatalog(blob);
+      const result = await importCatalogAsOwner(blob);
       const importedResult = requireEntityImport(result);
       const imported = (await getListingWithCount(importedResult.id))!;
       expect(imported.bookableAlone).toBe(true);
@@ -132,7 +131,7 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
       // on. The export must then reflect that cell (false), not the resolved
       // default (true) a cache read would overlay.
       await settings.update.listingDefaults({ hidden: true });
-      const created = await importCatalog({
+      const created = await importCatalogAsOwner({
         kind: "listing",
         listing: {
           hidden: false,
@@ -146,7 +145,7 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
       if (!created.ok) throw new Error(created.error);
 
       const blob = unwrapExport(
-        await exportListing(requireEntityImport(created).id),
+        await exportListingAsOwner(requireEntityImport(created).id),
       );
       expect(blob.listing.useDefaults).toBe(true);
       // The row's own cell (false), not the resolved default (true).
@@ -160,7 +159,7 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
         ["imageUrl", "legacy.webp"],
       ] as const;
       for (const [field, value] of staleFields) {
-        const result = await importCatalog({
+        const result = await importCatalogAsOwner({
           kind: "listing",
           listing: {
             [field]: value,
@@ -174,7 +173,7 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
     });
 
     it("preserves closesAt and re-syncs the derived price rows", async () => {
-      const result = await importCatalog({
+      const result = await importCatalogAsOwner({
         kind: "listing",
         listing: {
           closesAt: "2030-01-01T00:00:00.000Z",
@@ -220,7 +219,7 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
         },
       ]);
 
-      const blob = unwrapExport(await exportListing(member.id));
+      const blob = unwrapExport(await exportListingAsOwner(member.id));
       expect(blob.groups).toEqual([
         {
           dayPrices: { "1": 900 },
@@ -232,7 +231,7 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
       expect(blob.listing.dayPrices).toEqual({ "1": 1000, "2": 1800 });
 
       blob.listing.name = "Flexi Copy";
-      const result = await importCatalog(blob);
+      const result = await importCatalogAsOwner(blob);
       if (!result.ok) throw new Error(result.error);
 
       const rows = await getGroupPackagePrices(group.id);
@@ -280,7 +279,7 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
       ]);
 
       blob.group.name = "Combo Copy";
-      const result = await importCatalog(blob);
+      const result = await importCatalogAsOwner(blob);
       if (!result.ok) throw new Error(result.error);
       expect(result.value.kind).toBe("group");
 
@@ -319,8 +318,8 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
   describe("import validation", () => {
     it("rejects a listing whose name already exists", async () => {
       const listing = await createTestListing({ name: "Existing" });
-      const blob = unwrapExport(await exportListing(listing.id));
-      const result = await importCatalog(blob);
+      const blob = unwrapExport(await exportListingAsOwner(listing.id));
+      const result = await importCatalogAsOwner(blob);
       assertStringIncludes(
         importRefusal(result),
         'named "Existing" already exists',
@@ -328,7 +327,7 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
     });
 
     it("rejects a listing whose parent does not exist", async () => {
-      const result = await importCatalog({
+      const result = await importCatalogAsOwner({
         kind: "listing",
         listing: { maxAttendees: 10, name: "Orphan" },
         parents: ["Missing Parent"],
@@ -341,7 +340,7 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
     });
 
     it("rejects a listing whose group does not exist", async () => {
-      const result = await importCatalog({
+      const result = await importCatalogAsOwner({
         groups: [{ group: "Ghost Group" }],
         kind: "listing",
         listing: { maxAttendees: 10, name: "Joiner" },
@@ -360,7 +359,7 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
       });
       await createTestListing({ groupId: group.id, name: "Seated Member" });
 
-      const result = await importCatalog({
+      const result = await importCatalogAsOwner({
         groups: [{ group: "Capped Pkg", quantity: 5 }],
         kind: "listing",
         listing: { maxAttendees: 2, maxQuantity: 2, name: "Overpicky" },
@@ -376,7 +375,7 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
     });
 
     it("reports missing required fields with field names", async () => {
-      const result = await importCatalog({
+      const result = await importCatalogAsOwner({
         kind: "listing",
         listing: {},
         version: 1,
@@ -388,7 +387,7 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
     });
 
     it("rejects an unsupported version", async () => {
-      const result = await importCatalog({
+      const result = await importCatalogAsOwner({
         kind: "listing",
         listing: { maxAttendees: 1, name: "V2" },
         version: 2,
@@ -397,12 +396,12 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
     });
 
     it("rejects a blob with an unknown kind (nested field message)", async () => {
-      const result = await importCatalog({ kind: "widget" });
+      const result = await importCatalogAsOwner({ kind: "widget" });
       expectIncludesAll(importRefusal(result), ["kind:", "listing"]);
     });
 
     it("rejects a blob that is not an object (root type message)", async () => {
-      const result = await importCatalog(42);
+      const result = await importCatalogAsOwner(42);
       expectIncludesAll(importRefusal(result), [
         "Invalid catalog file — Invalid type",
         "Object",
@@ -413,7 +412,7 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
       // `parent` (singular) is not a known key. The format is versioned and
       // exact-version gated, so a misspelled relationship key must be a field
       // error, not silently imported as a standalone listing with no parents.
-      const result = await importCatalog({
+      const result = await importCatalogAsOwner({
         kind: "listing",
         listing: { maxAttendees: 5, name: "Typo Kid" },
         parent: ["Whatever"],
@@ -423,7 +422,7 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
     });
 
     it("rejects a group whose member listing does not exist", async () => {
-      const result = await importCatalog({
+      const result = await importCatalogAsOwner({
         group: { name: "New Bundle" },
         kind: "group",
         members: [{ listing: "No Such Listing" }],
@@ -440,7 +439,7 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
       // parent's date, which a standard listing has none of) — validateParentEdges
       // reuses the edge editor's rule and must reject the import.
       await createTestListing({ listingType: "standard", name: "Std Parent" });
-      const result = await importCatalog({
+      const result = await importCatalogAsOwner({
         kind: "listing",
         listing: { listingType: "daily", maxAttendees: 10, name: "Daily Kid" },
         parents: ["Std Parent"],
@@ -452,7 +451,7 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
     it("rejects a group whose members are not the same type", async () => {
       await createTestListing({ listingType: "standard", name: "Std" });
       await createTestListing({ listingType: "daily", name: "Daily" });
-      const result = await importCatalog({
+      const result = await importCatalogAsOwner({
         group: { name: "Mixed" },
         kind: "group",
         members: [{ listing: "Std" }, { listing: "Daily" }],
@@ -463,7 +462,22 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
   });
 
   it("exporting a missing listing or group returns null", async () => {
-    expect(await exportListing(9999)).toBeNull();
+    expect(await exportListingAsOwner(9999)).toBeNull();
     expect(await exportGroup(9999)).toBeNull();
+  });
+
+  it("exports a listing and a group in one database round trip each", async () => {
+    const group = await createTestGroup({ isPackage: true, name: "Fast Pkg" });
+    const parent = await createTestListing({ name: "Fast Parent" });
+    const listing = await createTestListing({
+      groupId: group.id,
+      name: "Fast Member",
+    });
+    await listingParents.setIds(listing.id, [parent.id]);
+
+    expect(
+      await countDatabaseCalls(1, () => exportListingAsOwner(listing.id)),
+    ).toBe(1);
+    expect(await countDatabaseCalls(1, () => exportGroup(group.id))).toBe(1);
   });
 });

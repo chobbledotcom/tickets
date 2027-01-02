@@ -6,7 +6,7 @@ import * as v from "valibot";
 import {
   ReviewItemRefSchema,
   ReviewItemRefsRow,
-} from "#shared/admin-api-item-links.ts";
+} from "#shared/admin-api/item-links.ts";
 import type { ItemLinkTarget } from "#shared/item-links/target.ts";
 import { apiBodyPair, sameViews } from "#shared/rest/api-body-fields.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";

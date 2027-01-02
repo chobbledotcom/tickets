@@ -7,21 +7,18 @@
 import { expect } from "@std/expect";
 import { t } from "#i18n";
 import { jsonWrite } from "#src/ui/client/dom.ts";
-import { askedAsKey } from "#test/specs/support/api-request.ts";
-import { ORGANISER, openAdminPage } from "#test/specs/support/browser.ts";
-import {
-  listingIdNamed,
-  putsPlainThingOnSale,
-} from "#test/specs/support/listings.ts";
+import { assertJson } from "#test-utils/assertions.ts";
+import { createTestApiKeyToken } from "#test-utils/session.ts";
+import { askedAsKey } from "./api-request.ts";
+import { ORGANISER, openAdminPage } from "./browser.ts";
+import { listingIdNamed, putsPlainThingOnSale } from "./listings.ts";
 import {
   type ActOnOneThing,
   type ActOnTheStory,
   keepWhatTheyWereTold,
   requiredWorldValue,
   type TicketsWorld,
-} from "#test/specs/support/world.ts";
-import { assertJson } from "#test-utils/assertions.ts";
-import { createTestApiKeyToken } from "#test-utils/session.ts";
+} from "./world.ts";
 
 // jscpd:ignore-end
 

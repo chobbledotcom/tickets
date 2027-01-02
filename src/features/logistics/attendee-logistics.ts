@@ -23,7 +23,7 @@ import {
 } from "#features/attendees/form-model.ts";
 import type { CustomerReservation } from "#features/attendees/reservation-data.ts";
 import { requiredMapValue, uniqueBy } from "#fp";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { boxNameOfKind } from "#shared/forms/prefixed-name.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";

@@ -7,12 +7,10 @@ import { joinStrings, map, pipe } from "#fp";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { EndpointDoc } from "#shared/admin-api-example/endpoint-doc.ts";
-import { datetimeDayLabel } from "#shared/date-labels.ts";
-import { Flash } from "#shared/forms/flash.tsx";
+import { datetimeDayLabel } from "#shared/dates/labels.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
-import { FieldTable } from "#templates/admin/api-field-table.tsx";
 import {
   recordName,
   resourceDeletePage,
@@ -29,7 +27,7 @@ import {
   dateLabelColumn,
   translatedTableColumn,
 } from "#templates/components/translated-table-column.ts";
-import type { AdminSession } from "#types";
+import { FieldTable } from "./api-field-table.tsx";
 import { apiKeyForm } from "./form.ts";
 import type { ApiKeyDisplay } from "./record.ts";
 
@@ -42,13 +40,6 @@ export const apiKeySummaryRows = (apiKey: ApiKeyDisplay): SummaryRow[] => [
   { labelKey: "common.created", value: datetimeDayLabel(apiKey.created) },
   { labelKey: "api_keys.col.last_used", value: lastUsedCell(apiKey) },
 ];
-
-/** The success/error flash shown at the top of a page, read from its opts. */
-const OptsFlash = ({
-  opts,
-}: {
-  opts: { error?: string | undefined; success?: string | undefined };
-}): JSX.Element => <Flash error={opts.error} success={opts.success} />;
 
 const apiKeyColumns: readonly TableColumn<ApiKeyDisplay>[] = [
   translatedTableColumn(
@@ -69,23 +60,16 @@ const apiKeyTable = defineTable(apiKeyColumns);
  */
 export const adminApiKeysPage = (
   keys: ApiKeyDisplay[],
-  adminSession: AdminSession,
-  opts: {
-    success?: string | undefined;
-    error?: string | undefined;
-    newKey?: string | undefined;
-  },
+  newKey?: string,
 ): string =>
   renderAdminPageSpec({
     body: (
       <>
-        <OptsFlash opts={opts} />
-
-        {opts.newKey && (
+        {newKey && (
           <div class="warning">
             <strong>{t("api_keys.copy_notice")}</strong>
             <pre>
-              <code>{opts.newKey}</code>
+              <code>{newKey}</code>
             </pre>
             <p>
               <Raw html={t("api_keys.usage_hint")} />
@@ -116,7 +100,6 @@ export const adminApiKeysPage = (
     ),
     guide: true,
     route: "apiKeys",
-    session: adminSession,
     title: t("api_keys.title"),
   });
 
@@ -206,7 +189,6 @@ const endpointDocsSections = sectionsRenderer(
  * Admin API documentation page
  */
 export const adminApiDocsPage = (
-  session: AdminSession,
   publicEndpoints: EndpointDoc[],
   adminEndpoints: EndpointDoc[],
 ): string =>
@@ -241,6 +223,5 @@ export const adminApiDocsPage = (
       </>
     ),
     route: "apiKeys",
-    session,
     title: t("api_keys.docs_title"),
   });

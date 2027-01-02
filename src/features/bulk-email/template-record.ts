@@ -7,6 +7,7 @@ import {
   getTemplateSubjectOrNull,
   templateSubjectPart,
 } from "#db/email-templates.ts";
+import { knownPart } from "#db/fill-together.ts";
 import { records } from "#db/record-table.ts";
 import {
   defineRecord,
@@ -38,7 +39,7 @@ export const emailTemplateRecord = defineRecord<
   RecordShapeOf<EmailTemplateRow, EmailTemplateInput>
 >()({
   activityName: "Template",
-  getAll: () => Promise.resolve([]),
+  allPart: () => knownPart([]),
   logName: (input) => input.subject,
   nameLabel: "bulk_email.name_label",
   nameOf: (template) => template.subject,

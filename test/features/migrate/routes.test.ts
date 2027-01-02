@@ -3,19 +3,26 @@ import { it } from "@std/testing/bdd";
 import { executeBatch } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import {
-  countLegacyPaymentReferences,
+  legacyPaymentReferenceCountPart,
   legacyPaymentReferencePage,
 } from "#features/migrate/db.ts";
 import { t } from "#i18n";
 import { handleRequest } from "#routes";
 import { assertAdminHtml } from "#test-utils/assertions/html.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookLegacyPaidAttendee } from "#test-utils/historical-payment-references.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { mockFormRequest } from "#test-utils/request.ts";
-import { testCookie, testCsrfToken } from "#test-utils/session.ts";
+import {
+  testCookie,
+  testCsrfToken,
+  withTestSession,
+} from "#test-utils/session.ts";
 import { bookTaggedWithBlankIndex } from "#test-utils/tagged-payment-rows.ts";
+
+const countLegacyPaymentReferences = () =>
+  readTestPart(legacyPaymentReferenceCountPart());
 
 const REBUILD_PATH = "/admin/migrate/rebuild-payment-references";
 
@@ -57,7 +64,7 @@ const cloneRebuildableRows = async (
 const runFields = async (
   providers: Readonly<Record<string, string>> = {},
 ): Promise<Record<string, string>> => {
-  const page = await legacyPaymentReferencePage(await getTestPrivateKey());
+  const page = await withTestSession(() => legacyPaymentReferencePage());
   const untagged = page.filter((row) => !row.alreadyTagged);
   return {
     confirmIdentifier: String(untagged.length),

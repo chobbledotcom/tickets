@@ -2,11 +2,11 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { defineEvidenceRun } from "#scripts/specs/evidence/execute.ts";
 import type { runSpecs } from "#scripts/specs/run.ts";
-import { validFeature } from "#test/scripts/specs/profile-fixture.ts";
 import {
   compileEvidenceFeature,
   PAYMENT_RESULT_CAPTURE,
 } from "./evidence-fixture.ts";
+import { validFeature } from "./profile-fixture.ts";
 
 describe("Cucumber evidence execution", () => {
   it("validates declarations and writes the successful run bundle", async () => {

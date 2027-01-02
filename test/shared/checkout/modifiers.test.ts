@@ -1,0 +1,200 @@
+import { expect } from "@std/expect";
+import { describe, it } from "@std/testing/bdd";
+import {
+  allocateDiscount,
+  applyModifiers,
+  lineListPrice,
+  type PricedLine,
+} from "#shared/checkout/pricing.ts";
+import { checkoutItem } from "#test-utils/checkout-items.ts";
+import { modifier } from "./pricing/fixtures.ts";
+
+const line = (overrides: Partial<PricedLine> = {}): PricedLine => ({
+  chargedUnitAmount: 1000,
+  item: checkoutItem(),
+  quantity: 1,
+  ...overrides,
+});
+
+describe("applyModifiers", () => {
+  const lines: PricedLine[] = [
+    line({
+      chargedUnitAmount: 1000,
+      item: checkoutItem({ listingId: 1 }),
+      quantity: 2,
+    }),
+    line({
+      chargedUnitAmount: 2500,
+      item: checkoutItem({ listingId: 2, slug: "vip" }),
+      quantity: 1,
+    }),
+  ];
+
+  it("charges a percentage on the whole-order subtotal", () => {
+    const result = applyModifiers(lines, [
+      modifier({ kind: "percent", listingIds: null, value: 10 }),
+    ]);
+    expect(result.extras).toEqual([
+      { amount: 450, key: "mod:1", name: "Add-on", quantity: 1 },
+    ]);
+    expect(result.applications).toEqual([
+      {
+        amountApplied: 450,
+        delta: 450,
+        modifierId: 1,
+        name: "Add-on",
+        quantity: 1,
+      },
+    ]);
+    expect(result.modifierTotal).toBe(450);
+  });
+
+  it("scopes a percentage to only the listed items", () => {
+    const result = applyModifiers(lines, [
+      modifier({ kind: "percent", listingIds: [1], value: 10 }),
+    ]);
+    expect(result.extras[0]!.amount).toBe(200);
+    expect(result.applications[0]).toEqual({
+      amountApplied: 200,
+      delta: 200,
+      modifierId: 1,
+      name: "Add-on",
+      quantity: 1,
+    });
+    expect(result.modifierTotal).toBe(200);
+  });
+
+  it("scopes a percentage across a group-sized listing set", () => {
+    const result = applyModifiers(lines, [
+      modifier({ kind: "percent", listingIds: [1, 2], value: 10 }),
+    ]);
+    expect(result.applications[0]).toEqual({
+      amountApplied: 450,
+      delta: 450,
+      modifierId: 1,
+      name: "Add-on",
+      quantity: 1,
+    });
+    expect(result.modifierTotal).toBe(450);
+  });
+
+  it("multiplies a fixed add-on by its quantity in the total", () => {
+    const result = applyModifiers(lines, [
+      modifier({ kind: "fixed", quantity: 3, value: 500 }),
+    ]);
+    expect(result.extras[0]).toEqual({
+      amount: 500,
+      key: "mod:1",
+      name: "Add-on",
+      quantity: 3,
+    });
+    expect(result.applications).toEqual([
+      {
+        amountApplied: 1500,
+        delta: 1500,
+        modifierId: 1,
+        name: "Add-on",
+        quantity: 3,
+      },
+    ]);
+    expect(result.modifierTotal).toBe(1500);
+  });
+
+  it("treats a zero-delta modifier as a no-op", () => {
+    const result = applyModifiers(lines, [
+      modifier({ kind: "percent", value: 0 }),
+    ]);
+    expect(result.extras).toEqual([]);
+    expect(result.lines).toEqual(lines);
+    expect(result.applications).toEqual([
+      {
+        amountApplied: 0,
+        delta: 0,
+        modifierId: 1,
+        name: "Add-on",
+        quantity: 1,
+      },
+    ]);
+    expect(result.modifierTotal).toBe(0);
+  });
+
+  it("reduces only the in-scope lines for a scoped discount", () => {
+    const result = applyModifiers(lines, [
+      modifier({ kind: "percent", listingIds: [1], value: -10 }),
+    ]);
+    expect(result.lines).toEqual([
+      {
+        chargedUnitAmount: 900,
+        item: checkoutItem({ listingId: 1 }),
+        quantity: 2,
+      },
+      {
+        chargedUnitAmount: 2500,
+        item: checkoutItem({ listingId: 2, slug: "vip" }),
+        quantity: 1,
+      },
+    ]);
+    expect(result.applications).toEqual([
+      {
+        amountApplied: 200,
+        delta: -200,
+        modifierId: 1,
+        name: "Add-on",
+        quantity: 1,
+      },
+    ]);
+    expect(result.modifierTotal).toBe(-200);
+  });
+
+  it("records only the clamped amount for an oversized discount", () => {
+    const result = applyModifiers(
+      [line({ quantity: 2 })],
+      [modifier({ kind: "fixed", value: -5000 })],
+    );
+    expect(result.lines).toEqual([
+      { chargedUnitAmount: 0, item: checkoutItem(), quantity: 2 },
+    ]);
+    expect(result.applications).toEqual([
+      {
+        amountApplied: 2000,
+        delta: -2000,
+        modifierId: 1,
+        name: "Add-on",
+        quantity: 1,
+      },
+    ]);
+    expect(result.modifierTotal).toBe(-2000);
+  });
+});
+
+describe("allocateDiscount", () => {
+  it("is a no-op for a zero amount", () => {
+    expect(allocateDiscount([100, 200], 0)).toEqual([100, 200]);
+  });
+
+  it("is a no-op when there is nothing to discount", () => {
+    expect(allocateDiscount([0, 0], 50)).toEqual([0, 0]);
+  });
+
+  it("removes exactly the discount, proportionally", () => {
+    expect(allocateDiscount([1000, 1000, 2500], 450)).toEqual([900, 900, 2250]);
+  });
+
+  it("hands leftover minor units to the largest remainders", () => {
+    expect(allocateDiscount([1000, 1000, 1000], 100)).toEqual([966, 967, 967]);
+  });
+
+  it("clamps a discount larger than the total to zero", () => {
+    expect(allocateDiscount([100, 100], 500)).toEqual([0, 0]);
+  });
+});
+
+describe("lineListPrice", () => {
+  it("is unit price multiplied by quantity (gross list price)", () => {
+    expect(
+      lineListPrice(
+        line({ item: checkoutItem({ unitPrice: 500 }), quantity: 4 }),
+      ),
+    ).toBe(2000);
+  });
+});

@@ -3,7 +3,7 @@
  *
  * Stage 1 batches the entity read with id-keyed banner, title nav, and active
  * tab parts via `readWhenPresent`. Stage 2 runs one `readPage` for parts that
- * depend on the loaded entity. A tab that fails `visibleWhen(session)` or
+ * depend on the loaded entity. A tab that fails `visibleWhen()` or
  * read-only gating skips all SQL.
  */
 
@@ -12,6 +12,7 @@ import {
   type PagePart,
   projectPart,
   readPage,
+  readPart,
   readWhenPresent,
 } from "#db/fill-together.ts";
 import type {
@@ -25,7 +26,6 @@ import type {
   SlotLoader,
   TabDef,
 } from "#features/admin/entity-pages.ts";
-import type { AuthSession } from "#features/auth.ts";
 import {
   type FlankingNav,
   resolveTabsOrNull,
@@ -36,8 +36,8 @@ import { requireValue } from "#shared/required-value.ts";
 import type { LoadedSection } from "#templates/admin/entity-pages.tsx";
 
 export type TabGates<E> = {
-  visible?: (entity: E, session: AuthSession) => boolean;
-  visibleWhen?: (session: AuthSession) => boolean;
+  visible?: (entity: E) => boolean;
+  visibleWhen?: () => boolean;
 };
 
 type PartLoader<Key, Value> = (
@@ -161,10 +161,8 @@ const makeCtx = <E, Id extends EntityId>(
   req: PageLoadRequest<E, Id>,
 ): PageCtx => ({
   activeTabSlug: slug,
-  baseUrl: req.opts.baseUrl ?? "",
   query: req.opts.query ?? new URLSearchParams(),
   returnUrl: tabPath(base, slug),
-  session: req.session,
   tabHref: (target) => tabPath(base, target),
 });
 
@@ -181,7 +179,6 @@ export type PageLoadRequest<E, Id extends EntityId> = {
   readonly id: Id;
   readonly opts: RenderPageOpts<E, Id>;
   readonly requestedTab: string;
-  readonly session: AuthSession;
 };
 
 type Helpers<E, Id extends EntityId> = {
@@ -196,13 +193,8 @@ type Helpers<E, Id extends EntityId> = {
     entity: E,
     ctx: PageCtx,
   ) => Promise<JSX.Element | null>;
-  readonly visibleBeforeEntity: (
-    session: AuthSession,
-  ) => (tab: TabDef<E, Id>) => boolean;
-  readonly visibleTab: (
-    entity: E,
-    session: AuthSession,
-  ) => (tab: TabDef<E, Id>) => boolean;
+  readonly visibleBeforeEntity: () => (tab: TabDef<E, Id>) => boolean;
+  readonly visibleTab: (entity: E) => (tab: TabDef<E, Id>) => boolean;
 };
 
 type EntityLoadArgs<E, Id extends EntityId> = {
@@ -251,7 +243,7 @@ const resolveVisibleTabs = <E, Id extends EntityId>(
 ) =>
   resolveTabsOrNull(
     def.tabs,
-    helpers.visibleTab(entity, req.session),
+    helpers.visibleTab(entity),
     req.requestedTab,
     base,
   );
@@ -307,6 +299,26 @@ const resolveBanner = <E, Id extends EntityId>(
       ? loaded.banner(entity)
       : null;
 
+const resolveActiveTab = async <E, Id extends EntityId>(
+  tab: TabDef<E, Id>,
+  preTab: TabDef<E, Id>,
+  source: TabSource<E, Id>,
+  loadedTab: Stage1Tab<E> | null,
+  req: PageLoadRequest<E, Id>,
+  base: string,
+  ctx: PageCtx,
+) => {
+  if (req.opts.panel || tab === preTab) {
+    return { activeCtx: ctx, activeSource: source, loadedTab };
+  }
+  const activeCtx = makeCtx(base, tab.slug, req);
+  const nextTab =
+    "stage1" in tab && tab.stage1
+      ? await readPart(await tab.stage1(req.id, activeCtx))
+      : null;
+  return { activeCtx, activeSource: tab, loadedTab: nextTab };
+};
+
 export const loadEntityPage = async <E, Id extends EntityId>(
   def: EntityPageDef<E, Id>,
   req: PageLoadRequest<E, Id>,
@@ -314,7 +326,7 @@ export const loadEntityPage = async <E, Id extends EntityId>(
 ): Promise<LoadedEntityView<E> | null> => {
   const args: EntityLoadArgs<E, Id> = { def, helpers, req };
   const base = helpers.basePath(req.id);
-  const preVisible = helpers.visibleBeforeEntity(req.session);
+  const preVisible = helpers.visibleBeforeEntity();
   const preTab = def.tabs.find(
     (tab) =>
       preVisible(tab) && (!req.requestedTab || tab.slug === req.requestedTab),
@@ -327,35 +339,45 @@ export const loadEntityPage = async <E, Id extends EntityId>(
   const entity = loaded.primary;
   const tab = resolveVisibleTabs(args, entity, base);
   if (!tab) return null;
+  const { activeCtx, activeSource, loadedTab } = await resolveActiveTab(
+    tab.active,
+    preTab,
+    source,
+    loaded.tab,
+    req,
+    base,
+    ctx,
+  );
   const afterFactory =
-    loaded.tab?.kind === "after"
-      ? loaded.tab.load
-      : "stage2" in source
-        ? source.stage2
+    loadedTab?.kind === "after"
+      ? loadedTab.load
+      : "stage2" in activeSource
+        ? activeSource.stage2
         : undefined;
   const stage2 = await readStage2(
     def.postBannerPart,
     afterFactory,
     entity,
-    ctx,
+    activeCtx,
   );
-  const view = { ctx, entity, recordId: req.id };
+  const view = { ctx: activeCtx, entity, recordId: req.id };
   const readyRenderer =
-    stage2.tab ??
-    (loaded.tab?.kind === "ready" ? loaded.tab.render : undefined);
+    stage2.tab ?? (loadedTab?.kind === "ready" ? loadedTab.render : undefined);
   const sections =
-    "sections" in source
+    "sections" in activeSource
       ? Promise.all(
-          source.sections.map((section) => helpers.loadSection(section, view)),
+          activeSource.sections.map((section) =>
+            helpers.loadSection(section, view),
+          ),
         )
       : renderTabSections(
           requireValue(readyRenderer, "Missing tab renderer"),
           entity,
-          ctx,
+          activeCtx,
         );
-  return finishView(args, entity, ctx, tab.links, {
+  return finishView(args, entity, activeCtx, tab.links, {
     banner: resolveBanner(def, loaded, stage2, entity),
     sections,
-    titleNav: loaded.titleNav ? loaded.titleNav(entity, ctx) : null,
+    titleNav: loaded.titleNav ? loaded.titleNav(entity, activeCtx) : null,
   });
 };

@@ -26,7 +26,7 @@ import {
   typedSql,
 } from "#db/sql.ts";
 import { type InsertOptions, insertInto, type NewValues } from "#db/write.ts";
-import { bindFirst } from "#shared/fp-bind.ts";
+import { bindFirst } from "#shared/fp/bind.ts";
 import { account } from "#shared/ledger/account.ts";
 import {
   type AccountRef,

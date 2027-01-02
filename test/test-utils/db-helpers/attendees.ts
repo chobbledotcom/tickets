@@ -12,11 +12,10 @@ import { insertInto } from "#db/write.ts";
 import { handleRequest } from "#routes";
 import { awaitTestRequest, testPageHtml } from "#test-utils/app-request.ts";
 import { assertJson } from "#test-utils/assertions.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { csrfTokenOrSignedFallback } from "#test-utils/csrf.ts";
 import type { TestListingOverrides } from "#test-utils/factories.ts";
 import { mockTicketFormRequest } from "#test-utils/request.ts";
-import { apiRequest } from "#test-utils/session.ts";
+import { apiRequest, withTestSession } from "#test-utils/session.ts";
 import type { Attendee, Listing } from "#types";
 import { createDailyTestListing, createTestListing } from "./listings.ts";
 
@@ -465,18 +464,16 @@ export const createDailyTestAttendee = async (
 export const expectNoDecryptedAttendees = async (
   listingId: number,
 ): Promise<void> => {
-  const privateKey = await getTestPrivateKey();
   const raw = await getAttendeesRaw(listingId);
-  const attendees = await decryptAttendees(raw, privateKey);
+  const attendees = await withTestSession(() => decryptAttendees(raw));
   expect(attendees).toEqual([]);
 };
 
 export const decryptFirstAttendee = async (
   listingId: number,
 ): Promise<Attendee> => {
-  const privateKey = await getTestPrivateKey();
   const raw = await getAttendeesRaw(listingId);
-  const attendees = await decryptAttendees(raw, privateKey);
+  const attendees = await withTestSession(() => decryptAttendees(raw));
   expect(attendees.length).toBe(1);
   return attendees[0]!;
 };

@@ -8,14 +8,14 @@ import { logActivity } from "#db/activity-log.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { settings } from "#db/settings.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
-import { withAuth } from "#features/auth.ts";
-import { jsonResponse } from "#features/response.ts";
-import type { RouteHandlerFn } from "#features/router.ts";
+import { withAuth } from "#features/auth/index.ts";
+import { jsonResponse } from "#features/http/response.ts";
+import type { RouteHandlerFn } from "#features/http/router.ts";
 import { compact } from "#fp";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import { type CappedText, withinCaps } from "#shared/forms/text-cap.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { markdownSource } from "#shared/markdown-source.ts";
+import { markdownSource } from "#shared/markdown/source.ts";
 import { parseApiBody } from "#shared/rest/crud-parsers.ts";
 import { recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { customResourceRoutes } from "#shared/rest/resource-feature.ts";
@@ -104,7 +104,7 @@ const handleAppearanceGet: RouteHandlerFn = (request) =>
   );
 
 const handleAppearancePut: RouteHandlerFn = (request) =>
-  withAuth(request, APPEARANCE_POLICY, async (_session, body) => {
+  withAuth(request, APPEARANCE_POLICY, async (body) => {
     const parsed = parseAppearanceUpdate(body);
     if (!parsed.ok) return apiErrorResponse(parsed.error);
     await saveAppearanceUpdate(parsed.value);

@@ -6,8 +6,7 @@ import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import { openForAdmin } from "#features/external-sources/sealing.ts";
 
-/** Keep the text sealed until the compose page accepts the recipient.
- * A direct column pick opens it as soon as the batch returns. */
+/** Templates for the compose page. `readWhenPresent` keeps text sealed on 404. */
 export const composeTemplatesPart = (selectedId: number | null) => {
   const statement = from(tables.email_templates)
     .orderBy((row) => [desc(row.id)])
@@ -22,16 +21,14 @@ export const composeTemplatesPart = (selectedId: number | null) => {
       id: row.id,
       subject: valued<OwnerKeyEncrypted>(sql`${row.subject}`),
     }));
-  return projectPageRows(
-    statement,
-    (rows) => async () =>
-      Promise.all(
-        rows.map(async ({ id, subject, body }) => ({
-          body: body === null ? null : await openForAdmin(body),
-          id,
-          subject: await openForAdmin(subject),
-        })),
-      ),
+  return projectPageRows(statement, (rows) =>
+    Promise.all(
+      rows.map(async ({ id, subject, body }) => ({
+        body: body === null ? null : await openForAdmin(body),
+        id,
+        subject: await openForAdmin(subject),
+      })),
+    ),
   );
 };
 

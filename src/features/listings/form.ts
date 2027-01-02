@@ -26,26 +26,26 @@ import {
 import { records } from "#db/record-table.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { listingAttributeOptions } from "#features/attributes/db.ts";
-import { formDataToParams } from "#features/csrf.ts";
+import { formDataToParams } from "#features/http/csrf.ts";
 import { listingSaveOrphanedAddOnTx } from "#features/modifiers/add-on-reachability.ts";
 import { range } from "#fp";
 import { t } from "#i18n";
-import { VALID_DAY_NAMES } from "#shared/day-names.ts";
+import { VALID_DAY_NAMES } from "#shared/dates/day-names.ts";
 import {
   applyDemoOverrides,
   LISTING_DEMO_FIELDS,
 } from "#shared/demo/overrides.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import {
   checkedValues,
   type ValidationResult,
 } from "#shared/forms/validation.ts";
-import { showUseDefaultsToggle } from "#shared/listing-defaults.ts";
 import {
   generateUniqueListingSlug,
   keepDailyListingDate,
   refuseUndatedListingSwitch,
-} from "#shared/listings-actions.ts";
+} from "#shared/listings/actions.ts";
+import { showUseDefaultsToggle } from "#shared/listings/defaults.ts";
 import {
   LISTING_FIELDS,
   type ListingInput,
@@ -62,7 +62,11 @@ import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { normalizeSlug } from "#shared/slug.ts";
 import { commaParts } from "#shared/split.ts";
 import { parseOptionalMinorUnits } from "#shared/validation/money.ts";
-import { parseParams, pickListIdsParam } from "#shared/validation/params.ts";
+import {
+  parseParams,
+  pickListIdsParam,
+  whenFieldShown,
+} from "#shared/validation/params.ts";
 import {
   type DayPrices,
   type ListingType,
@@ -202,17 +206,14 @@ const readListingForm = <Values extends ListingFormValues>(
   const links = parseParams(
     submitted,
     v.object({
-      categoryIds: pickListIdsParam("terms.categories"),
+      categoryIds: whenFieldShown(
+        settingsRead.features.categories,
+        pickListIdsParam("terms.categories"),
+      ),
       groupIds: pickListIdsParam("terms.groups"),
     }),
   );
   if (!links.ok) return links;
-  if (
-    !settingsRead.features.categories &&
-    submitted.getAll("categoryIds").length > 0
-  ) {
-    return errorResult(t("fields.validation.unshown_field"));
-  }
   const fields = formFieldsInput(
     LISTING_FIELDS,
     { ...values, useDefaults: submitted.getString("useDefaults") },
@@ -226,9 +227,7 @@ const readListingForm = <Values extends ListingFormValues>(
         fields.listingType,
         mode,
       ),
-      categoryIds: settingsRead.features.categories
-        ? links.value.categoryIds
-        : undefined,
+      categoryIds: links.value.categoryIds,
       dayPrices: parseDayPricesFromForm(submitted, checkedDurationDays(values)),
       groupIds: links.value.groupIds,
     },

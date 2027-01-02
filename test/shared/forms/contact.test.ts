@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { FormParams } from "#shared/form-data.ts";
 import { getContactForm, getSupportForm } from "#shared/forms/contact.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 

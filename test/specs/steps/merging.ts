@@ -1,8 +1,8 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { attendeeAccount, WRITEOFF } from "#accounting/accounts.ts";
-import { formatCurrency } from "#shared/currency.ts";
-import { addDays } from "#shared/dates.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
+import { addDays } from "#shared/dates/index.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import {
   bookingIdsOnListing,
@@ -24,10 +24,10 @@ import {
   mergeDuplicates,
   plainBookingField,
 } from "#test/specs/support/merging.ts";
-import { minorUnits } from "#test/specs/support/money.ts";
 import {
   adminPageHtml,
   incomeOf,
+  minorUnits,
   norm,
   owedBy,
   sumOfAllBalances,

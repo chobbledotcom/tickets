@@ -2,16 +2,16 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { sql } from "#db/sql.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { runUpgradeFromRelease } from "#test-utils/migrations.ts";
+import { expectQueryRows } from "#test-utils/query-rows.ts";
+import { plantSumupRecoveryRow, sumupRecoveryRow } from "#test-utils/sumup.ts";
 import {
   executeSql,
   executeWriteBatch,
   migrationById,
   seedSentinelListing,
-} from "#test/integration/db/migration-restore/helpers.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { runUpgradeFromRelease } from "#test-utils/migrations.ts";
-import { expectQueryRows } from "#test-utils/query-rows.ts";
-import { plantSumupRecoveryRow, sumupRecoveryRow } from "#test-utils/sumup.ts";
+} from "./helpers.ts";
 
 // A retry sees the rows that the first attempt left, not a fresh schema.
 describeWithEnv("db > migration backfills", { db: true }, () => {

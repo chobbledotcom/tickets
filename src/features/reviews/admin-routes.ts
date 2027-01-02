@@ -3,10 +3,9 @@
 
 import { settingsRead } from "#db/settings/read.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import { entityPageById } from "#features/entity.ts";
-import { htmlResponse } from "#features/response.ts";
-import { adminPattern } from "#shared/admin-surface.ts";
-import { getFlash } from "#shared/flash-context.ts";
+import { entityPageById } from "#features/http/entity.ts";
+import { htmlResponse } from "#features/http/response.ts";
+import { adminPattern } from "#shared/admin-surface/index.ts";
 import { parseItemLinkTargets } from "#shared/item-links/form.ts";
 import { readItemLinkChoices } from "#shared/item-links/options.ts";
 import {
@@ -15,7 +14,6 @@ import {
 } from "#shared/item-links/target.ts";
 import { formInput } from "#shared/rest/field-reads.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
-import type { AdminSession } from "#types";
 import {
   adminReviewEditPage,
   adminReviewNewPage,
@@ -29,9 +27,8 @@ import { getReviewForm } from "./form.ts";
 import { reviewRecord } from "./record.ts";
 
 /** The linked records a review form offers, and the ones it already holds. */
-const linkContent = (session: AdminSession, reviewId?: number) =>
+const linkContent = (reviewId?: number) =>
   readItemLinkChoices(
-    session.adminLevel,
     reviewId === undefined ? [] : reviewTargetsPart(reviewId),
     ReviewItemLinkTypeSchema.options,
   );
@@ -40,36 +37,27 @@ const reviewInput = formInput(REVIEW_FIELDS);
 
 const pages = recordPages(reviewRecord, {
   form: getReviewForm(),
+  parseExtraForm: (form) => parseItemLinkTargets(form, "reviewItems"),
   renderDelete: reviewDeletePage,
-  renderList: (rows, session, success) =>
+  renderList: (rows) =>
     getReviewPages(
       reviewListIntro({
         enabled: settingsRead.reviewsEnabled,
         introText: settingsRead.reviewsIntroText,
       }),
-    ).listPage(rows, session, success),
-  renderNew: async (session, error) =>
-    adminReviewNewPage(session, await linkContent(session), error),
-  toInput: (values, form) => ({
+    ).listPage(rows),
+  renderNew: async () => adminReviewNewPage(await linkContent()),
+  toInput: (values, _form, targets) => ({
     ...reviewInput(values),
-    items: parseItemLinkTargets(form, "reviewItems").filter((target) =>
-      isReviewItemLinkType(target.kind),
-    ),
+    items: targets.filter((target) => isReviewItemLinkType(target.kind)),
   }),
 });
 
 const handleReviewEditGet = entityPageById(
   adminPattern("reviewEdit"),
   (id) => reviewRecord.load(id),
-  async (review, session) =>
-    htmlResponse(
-      adminReviewEditPage(
-        review,
-        await linkContent(session, review.id),
-        session,
-        getFlash().error,
-      ),
-    ),
+  async (review) =>
+    htmlResponse(adminReviewEditPage(review, await linkContent(review.id))),
 );
 
 export const adminHandlers = defineAdminRoutes({

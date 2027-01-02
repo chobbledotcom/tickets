@@ -22,8 +22,8 @@ import {
   type DependsOnEntry,
   registerCache,
   registerDependencies,
-} from "#shared/cache-registry.ts";
-import { requestCache } from "#shared/request-cache.ts";
+} from "#shared/cache/registry.ts";
+import { requestCache } from "#shared/request/cache.ts";
 
 const SLUGGED_CACHE_TTL_MS = 30_000;
 
@@ -71,21 +71,19 @@ export const tableCache = <Cache extends ClearableCache>(
 export const requestCachedRows = <Name extends TableName, Row>(
   table: TableHandle<Name>,
   read: (rows: Query<Node<Name>>) => Read<Row>,
-) =>
-  tableCache(
+) => {
+  const statement = read(from<Name>(table));
+  const cache = tableCache(
     table,
-    requestCache(() => readRows(read(from<Name>(table)))),
+    requestCache(() => readRows(statement)),
   );
+  return { cache, part: () => cachedReadPart(statement, cache) };
+};
 
 /** Every column of every row of the table, in the order of `columns`, cached
  *  for the request. */
 export const requestCachedTable = <Name extends TableName>(
   table: TableHandle<Name>,
   ...columns: readonly ColumnOf<Node<Name>>[]
-) => {
-  const rows = from<Name>(table)
-    .sortedBy(...columns)
-    .everyColumn();
-  const cache = requestCachedRows(table, () => rows);
-  return { cache, part: () => cachedReadPart(rows, cache) };
-};
+) =>
+  requestCachedRows(table, (rows) => rows.sortedBy(...columns).everyColumn());

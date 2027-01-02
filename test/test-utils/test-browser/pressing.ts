@@ -5,9 +5,9 @@ import {
   type FormEntry,
   isDisabled,
   usableInputsOfKind,
-} from "#test-utils/test-browser/forms.ts";
-import { type PageScope, pageRoot } from "#test-utils/test-browser/page.ts";
-import { pageText, pageTextExcept } from "#test-utils/test-browser/parsing.ts";
+} from "./forms.ts";
+import { type PageScope, pageRoot } from "./page.ts";
+import { pageText, pageTextExcept } from "./parsing.ts";
 
 export interface SelectedForm {
   action: string;

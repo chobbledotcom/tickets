@@ -1,6 +1,6 @@
 /** The form read that the stock record pages share. */
 
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { formFieldsInput, shownFieldKeys } from "#shared/rest/field-reads.ts";
 import type { FieldSpecs, FieldsInput } from "#shared/rest/field-specs.ts";
 import { formRevisionOrNull } from "#shared/stock/revision.ts";

@@ -8,14 +8,13 @@ import { knownPart, readPage } from "#db/fill-together.ts";
 import { namesByIdsPart } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import { createIdEntityHandler } from "#features/entity.ts";
-import { adminRedirect, errorRedirect } from "#features/response.ts";
-import { authPageAt, formGuardAt } from "#features/route-gates.ts";
+import { createIdEntityHandler } from "#features/http/entity.ts";
+import { adminRedirect, errorRedirect } from "#features/http/response.ts";
+import { authPageAt, formGuardAt } from "#features/http/route-gates.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
-import { adminDestinationAllowed, adminPath } from "#shared/admin-surface.ts";
-import { siteMode } from "#shared/read-only-mode.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { currentSurfaceAllows } from "#shared/admin-surface/context.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
 import { cancelOwnerSubscription, type OwnerCancel } from "./cancellation.ts";
 import {
   getSubscribedRowOrNull,
@@ -35,7 +34,7 @@ import {
  * ticket was removed. */
 const subscriberRows = async (showPayments: boolean): Promise<Subscribers> => {
   const { rows, names, tickets, payments } = await readPage({
-    names: attendeeNamesPart(subscriberIds, requireRequestPrivateKey),
+    names: attendeeNamesPart(subscriberIds),
     payments: showPayments
       ? paymentSummariesPart(subscriberIds)
       : knownPart(null),
@@ -67,19 +66,10 @@ const subscriberRows = async (showPayments: boolean): Promise<Subscribers> => {
   };
 };
 
-const handleSubscriptionsGet = authPageAt("subscriptions")(
-  async (session, _request, flash) =>
-    adminSubscriptionsPage({
-      flash,
-      session,
-      subscribers: await subscriberRows(
-        adminDestinationAllowed(
-          "ledgerAccount",
-          session.adminLevel,
-          siteMode(),
-        ),
-      ),
-    }),
+const handleSubscriptionsGet = authPageAt("subscriptions")(async () =>
+  adminSubscriptionsPage({
+    subscribers: await subscriberRows(currentSurfaceAllows("ledgerAccount")),
+  }),
 );
 
 /** What the owner reads after each cancel result, and whether this request
