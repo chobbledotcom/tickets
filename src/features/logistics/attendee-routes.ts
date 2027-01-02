@@ -125,5 +125,5 @@ const handleLogisticsSubmit = async (
 export const handleAttendeeLogisticsPost: TypedRouteHandler<"POST /admin/attendees/:attendeeId/logistics"> =
   attendeeFormPost(
     "/admin/attendees/:attendeeId/logistics",
-    (attendeeId, _session, form) => handleLogisticsSubmit(attendeeId, form),
+    (attendeeId, form) => handleLogisticsSubmit(attendeeId, form),
   );

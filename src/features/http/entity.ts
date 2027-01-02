@@ -2,7 +2,7 @@
  * Entity loading patterns for route handlers
  */
 
-import type { AuthSession, Guard } from "#features/auth/index.ts";
+import type { Guard } from "#features/auth/index.ts";
 import { createAuthedHandler } from "#shared/forms/app.ts";
 import type { FormParams } from "#shared/forms/data.ts";
 import type { ParamsRoute, ResponseHandler } from "#shared/response/steps.ts";
@@ -35,10 +35,8 @@ export const throughParent = async <Parent, Context>(
   return parent === null ? null : child(parent);
 };
 
-/** Handler for a POST that carries a record id, the session, and the form. */
-export type IdFormHandler = ResponseHandler<
-  [id: number, session: AuthSession, form: FormParams]
->;
+/** Handler for a POST that carries a record id and the form. */
+export type IdFormHandler = ResponseHandler<[id: number, form: FormParams]>;
 
 /**
  * Generic wrapper: load entity, return 404 if missing, otherwise call handler.
@@ -99,13 +97,13 @@ export const createIdEntityHandler = <T>(
 
 /**
  * Record GET-by-ID page route factory.
- * Loads the entity by ID, returns 404 if missing, renders with session
- * context, and gates by the route's declaration.
+ * Loads the entity by ID, returns 404 if missing, renders, and gates by the
+ * route's declaration.
  */
 export const entityPageById = <T>(
   pattern: string,
   load: EntityLoader<T>,
-  render: ResponseHandler<[entity: T, session: AuthSession]>,
+  render: ResponseHandler<[entity: T]>,
 ): IdRouteHandler => createIdEntityHandler(load)(pageGuardAt(pattern))(render);
 
 /** Record POST-by-ID route: the route's declared form policy gates it, CSRF
@@ -116,5 +114,5 @@ export const entityFormById = (
 ): IdRouteHandler =>
   createAuthedHandler<{ id: number }>({
     auth: formPolicyAt(pattern),
-    handle: ({ form, params, session }) => handler(params.id, session, form),
+    handle: ({ form, params }) => handler(params.id, form),
   });

@@ -101,7 +101,7 @@ import { adminResendNotificationPage } from "./templates.tsx";
  */
 const handleDeleteIncomplete = attendeeFormAction(
   "/admin/listing/:listingId/attendee/:attendeeId/delete-incomplete",
-  async (data, _session, _form, listingId, attendeeId) => {
+  async (data, _form, listingId, attendeeId) => {
     // The failed-payments delete form lives on the Attendees tab, so both
     // outcomes return there. The operator stays on the table they are
     // clearing instead of bouncing to Overview.

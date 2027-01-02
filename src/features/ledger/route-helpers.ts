@@ -1,16 +1,15 @@
 import { pageFoundOr404 } from "#features/admin/page-route.ts";
-import type { AuthSession } from "#features/auth/index.ts";
 import { htmlResponse } from "#features/http/response.ts";
 
 export const pageHtml = (
   pattern: string,
   request: Request,
-  render: (session: AuthSession) => string | null | Promise<string | null>,
+  render: () => string | null | Promise<string | null>,
 ): Promise<Response> =>
   pageFoundOr404(
     pattern,
     request,
-    (session) => Promise.resolve(render(session)),
+    () => Promise.resolve(render()),
     (html) => htmlResponse(html),
   );
 
@@ -21,9 +20,8 @@ export const pageTypeRefHtml =
   (
     render: (
       request: Request,
-      session: AuthSession,
       params: TypeRefParams,
     ) => string | null | Promise<string | null>,
   ) =>
   (request: Request, params: TypeRefParams): Promise<Response> =>
-    pageHtml(pattern, request, (session) => render(request, session, params));
+    pageHtml(pattern, request, () => render(request, params));

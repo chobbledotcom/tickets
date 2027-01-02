@@ -89,7 +89,7 @@ const checkinFormSchema = () =>
  * pair owes, and release stops at zero. */
 export const handleAttendeeCheckin = attendeeBookingFormAction(
   CHECKIN_PATTERN,
-  async (data, _session, form, listingId, attendeeId) => {
+  async (data, form, listingId, attendeeId) => {
     // Refuse on a no-quantity ghost row (checked against the exact (attendee,
     // listing) pair). moveTickets no-ops anyway, but this keeps the message
     // honest.

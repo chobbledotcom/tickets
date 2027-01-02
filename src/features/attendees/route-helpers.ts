@@ -14,7 +14,6 @@ import { requireListingsWithCountsByIds } from "#db/listings/records.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { verifyOrRedirect } from "#features/admin/confirmation.ts";
 import { withEntityLoader } from "#features/admin/entity-handlers.ts";
-import type { AuthSession } from "#features/auth/index.ts";
 import {
   createEntityHandler,
   entityFormById,
@@ -351,7 +350,6 @@ export const attendeeFormPost =
 type AttendeeFormAction = ResponseHandler<
   [
     data: AttendeeWithListing,
-    session: AuthSession,
     form: FormParams,
     listingId: number,
     attendeeId: number,
@@ -375,8 +373,8 @@ const attendeeFormActionLoading =
   ): ((request: Request, params: TicketPair) => Promise<Response>) =>
     createAuthedHandler<TicketPair, AttendeeWithListing>({
       auth: formPolicyAt(pattern),
-      handle: ({ context, form, params, session }) =>
-        handler(context, session, form, params.listingId, params.attendeeId),
+      handle: ({ context, form, params }) =>
+        handler(context, form, params.listingId, params.attendeeId),
       loadContext: ({ listingId, attendeeId }) => load(listingId, attendeeId),
     });
 

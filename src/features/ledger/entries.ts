@@ -193,19 +193,18 @@ const postedTransferRoute =
     });
 
 export const handleLedgerEntryAddGet: TypedRouteHandler<"GET /admin/ledger/:type/:ref/add"> =
-  pageTypeRefHtml("/admin/ledger/:type/:ref/add")(
-    (request, _session, { type, ref }) =>
-      loadedEntryPage(
-        request,
-        loadAddableAccount(type, ref),
-        (loaded) => accountStatementPath(loaded.account),
-        (loaded, returnUrl) =>
-          adminLedgerEntryNewPage({
-            ...loaded,
-            returnUrl,
-            values: blankEntryValues(loaded.options),
-          }),
-      ),
+  pageTypeRefHtml("/admin/ledger/:type/:ref/add")((request, { type, ref }) =>
+    loadedEntryPage(
+      request,
+      loadAddableAccount(type, ref),
+      (loaded) => accountStatementPath(loaded.account),
+      (loaded, returnUrl) =>
+        adminLedgerEntryNewPage({
+          ...loaded,
+          returnUrl,
+          values: blankEntryValues(loaded.options),
+        }),
+    ),
   );
 
 type AddableAccount = NonNullable<
