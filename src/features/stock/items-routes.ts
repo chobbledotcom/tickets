@@ -38,7 +38,6 @@ import {
   redirect,
 } from "#features/http/response.ts";
 import {
-  type DestinationGates,
   featureRoutes,
   guardedDestinationRoutes,
 } from "#features/http/route-gates.ts";
@@ -281,11 +280,6 @@ const accessoryHandlers = stockLinkHandlers("stockItem", "accessoryId", {
   successKey: "stock.item.success.accessory_attached",
 });
 
-const idFormPost =
-  (action: typeof holdAction, handle: IdFormHandler) =>
-  ({ formGuard }: DestinationGates) =>
-    action(formGuard)((id, _session, form) => handle(id, form));
-
 const stockItemRoutes = defineAdminRoutes({
   ...stockRecordRoutes({
     pages,
@@ -297,8 +291,12 @@ const stockItemRoutes = defineAdminRoutes({
   ...guardedDestinationRoutes({
     stockItemAccessoryAttach: { post: accessoryHandlers.attach },
     stockItemAccessoryDetach: { post: accessoryHandlers.detach },
-    stockItemHold: { post: idFormPost(holdAction, placeHold) },
-    stockItemHoldRelease: { post: idFormPost(releaseAction, releaseHold) },
+    stockItemHold: {
+      post: ({ formGuard }) => holdAction(formGuard)(placeHold),
+    },
+    stockItemHoldRelease: {
+      post: ({ formGuard }) => releaseAction(formGuard)(releaseHold),
+    },
     stockItemListingAttach: { post: itemListingForms.attach },
     stockItemListingDetach: { post: itemListingForms.detach },
     stockItems: {

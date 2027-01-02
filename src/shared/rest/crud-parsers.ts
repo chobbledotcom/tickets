@@ -43,7 +43,7 @@ export const apiBodyRoute =
     ) => Promise<Response>,
   ): RouteHandlerFn =>
   (request, params) =>
-    withAuth(request, policy, (_session, body) => run(body, params));
+    withAuth(request, policy, (body) => run(body, params));
 
 /** Answer one parsed JSON body: run the handler, or its error response. */
 export const answerParsed = async <T>(
@@ -198,7 +198,7 @@ export const withApiEntity = <Row>(
   handler: RowBodyHandler<Row>,
   policy: AuthPolicy<"json">,
 ): Promise<Response> =>
-  withAuth(request, policy, async (_session, body) => {
+  withAuth(request, policy, async (body) => {
     const row = await lookup(id);
     if (!row) return apiErrorResponse(`${notFoundLabel} not found`, 404);
     return handler(row, body);

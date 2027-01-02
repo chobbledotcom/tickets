@@ -128,8 +128,7 @@ export const handleRefreshPayment: TypedRouteHandler<
   withAuth(
     request,
     formPolicyAt("/admin/attendees/:attendeeId/refresh-payment"),
-    async (_session, _form) => {
-      const form = _form as FormParams;
+    async (form) => {
       const state = await loadRefreshState(attendeeId, form);
       if (state instanceof Response) return state;
       const { attendee, listingId, references } = state;

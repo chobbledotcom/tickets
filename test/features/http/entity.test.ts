@@ -6,6 +6,7 @@ import {
   createIdEntityHandler,
   throughParent,
 } from "#features/http/entity.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 import {
@@ -130,12 +131,12 @@ describeWithEnv("entity route handlers", { db: true }, () => {
     const route = createEntityHandler<Params, { id: number; name: string }>(
       ({ id }) => Promise.resolve({ id, name: "Loaded" }),
     )(formGuard(OWNER_FORM))(
-      (entity, session, form, request, params) =>
+      (entity, form, request, params) =>
         new Response(
           [
             entity.id,
             entity.name,
-            session.adminLevel,
+            currentAdminSurface().adminLevel,
             form.getString("value"),
             new URL(request.url).pathname,
             params.id,

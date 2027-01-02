@@ -179,7 +179,7 @@ const createFromParsed = async (parsed: ParsedApiCreate): Promise<Response> => {
 /** Handle POST /api/admin/attendees. Staff-only, matching the dashboard's
  *  attendee create surface (areas-a-l.ts "attendees"). */
 export const handleCreateAttendee: RouteHandlerFn = (request) =>
-  withAuth(request, ADMIN_API, async (_session, body) =>
+  withAuth(request, ADMIN_API, async (body) =>
     answerParsed(parseCreateBody(body), (parsedValue) => {
       if (
         parsedValue.externalLink !== undefined &&

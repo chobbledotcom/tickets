@@ -393,7 +393,7 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
           },
           withForm: async (request, handler) => {
             calls.push(`form:${request.url}`);
-            return handler({} as AuthSession, new FormParams({}));
+            return handler(new FormParams({}));
           },
         },
         entityPart: () => ({ reads: [], rows: () => ({ label: "Beta" }) }),

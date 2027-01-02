@@ -38,6 +38,7 @@ import type { TypedRouteHandler } from "#features/http/router.ts";
 import { unique } from "#fp";
 import { t } from "#i18n";
 import { adminLandingPath, entityReturnPath } from "#shared/admin/pages.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import { toMinorUnits } from "#shared/currency/index.ts";
 import type { FormParams } from "#shared/forms/data.ts";
 import { type ChosenImage, imageChoicesOf } from "#shared/images/picker.ts";
@@ -233,7 +234,7 @@ const renderCreateListingError = async (
 };
 
 export const handleCreateListing: TypedRouteHandler<"POST /admin/listing"> =
-  contentMultipartRoute(async (session, formData) => {
+  contentMultipartRoute(async (formData) => {
     const form = parseListingForm(formData);
 
     // Mirror the GET gate: reject a template whose feature is off.
@@ -299,10 +300,11 @@ export const handleCreateListing: TypedRouteHandler<"POST /admin/listing"> =
     // Staff land on the dashboard, which renders flashes. An editor cannot
     // open the dashboard, so they go to the new listing's own page, which
     // renders Flash too. The success message and any upload caveats show.
+    const adminLevel = currentAdminSurface().adminLevel;
     const createdRedirect =
-      session.adminLevel === "editor"
+      adminLevel === "editor"
         ? entityReturnPath("/admin/listings", result.row.id)
-        : adminLandingPath(session.adminLevel);
+        : adminLandingPath(adminLevel);
     return processUploadsAndRedirect(
       formData,
       result.row.id,
@@ -329,7 +331,7 @@ export const handleAdminListingDuplicateGet: TypedRouteHandler<"GET /admin/listi
 export const handleAdminListingEditPost: TypedRouteHandler<
   "POST /admin/listing/:id/edit"
 > = (request, { id }) =>
-  withAuth(request, CONTENT_MULTIPART, (_session, formData) =>
+  withAuth(request, CONTENT_MULTIPART, (formData) =>
     withEntityFromParam(id, getStoredListingWithCount, async (existing) => {
       // `existing` holds the listing's *stored* values (defaults not
       // overlaid), so a save preserves the listing's own columns.

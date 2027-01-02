@@ -104,7 +104,7 @@ const handleAppearanceGet: RouteHandlerFn = (request) =>
   );
 
 const handleAppearancePut: RouteHandlerFn = (request) =>
-  withAuth(request, APPEARANCE_POLICY, async (_session, body) => {
+  withAuth(request, APPEARANCE_POLICY, async (body) => {
     const parsed = parseAppearanceUpdate(body);
     if (!parsed.ok) return apiErrorResponse(parsed.error);
     await saveAppearanceUpdate(parsed.value);

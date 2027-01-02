@@ -37,6 +37,7 @@ import { publicListingsPageServes } from "#shared/public/listings-mode.ts";
 import { PUBLIC_PAGES } from "#shared/public/pages.ts";
 import { requirePublicSite } from "#shared/public/site.ts";
 import type { ResponseHandler } from "#shared/response/steps.ts";
+import { requireRequestSession } from "#shared/session/context.ts";
 import { type ListingWithCount, sortListings } from "#shared/sort-listings.ts";
 import type { Attendee } from "#types";
 import {
@@ -163,7 +164,8 @@ const buildCalendarFeed = async (request: Request): Promise<Response> => {
   return withAuth(
     request,
     { allowApiKey: true, body: "json", roles: ["owner", "manager", "agent"] },
-    async (session) => {
+    async () => {
+      const session = requireRequestSession();
       const datedListings = (await getAllListings()).filter((listing) =>
         Boolean(listing.date),
       );

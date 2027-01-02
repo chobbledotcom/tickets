@@ -228,7 +228,7 @@ const mergeHandler = createEntityHandler<AttendeeRouteParams, Attendee>(
 
 /** Handle POST /admin/attendees/:attendeeId/merge — validate + apply decisions */
 export const handleMergePost: ParamsRoute<AttendeeRouteParams> = mergeHandler(
-  async (target, _session, form) => {
+  async (target, form) => {
     const input = await validateMergePostInput(target.id, form);
     if (!input.ok) return input.response;
     const { source, sourceToken } = input;

@@ -161,10 +161,10 @@ export type RecordPagesConfig<
 
 /** The gates the six standard routes run, each from the route it guards. */
 type RecordGates = {
-  create: FormGuard<AuthSession>;
+  create: FormGuard;
   delete: SessionGuard<AuthSession>;
-  deleteForm: FormGuard<AuthSession>;
-  edit: FormGuard<AuthSession> | null;
+  deleteForm: FormGuard;
+  edit: FormGuard | null;
   list: SessionGuard<AuthSession>;
   new: SessionGuard<AuthSession> | null;
 };
@@ -385,7 +385,7 @@ export const recordPages = <
   };
 
   const createSubmit = (request: Request): Promise<Response> =>
-    auth.create(request, (_session, form) => {
+    auth.create(request, (form) => {
       const rejectCreate = (message: string): Response | Promise<Response> =>
         config.renderCreateError === undefined
           ? errorRedirect(createErrorPath, message)
@@ -432,7 +432,7 @@ export const recordPages = <
     editPath === null || editAuth === null
       ? null
       : (request, { id }) =>
-          editAuth(request, (_session, form) =>
+          editAuth(request, (form) =>
             runParsedForm(
               form,
               true,
