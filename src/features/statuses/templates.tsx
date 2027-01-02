@@ -13,7 +13,6 @@ import {
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { currentAdminSurface } from "#shared/admin-surface/context.ts";
-import { adminPath } from "#shared/admin-surface/index.ts";
 import type { FormParams } from "#shared/forms/data.ts";
 import { entityToFieldValues } from "#shared/forms/values.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists/lists.ts";
@@ -25,7 +24,7 @@ import {
   recordDeletePage,
   recordName,
 } from "#templates/admin/delete-page.tsx";
-import { writableNameColumn } from "#templates/admin/resource-pages.tsx";
+import { destinationNameColumn } from "#templates/admin/resource-pages.tsx";
 import { Badge } from "#templates/components/badge.tsx";
 import { ProseIntro } from "#templates/components/prose-heading.tsx";
 import { idOptions, SelectField } from "#templates/components/select-field.tsx";
@@ -50,10 +49,7 @@ const statusBadges = (s: AttendeeStatus): JSX.Element => (
 /** The attendee-status data columns. Ordering controls are added by the
  * shared table renderer. */
 const statusColumns: TableColumn<AttendeeStatus>[] = [
-  writableNameColumn(
-    (s) => adminPath("status", { id: s.id }),
-    (s) => s.name,
-  ),
+  destinationNameColumn("status", "statusEdit"),
   translatedTableColumn("statuses.flags_header", (s) => statusBadges(s)),
 ];
 

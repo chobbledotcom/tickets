@@ -12,7 +12,7 @@ import {
   catalogParagraph,
   defineRecordPages,
   deleteLinkColumn,
-  writableNameColumn,
+  destinationNameColumn,
 } from "#templates/admin/resource-pages.tsx";
 import {
   sitePageTextForm,
@@ -32,10 +32,7 @@ import { reviewRecord } from "./record.ts";
 import type { Review } from "./types.ts";
 
 const reviewColumns = (): TableColumn<Review>[] => [
-  writableNameColumn(
-    (review) => `/admin/site/reviews/${review.id}/edit`,
-    (review) => review.name,
-  ),
+  destinationNameColumn("reviewEdit"),
   translatedTableColumn("reviews.col.rating", (review) =>
     review.rating === null ? "" : String(review.rating),
   ),
