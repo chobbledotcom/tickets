@@ -3,7 +3,7 @@
  * holds the row-identity filter that agent check-in uses to show only those
  * rows.
  *
- * Kept apart from `logistics.ts`, which reads and writes assignments — see
+ * Kept apart from `db.ts`, which reads and writes assignments — see
  * "Modularised" in docs/designing-systems.md.
  */
 
@@ -18,6 +18,7 @@ import {
   readPage,
 } from "#db/fill-together.ts";
 import { executeChangedRow } from "#db/guarded-writes.ts";
+import { type DeliveryLegKind, legDateSql } from "#db/logistics-leg-date.ts";
 import { columnFrom } from "#db/query.ts";
 import {
   among,
@@ -48,9 +49,6 @@ import {
   bookingAssignmentKey,
   mapBookingRows,
 } from "./db.ts";
-
-/** Which leg of a delivery a run-sheet entry represents. */
-export type DeliveryLegKind = "start" | "end";
 
 /** One leg of a booking on an agent's run sheet: a drop-off (`start`) or a
  * collection (`end`) for a single logistics agent on a single calendar date. */
@@ -109,8 +107,8 @@ const runSheetLegWhere = (
 ): SqlStatement => {
   const column = columnFrom(SOURCE);
   const days = sqlList(dates);
-  return sql`((${column("start_agent_id")} IN (${agents}) AND DATE(${column("start_at")}) IN (${days}))
-        OR (${column("end_agent_id")} IN (${agents}) AND DATE(${column("end_at")}, '-1 day') IN (${days})))
+  return sql`((${column("start_agent_id")} IN (${agents}) AND ${legDateSql(column("start_at"), "start")} IN (${days}))
+        OR (${column("end_agent_id")} IN (${agents}) AND ${legDateSql(column("end_at"), "end")} IN (${days})))
         AND ${column("quantity")} > 0`;
 };
 
@@ -144,7 +142,7 @@ const runSheetRows = (agents: SqlStatement, dates: readonly string[]) =>
   typedSql<RowsStatement<RunSheetRow>>(
     sql`SELECT attendee_id, listing_id, start_agent_id, end_agent_id,
             start_time, end_time, start_done, end_done,
-            DATE(start_at) AS start_date, DATE(end_at, '-1 day') AS end_date
+            ${legDateSql(sqlName(`${SOURCE}.start_at`), "start")} AS start_date, ${legDateSql(sqlName(`${SOURCE}.end_at`), "end")} AS end_date
      FROM listing_attendees AS ${sqlName(SOURCE)}
       WHERE ${runSheetLegWhere(agents, dates)}`,
   );
@@ -284,11 +282,11 @@ const agentRunSheetDatesPart = (agents: SqlStatement) => {
   const statement = typedSql<RowsStatement<{ date: string }>>(
     // quantity > 0 mirrors the run-sheet query: a no-quantity sentinel line is
     // never an operational delivery, so it must not offer a date to open.
-    sql`SELECT DATE(start_at) AS date FROM listing_attendees
+    sql`SELECT ${legDateSql(sql`start_at`, "start")} AS date FROM listing_attendees
         WHERE start_agent_id IN (${agents})
           AND start_at IS NOT NULL AND quantity > 0
       UNION
-      SELECT DATE(end_at, '-1 day') AS date FROM listing_attendees
+      SELECT ${legDateSql(sql`end_at`, "end")} AS date FROM listing_attendees
         WHERE end_agent_id IN (${agents})
           AND end_at IS NOT NULL AND quantity > 0`,
   );
@@ -327,9 +325,7 @@ export const setLegDone = async (
       ...attendeeListingRows(attendeeId, listingId)(row),
       equal(
         valued<string | null>(
-          isStart
-            ? sql`DATE(${row.startAt})`
-            : sql`DATE(${row.endAt}, '-1 day')`,
+          legDateSql(isStart ? row.startAt : row.endAt, kind),
         ),
         date,
       ),

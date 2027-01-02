@@ -3,6 +3,7 @@ import { beforeEach, describe, it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { getDb, queryAll } from "#db/client.ts";
 import { setGroupPackageMembers } from "#db/groups.ts";
+import type { DeliveryLegKind } from "#db/logistics-leg-date.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
 import {
@@ -10,7 +11,6 @@ import {
   setLogisticsAssignments,
 } from "#features/logistics/db.ts";
 import {
-  type DeliveryLegKind,
   getAgentRunSheetBookings,
   readUserRunSheet,
   setLegDone,
