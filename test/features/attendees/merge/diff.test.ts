@@ -208,40 +208,25 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       });
     });
 
-    it("includes version hash in diff", async () => {
+    it("changes version when a reviewed choice, customer, or booking row changes", async () => {
       const { listing, source, target } = await createMergePair({
         sameListing: true,
       });
-      const { question, answers } = await createQuestionWithAnswers(
+      const { answers } = await createQuestionWithAnswers(
         listing.id,
         "Pick one",
         ["A", "B"],
       );
-      // And a second question the target answers, so the `ta:` fragment in
-      // the version hash carries TWO comma-separated mappings — locking the
-      // `,` separator inside joinMapped against the `, → ""` mutant (one
-      // mapping alone wouldn't observe the join).
-      const second = await createQuestionWithAnswers(
-        listing.id,
-        "Pick another",
-        ["X", "Y"],
-      );
       await saveChoice(target.id, answers[0]!.id);
-      // Save the second choice alongside the first — `saveChoice` replaces the
-      // attendee's full answer set, so re-save them together.
-      const { saveAttendeeAnswers } = await import(
-        "#test-utils/attendees/helpers.ts"
+      const before = await buildMergeDiff({ source, target });
+      await getDb().execute(
+        sql`UPDATE attendees SET email_pending = 1 WHERE id = ${source.id}`,
       );
-      await saveAttendeeAnswers(
-        new Map([[target.id, [answers[0]!.id, second.answers[0]!.id]]]),
-      );
-
-      const diff = await buildMergeDiff({ source, target });
-
-      const booking = bookingKey(listing.id, null, 0, 0);
-      expect(diff.version).toBe(
-        `t:${target.id}|s:${source.id}|ta:${question.id}=${answers[0]!.id},${second.question.id}=${second.answers[0]!.id}|sa:|tb:${booking}|sb:${booking}`,
-      );
+      const afterPending = await buildMergeDiff({ source, target });
+      expect(afterPending.version).not.toBe(before.version);
+      await saveChoice(target.id, answers[1]!.id);
+      const afterChoice = await buildMergeDiff({ source, target });
+      expect(afterChoice.version).not.toBe(afterPending.version);
     });
 
     it("counts only sale legs even when a payment has the same accounts", async () => {

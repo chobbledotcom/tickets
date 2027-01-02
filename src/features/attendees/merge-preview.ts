@@ -1,12 +1,8 @@
 /** Admin attendee merge preview reads, decision form parsing, and panel. */
 
-import type { ListingAttendeeRow } from "#db/attendee-types.ts";
-import type { ExistingLine } from "#db/attendees/atomic-update.ts";
 import { decryptPiiBlob } from "#db/attendees/pii.ts";
-import { mergeBookingsByTokenPart } from "#db/attendees/queries.ts";
 import { mergeCustomerPart } from "#db/attendees/tokens.ts";
 import {
-  combinePageParts,
   knownPart,
   type PagePart,
   projectPart,
@@ -14,17 +10,12 @@ import {
 } from "#db/fill-together.ts";
 import { paymentMovePart } from "#db/payment-admit-move.ts";
 import { mapNotNullish } from "#fp";
-import { pickContactInfo } from "#shared/contact/info.ts";
 import type { FormParams } from "#shared/forms/data.ts";
 import { prefixedBoxName } from "#shared/forms/prefixed-name.ts";
 import { getSavedFormData } from "#shared/forms/saved-data.ts";
 import type { Attendee, ContactInfo } from "#types";
 import { conflictBookingEntries } from "./merge-diff-rules.ts";
-import {
-  buildAttendeeMergeDiff,
-  mergeDiffFromParts,
-  mergeDiffParts,
-} from "./merge-engine.ts";
+import { mergeDiffPart } from "./merge-engine.ts";
 import { AttendeeMergePanel } from "./merge-panel.tsx";
 import type {
   AttendeeMergeDecisionInput,
@@ -32,7 +23,14 @@ import type {
 } from "./merge-types.ts";
 
 export type MergeSourceLookup = ContactInfo &
-  Pick<Attendee, "email_owed" | "email_pending" | "webhooks_pending"> & {
+  Pick<
+    Attendee,
+    | "email_owed"
+    | "email_pending"
+    | "pii_blob"
+    | "status_id"
+    | "webhooks_pending"
+  > & {
     id: number;
     lat: string;
     lng: string;
@@ -44,39 +42,9 @@ export const mergeSourcePart = (
 ): PagePart<MergeSourceLookup | null> =>
   projectPart(mergeCustomerPart(token), async (row) => {
     if (!row) return null;
-    const { pii_blob, ...customer } = row;
-    const pii = await decryptPiiBlob(pii_blob);
-    return { ...customer, ...pii, ticket_token: pii.ticket_token };
+    const pii = await decryptPiiBlob(row.pii_blob);
+    return { ...row, ...pii, ticket_token: pii.ticket_token };
   });
-
-const mergeDiffInput = (
-  target: Attendee,
-  source: MergeSourceLookup,
-  targetBookings: ListingAttendeeRow[],
-  sourceBookings: ListingAttendeeRow[],
-) => ({
-  sourceBookings,
-  sourceId: source.id,
-  sourcePii: pickContactInfo(source),
-  targetBookings,
-  targetId: target.id,
-  targetPii: pickContactInfo(target),
-});
-
-export const buildMergeDiffFor = (
-  target: Attendee,
-  source: MergeSourceLookup,
-  {
-    targetBookings,
-    sourceBookings,
-  }: {
-    targetBookings: ListingAttendeeRow[];
-    sourceBookings: ListingAttendeeRow[];
-  },
-): Promise<AttendeeMergeDiff> =>
-  buildAttendeeMergeDiff(
-    mergeDiffInput(target, source, targetBookings, sourceBookings),
-  );
 
 /**
  * Reads one of a set of choices off the form. A value we do not know falls
@@ -176,29 +144,20 @@ export const parseMergeDecisionForm = (
   version: form.getString("mergeVersion"),
 });
 
-const mergeSourceDataPart = (token: string) =>
-  combinePageParts({
-    bookings: mergeBookingsByTokenPart(token),
-    source: mergeSourcePart(token),
-  });
-
 export const mergePanelPart = (
   target: Attendee,
-  existing: readonly ExistingLine[],
   token: string | null,
 ): PagePart<JSX.Element> => {
   if (!token) return knownPart(AttendeeMergePanel(target, null, null));
-  return projectPart(mergeSourceDataPart(token), ({ bookings, source }) =>
-    mergePreview(target, existing, token, source, bookings),
+  return projectPart(mergeSourcePart(token), (source) =>
+    mergePreview(target, token, source),
   );
 };
 
 const mergePreview = async (
   target: Attendee,
-  existing: readonly ExistingLine[],
   token: string,
   source: MergeSourceLookup | null,
-  sourceBookings: ListingAttendeeRow[],
 ) => {
   if (!source) {
     return AttendeeMergePanel(target, null, token, "Order token not found");
@@ -212,21 +171,15 @@ const mergePreview = async (
     );
   }
   const panelSource = { ...source, ticket_token: source.ticket_token };
-  const targetBookings = existing.map(({ booking }) => booking);
-  const input = mergeDiffInput(target, source, targetBookings, sourceBookings);
-  const diffParts = mergeDiffParts(input);
   const loaded = await readPage({
+    diff: mergeDiffPart({ sourcePii: source, targetPii: target }),
     paymentMove: paymentMovePart([target.id, source.id]),
-    ...diffParts,
   });
   const admission = loaded.paymentMove.admission.merge;
   if (admission.kind === "blocked") {
     return AttendeeMergePanel(target, panelSource, token, admission.reason);
   }
-  const diff = mergeDiffFromParts(input, {
-    bookingItems: loaded.bookingItems,
-    choices: loaded.choices,
-  });
+  const { diff } = loaded;
   const saved = getSavedFormData();
   const choices =
     saved?.get("mergeVersion") === diff.version

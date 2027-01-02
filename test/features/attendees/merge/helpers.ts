@@ -4,9 +4,11 @@ import {
   WORLD,
 } from "#accounting/accounts.ts";
 import { postTransfers } from "#accounting/store.ts";
-import { mergeBookingsByIdsPart } from "#db/attendees/queries.ts";
-import { readPart } from "#db/fill-together.ts";
+import type { ListingAttendeeRow } from "#db/attendee-types.ts";
+import { listingAttendeeRowColumnsFrom } from "#db/attendees/queries.ts";
+import { queryAll } from "#db/client.ts";
 import { records } from "#db/record-table.ts";
+import { sql } from "#db/sql.ts";
 import {
   applyAttendeeMerge,
   buildAttendeeMergeDiff,
@@ -14,8 +16,8 @@ import {
 import type {
   AttendeeMergeDecisionInput,
   AttendeeMergeDiff,
+  ReviewedCustomer,
 } from "#features/attendees/merge-types.ts";
-import { requiredMapValue } from "#fp";
 import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";
 import { bookTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { readStoredLineAnswers } from "#test-utils/db-helpers/line-answers.ts";
@@ -41,10 +43,12 @@ export const createAttendeeOn = (
 
 /** Get bookings for an attendee — `refunded` is projected from the ledger, the
  *  same shape production's merge loader returns. */
-export const getBookings = async (attendeeId: number) =>
-  requiredMapValue(
-    await readPart(mergeBookingsByIdsPart([attendeeId])),
-    attendeeId,
+export const getBookings = (attendeeId: number) =>
+  queryAll<ListingAttendeeRow>(
+    sql`SELECT ${listingAttendeeRowColumnsFrom("listing_attendees")}
+          FROM listing_attendees
+         WHERE attendee_id = ${attendeeId}
+         ORDER BY start_at, listing_id`,
   );
 
 /** Create a question with answers and assign to listing */
@@ -95,22 +99,30 @@ export const pii = (name: string, email: string): ContactInfo => ({
   special_instructions: "",
 });
 
-/** Build a merge diff for a source→target pair from their current bookings.
+/** Build a merge diff for a source→target pair from their current database rows.
  *  PII defaults to the standard "Bob → Alice" the tests use. */
 export const buildMergeDiff = async (args: {
   source: TestAttendee;
   target: TestAttendee;
   sourcePii?: ContactInfo;
   targetPii?: ContactInfo;
-}): Promise<AttendeeMergeDiff> =>
-  buildAttendeeMergeDiff({
-    sourceBookings: await getBookings(args.source.id),
-    sourceId: args.source.id,
-    sourcePii: args.sourcePii ?? pii("Bob", "bob@test.com"),
-    targetBookings: await getBookings(args.target.id),
-    targetId: args.target.id,
-    targetPii: args.targetPii ?? pii("Alice", "alice@test.com"),
+}): Promise<AttendeeMergeDiff> => {
+  const contacts = await queryAll<ReviewedCustomer>(
+    sql`SELECT id, pii_blob, status_id, email_pending, webhooks_pending
+          FROM attendees WHERE id IN (${args.source.id}, ${args.target.id})`,
+  );
+  const contact = (id: number) => contacts.find((row) => row.id === id)!;
+  return buildAttendeeMergeDiff({
+    sourcePii: {
+      ...contact(args.source.id),
+      ...(args.sourcePii ?? pii("Bob", "bob@test.com")),
+    },
+    targetPii: {
+      ...contact(args.target.id),
+      ...(args.targetPii ?? pii("Alice", "alice@test.com")),
+    },
   });
+};
 
 /** Apply a merge with a test private key, so each test only supplies the
  *  parts it actually varies. The target's PII write belongs to the feature
