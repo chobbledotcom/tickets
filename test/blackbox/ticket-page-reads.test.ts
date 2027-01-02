@@ -142,11 +142,11 @@ describeWithEnv("ticket page reads", { db: true, triggers: true }, () => {
     );
     expect(svg.result.status).toBe(200);
     expect(svg.result.html).toContain("<svg");
-    expect(svg.calls).toBeLessThanOrEqual(4);
+    expect(svg.calls).toBeLessThanOrEqual(3);
     const path = "/payment/success?tokens=dance-ticket";
     const page = await expectWarmPage(
       path,
-      4,
+      3,
       'href="/t/dance-ticket"',
       "url=https://example.com/after",
     );

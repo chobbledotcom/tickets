@@ -14,9 +14,10 @@
 import { hmacHash } from "#crypto/hashing.ts";
 import {
   clearAttemptsFor,
-  isIpLockedOut,
+  lockoutActive,
   makeAttemptRecorder,
 } from "#db/attempt-lockout.ts";
+import { queryOne } from "#db/client.ts";
 import {
   atLeast,
   greaterThan,
@@ -27,7 +28,7 @@ import {
 } from "#db/select/expression.ts";
 import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
-import { type SqlStatement, sql } from "#db/sql.ts";
+import { type SqlStatement, sql, sqlName } from "#db/sql.ts";
 import { type Changes, insertInto } from "#db/write.ts";
 import {
   MAX_TOKEN_404S,
@@ -115,12 +116,36 @@ const laterFailure =
 
 const recordFailure = makeAttemptRecorder(recordFailureStatement);
 
+type StoredLockout = { lockedUntil: number | null };
+
+/** The IP's token attempt state. `hasAttempts` is false when no row exists or
+ *  an expired lockout cleanup removed it. */
+export interface TokenAttemptState {
+  hasAttempts: boolean;
+  limited: boolean;
+}
+
 /**
- * Check if IP is currently locked out of token URLs.
+ * Read whether IP is locked out and whether a token_attempts row remains.
  * Clears expired lockouts so the next attempt starts fresh.
  */
-export const isTokenRateLimited = async (ip: string): Promise<boolean> =>
-  isIpLockedOut("token_attempts", await hmacHash(ip));
+export const readTokenAttemptState = async (
+  ip: string,
+): Promise<TokenAttemptState> => {
+  const hashedIp = await hmacHash(ip);
+  const row = await queryOne<StoredLockout>(
+    sql`SELECT locked_until AS lockedUntil FROM ${sqlName("token_attempts")} WHERE ip = ${hashedIp}`,
+  );
+  const limited = await lockoutActive(
+    "token_attempts",
+    hashedIp,
+    row?.lockedUntil,
+  );
+  return {
+    hasAttempts: row !== null && (row.lockedUntil === null || limited),
+    limited,
+  };
+};
 
 /**
  * Record one or more failed token lookups (404) for an IP.
