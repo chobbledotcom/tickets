@@ -11,11 +11,12 @@ import {
   type AdminResourcePagesConfig,
   defineAdminResourcePages,
   deleteLinkColumn,
-  editNameColumn,
+  destinationNameColumn,
   writableNameColumn,
 } from "#templates/admin/resource-pages.tsx";
 import {
   setupAdminPageTest,
+  withAdminRole,
   withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -112,16 +113,25 @@ describe("admin resource page factory", () => {
     expectIncludesAll(cell, ["/edit/17", "Widget &amp; One"]);
   });
 
-  it("the edit name column links staff and shows bare text when read-only", () => {
-    const column = editNameColumn<"imageEdit", SyntheticResource>("imageEdit");
+  it("the destination name column links allowed roles and shows bare text otherwise", () => {
+    const column = destinationNameColumn<"imageEdit", SyntheticResource>(
+      "imageEdit",
+    );
     expect(typeof column.header === "function" ? column.header() : "").toBe(
       "Name",
     );
-    expect(String(column.cell(entity, undefined, 0, [entity]))).toBe(
-      '<a href="/admin/images/17/edit">Widget &amp; One</a>',
-    );
+    expect(
+      withOwnerRole(() => String(column.cell(entity, undefined, 0, [entity]))),
+    ).toBe('<a href="/admin/images/17/edit">Widget &amp; One</a>');
+    expect(
+      withAdminRole("agent", () =>
+        String(column.cell(entity, undefined, 0, [entity])),
+      ),
+    ).toBe("Widget &amp; One");
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
-    expect(column.cell(entity, undefined, 0, [entity])).toBe("Widget & One");
+    expect(
+      withOwnerRole(() => String(column.cell(entity, undefined, 0, [entity]))),
+    ).toBe("Widget &amp; One");
   });
 
   it("renders the synthetic list schema and writable row link", () => {

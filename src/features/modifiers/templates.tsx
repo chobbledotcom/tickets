@@ -13,7 +13,7 @@ import { MoneyAdjustSection } from "#templates/admin/money-adjust-section.tsx";
 import {
   catalogParagraph,
   defineRecordPages,
-  editNameColumn,
+  destinationNameColumn,
   groupedRecordFields,
 } from "#templates/admin/resource-pages.tsx";
 import { adminSaveFormComponent } from "#templates/components/admin-form.tsx";
@@ -133,7 +133,7 @@ const ModifierFieldsForm = adminSaveFormComponent<
 /* jscpd:ignore-start -- declarative modifier table columns, not code */
 const modifierColumns: readonly TableColumn<Modifier>[] = [
   // Every role that reaches the list can open the edit page.
-  editNameColumn("modifierEdit"),
+  destinationNameColumn("modifierEdit"),
   {
     cell: ruleSummary,
     header: () => t("modifiers.rule_column"),
