@@ -41,7 +41,7 @@ export const makeMoneyAdjustHandler = <Entity>(
 ): ((request: Request, id: number) => Promise<Response>) => {
   const route = createIdEntityHandler<Entity>(config.load)(
     formGuardAt(config.pattern),
-  )(async (entity, _session, form, _request, { id }) => {
+  )(async (entity, form, _request, { id }) => {
     const target = parseSignedMinorUnits(form.getString(config.field));
     if (target === null) {
       return errorRedirect(config.editPath(id), t("fields.validation.amount"));

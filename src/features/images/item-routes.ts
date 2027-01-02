@@ -38,6 +38,7 @@ import {
 } from "#shared/ordered-lists/routes.ts";
 import type { ChangeOrder } from "#shared/reorder.ts";
 import { fillRoutePattern } from "#shared/route-pattern.ts";
+import { requireRequestSession } from "#shared/session/context.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import { parseIdList } from "#shared/validation/params.ts";
 import type { Image } from "#types";
@@ -196,16 +197,15 @@ const createItemImageHandlers = <T>(
     },
   );
   const set = itemHandler(formGuard(config.formPolicy))(
-    async (item, session, form, _request, { id }) =>
-      setItem({ form, session }, item, id),
+    async (item, form, _request, { id }) =>
+      setItem({ form, session: requireRequestSession() }, item, id),
   );
   const { multipartPolicy } = config;
   const upload: RouteHandlerFn | null =
     multipartPolicy === null
       ? null
       : itemHandler(formGuard(multipartPolicy))(
-          (item, _session, formData, _request, { id }) =>
-            uploadItem(formData, item, id),
+          (item, formData, _request, { id }) => uploadItem(formData, item, id),
         );
   return { set, upload };
 };

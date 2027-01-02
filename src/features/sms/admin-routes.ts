@@ -20,7 +20,7 @@ import {
   attendeeForListingPart,
   withAttendee,
 } from "#features/attendees/route-helpers.ts";
-import { type AuthSession, withAuth } from "#features/auth/index.ts";
+import { withAuth } from "#features/auth/index.ts";
 import {
   htmlResponse,
   notFoundResponse,
@@ -140,10 +140,7 @@ const handleSmsGet = (request: Request): Promise<Response> =>
   });
 
 /** Send the composed text to the targeted attendee. */
-const sendSms = (
-  _session: AuthSession,
-  form: FormParams,
-): Promise<Response> => {
+const sendSms = (form: FormParams): Promise<Response> => {
   const target = parseParams(form, SmsTargetSchema);
   if (!target.ok) {
     return Promise.resolve(

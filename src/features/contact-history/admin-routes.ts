@@ -66,30 +66,22 @@ const handleContactHistoryGet: TypedRouteHandler<"GET /admin/history/:hmac"> = (
 const handleContactHistoryPost: TypedRouteHandler<
   "POST /admin/history/:hmac"
 > = (request, { hmac }) =>
-  withAuth(
-    request,
-    formPolicyAt("/admin/history/:hmac"),
-    async (_session, form) => {
-      const hash = fromContactHashParam(hmac);
-      const current = await getContactRecord(hash);
-      const updated = recordFromForm(form, current);
-      if (updated.adminNotes.length > MAX_TEXTAREA_LENGTH) {
-        return renderEditor({
-          formError: t("contact_history.note_too_long", {
-            max: MAX_TEXTAREA_LENGTH,
-          }),
-          hmac,
-          record: updated,
-        });
-      }
-      await saveContactRecord(hash, updated);
-      return redirect(
-        `/admin/history/${hmac}`,
-        t("contact_history.saved"),
-        true,
-      );
-    },
-  );
+  withAuth(request, formPolicyAt("/admin/history/:hmac"), async (form) => {
+    const hash = fromContactHashParam(hmac);
+    const current = await getContactRecord(hash);
+    const updated = recordFromForm(form, current);
+    if (updated.adminNotes.length > MAX_TEXTAREA_LENGTH) {
+      return renderEditor({
+        formError: t("contact_history.note_too_long", {
+          max: MAX_TEXTAREA_LENGTH,
+        }),
+        hmac,
+        record: updated,
+      });
+    }
+    await saveContactRecord(hash, updated);
+    return redirect(`/admin/history/${hmac}`, t("contact_history.saved"), true);
+  });
 
 export const adminHandlers = defineAdminRoutes({
   "GET /admin/history/:hmac": handleContactHistoryGet,

@@ -12,7 +12,7 @@ import { answerTab, refuseTab } from "./tab.ts";
 /** POST /admin/built-sites/:id/support-message — persistence is one variable
  * upsert, so an exact replay saves the same text again. */
 export const handleSaveSiteSupportMessage = builtSiteFormPost(
-  async (site, _session, form, _request) => {
+  async (site, form, _request) => {
     // Raw, not getString: markdown's own meaning (an indented code block,
     // the blank line before a list) lives in the whitespace.
     const value = form.getRaw("supportMessage");

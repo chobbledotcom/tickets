@@ -22,6 +22,7 @@ import {
 } from "#features/http/route-gates.ts";
 import { getSearchParam } from "#features/http/url.ts";
 import { t } from "#i18n";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import type { FormParams } from "#shared/forms/data.ts";
 import { itemLinkKindRefusal } from "#shared/images/library.ts";
 import { imageOptionsOf } from "#shared/images/picker.ts";
@@ -56,11 +57,7 @@ type ImageRender = (
   session: AuthSession,
   request: Request,
 ) => Response | Promise<Response>;
-type ImagePost = (
-  image: Image,
-  form: FormParams,
-  session: AuthSession,
-) => Promise<Response>;
+type ImagePost = (image: Image, form: FormParams) => Promise<Response>;
 const imageHandlers = {
   get:
     (action: ImageRender) =>
@@ -71,8 +68,8 @@ const imageHandlers = {
   post:
     (action: ImagePost) =>
     ({ formGuard }: DestinationGates): IdRouteHandler =>
-      imageHandler(formGuard)((image, session, form) =>
-        withStorageEnabled(() => action(image, form, session)),
+      imageHandler(formGuard)((image, form) =>
+        withStorageEnabled(() => action(image, form)),
       ),
 };
 
@@ -85,7 +82,6 @@ const handleImageNewGet = (): Response | Promise<Response> =>
   withStorageEnabled(() => htmlResponse(adminImageNewPage()));
 
 const handleImageCreatePost = (
-  _session: AuthSession,
   formData: FormData,
 ): Response | Promise<Response> =>
   withStorageEnabled(() =>
@@ -114,14 +110,15 @@ const handleImageEditGet = imageHandlers.get(
   },
 );
 
-const handleImageEditPost = imageHandlers.post(async (image, form, session) => {
+const handleImageEditPost = imageHandlers.post(async (image, form) => {
   const targets = parseItemLinkTargets(form, "imageItems");
   if (!targets.ok) {
     return imageRefusalRedirect("imageEdit", image.id, targets.error);
   }
   const features = settingsRead.features;
+  const adminLevel = currentAdminSurface().adminLevel;
   const preserveHiddenKinds = ItemLinkTypeSchema.options.filter(
-    (kind) => itemLinkKindRefusal(session.adminLevel, features, kind) !== null,
+    (kind) => itemLinkKindRefusal(adminLevel, features, kind) !== null,
   );
   const verdict = await imageRecord.update(image.id, {
     altText: form.getString("altText"),
@@ -158,21 +155,19 @@ const confirmDelete = (form: FormParams, image: Image): string | null =>
     ? null
     : t("images.delete.mismatch");
 
-const handleImageDeletePost = imageHandlers.post(
-  async (image, form, _session) => {
-    const mismatch = confirmDelete(form, image);
-    if (mismatch) {
-      return imageRefusalRedirect("imageDelete", image.id, mismatch);
-    }
-    const verdict = await imageRecord.remove(image.id);
-    return answerImageWrite(
-      verdict,
-      notFoundResponse,
-      () => adminRedirect("images", {}, t("images.deleted"), true),
-      (message) => imageRefusalRedirect("imageDelete", image.id, message),
-    );
-  },
-);
+const handleImageDeletePost = imageHandlers.post(async (image, form) => {
+  const mismatch = confirmDelete(form, image);
+  if (mismatch) {
+    return imageRefusalRedirect("imageDelete", image.id, mismatch);
+  }
+  const verdict = await imageRecord.remove(image.id);
+  return answerImageWrite(
+    verdict,
+    notFoundResponse,
+    () => adminRedirect("images", {}, t("images.deleted"), true),
+    (message) => imageRefusalRedirect("imageDelete", image.id, message),
+  );
+});
 
 /** The image list the image picker offers, in the library's name order. The
  *  picker shows the thumbnails, and the rich editor shows the full image for

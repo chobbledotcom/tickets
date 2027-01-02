@@ -289,7 +289,7 @@ const scopedAction =
       page: confirmationPage(customer),
       url: (attendeeId) => attendeeActionUrl(attendeeId, action),
       verified: (pattern, actionLabel, handler) =>
-        actionHandler(formGuardAt(pattern))((data, _session, form) => {
+        actionHandler(formGuardAt(pattern))((data, form) => {
           const error = verifyOrRedirect(
             form,
             data.attendee.name,

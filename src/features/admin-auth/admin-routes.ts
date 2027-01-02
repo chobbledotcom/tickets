@@ -32,6 +32,7 @@ import { verifySignedCsrfToken } from "#shared/csrf.ts";
 import { nowMs } from "#shared/now.ts";
 import { getRequestClientIp } from "#shared/request/context.ts";
 import { fail, ok } from "#shared/response/index.ts";
+import { requireRequestSession } from "#shared/session/context.ts";
 import { getSkipLoginDelay } from "#shared/test-overrides.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
 import { getLoginForm } from "#templates/fields/admin.ts";
@@ -189,8 +190,8 @@ const handleAdminLogin = async (
   return completeLogin(dataKey);
 };
 
-const handleAdminLogout = gatedPostAt("logout")(async (session) => {
-  await deleteSession(session.token);
+const handleAdminLogout = gatedPostAt("logout")(async () => {
+  await deleteSession(requireRequestSession().token);
   return ok("/admin", t("success.logged_out"), {
     cookie: clearSessionCookie(),
   });

@@ -54,9 +54,7 @@ export const pageGuardAt = (route: string): SessionGuard<AuthSession> =>
 export const formPolicyAt = policyAt(formPolicyFor);
 
 /** A form POST's gate at a declared route. */
-export const formGuardAt = (
-  route: string,
-): Guard<[session: AuthSession, form: FormParams]> =>
+export const formGuardAt = (route: string): Guard<[form: FormParams]> =>
   formGuard(formPolicyAt(route));
 
 /** A multipart POST's policy at a declared route. */
@@ -72,11 +70,11 @@ export const jsonPolicyAt = (
 /** Guards and policies derived from one declared admin destination id. */
 export type DestinationGates = {
   readonly destination: AdminDestinationId;
-  readonly formGuard: Guard<[session: AuthSession, form: FormParams]>;
+  readonly formGuard: Guard<[form: FormParams]>;
   readonly formPolicy: AuthPolicy<"form">;
   readonly jsonPolicy: (csrfMaxAge?: number) => AuthPolicy<"json">;
   readonly multipart: (
-    handle: ResponseHandler<[session: AuthSession, formData: FormData]>,
+    handle: ResponseHandler<[formData: FormData]>,
   ) => RequestRoute;
   readonly page: ReturnType<typeof authPage<AuthSession>>;
   readonly pageGuard: SessionGuard<AuthSession>;

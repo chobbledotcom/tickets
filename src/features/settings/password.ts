@@ -9,19 +9,19 @@ import { t } from "#i18n";
 import { clearSessionCookie } from "#shared/cookies.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { ok } from "#shared/response/index.ts";
+import { requireRequestSession } from "#shared/session/context.ts";
 import { getChangePasswordForm } from "#templates/fields/admin.ts";
-import { settingsPageRoute } from "./helpers.ts";
+import { validatedSettingsPageRoute } from "./helpers.ts";
 
 /**
  * Handle POST /admin/settings - change password (owner only)
  */
-export const handleAdminSettingsPost = settingsPageRoute("account")(
-  async (form, errorPage, session) => {
-    const validation = getChangePasswordForm().validate(form);
-    if (!validation.valid) {
-      return errorPage(validation.error, "settings-password");
-    }
-    const { currentPassword, newPassword } = validation.values;
+export const handleAdminSettingsPost = validatedSettingsPageRoute(
+  "account",
+  getChangePasswordForm,
+  "settings-password",
+  async ({ currentPassword, newPassword }, errorPage) => {
+    const session = requireRequestSession();
 
     // Load current user (guaranteed to exist since session was just validated)
     const user = requireValue(

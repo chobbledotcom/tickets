@@ -45,9 +45,7 @@ export const stockFormPost = <Row extends { readonly id: number }>(
 ): RouteTable =>
   guardedDestinationRoute(destination, {
     post: ({ formGuard }) =>
-      createIdEntityHandler(load)(formGuard)((row, _session, form) =>
-        handle(row, form),
-      ),
+      createIdEntityHandler(load)(formGuard)((row, form) => handle(row, form)),
   });
 
 /** The routes of one stock record, with the route of its status button.

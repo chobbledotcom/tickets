@@ -22,7 +22,12 @@ import {
   getResetDatabaseForm,
 } from "./database-reset.ts";
 import type { SettingsFormSaver, SettingsFormValues } from "./form-handler.ts";
-import { formTask, settingsEndpointOk, settingsPageRoute } from "./helpers.ts";
+import {
+  formTask,
+  settingsEndpointOk,
+  settingsPageRoute,
+  validatedSettingsPageRoute,
+} from "./helpers.ts";
 
 /** Save handler for POST /admin/settings/payment-provider — owner only. */
 export const paymentProviderSaver: SettingsFormSaver<
@@ -79,13 +84,11 @@ export const handlePaymentProviderRecoveryPost: RequestRoute =
 /**
  * Handle POST /admin/settings/reset-database - owner only
  */
-export const handleResetDatabasePost = settingsPageRoute("advanced")(
-  async (form, errorPage) => {
-    const phraseResult = getResetDatabaseForm().validate(form);
-    if (!phraseResult.valid) {
-      return errorPage(phraseResult.error, "settings-reset-database");
-    }
-
+export const handleResetDatabasePost = validatedSettingsPageRoute(
+  "advanced",
+  getResetDatabaseForm,
+  "settings-reset-database",
+  async () => {
     // No activity-log line: the reset drops the table the line writes to.
     await deleteStorageAndResetDatabase();
 

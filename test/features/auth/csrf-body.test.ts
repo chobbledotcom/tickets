@@ -31,7 +31,7 @@ const run = async (
   policy: Parameters<typeof withAuth>[1],
   request: Request,
 ): Promise<Response> =>
-  await withAuth(request, policy, (_session, body) =>
+  await withAuth(request, policy, (body) =>
     Promise.resolve(Response.json({ body: JSON.parse(JSON.stringify(body)) })),
   );
 
@@ -256,13 +256,13 @@ const multipartBody = async (
 };
 
 carriesItsTokenInAField("a form submission", formBody, (request) =>
-  withAuth(request, { body: "form" }, (_session, form) =>
+  withAuth(request, { body: "form" }, (form) =>
     Promise.resolve(new Response(form.getString("hello"))),
   ),
 );
 
 carriesItsTokenInAField("a multipart submission", multipartBody, (request) =>
-  withAuth(request, { body: "multipart" }, (_session, formData) =>
+  withAuth(request, { body: "multipart" }, (formData) =>
     Promise.resolve(new Response(String(formData.get("hello")))),
   ),
 );

@@ -299,7 +299,7 @@ export const recordApi = <
     );
 
   const handleCreate: RouteHandlerFn = (request) =>
-    withAuth(request, readPolicy, (_session, rawBody) =>
+    withAuth(request, readPolicy, (rawBody) =>
       runValidatedWrite(
         parseWrite("createBodySchema", rawBody, (parsed) =>
           config.toCreateInput(parsed, null),
@@ -422,7 +422,7 @@ export const recordApi = <
   const updateHandler: RouteHandlerFn | undefined =
     config.updateFromBody !== undefined
       ? (request, params) =>
-          withAuth(request, readPolicy, async (_session, body) => {
+          withAuth(request, readPolicy, async (body) => {
             const id = params[paramName] as number;
             const parsed = parseBody("updateBodySchema", body);
             if (!parsed.ok) {

@@ -211,46 +211,42 @@ const commitDoorMoves = async (
 /** Handle POST /checkin/:tokens - set check-in status from form field */
 const handleCheckinPost: TokenMethodHandler = async (request, tokens) => {
   const [getFailedTokens, setFailedTokens] = lazyRef<string[]>(() => []);
-  const response = await withAuth(
-    request,
-    CHECKIN_FORM,
-    async (_session, form) => {
-      const { entries, failedTokens } = await resolveTokenEntries(tokens);
-      setFailedTokens(failedTokens);
-      if (entries.length === 0) return notFoundResponse();
+  const response = await withAuth(request, CHECKIN_FORM, async (form) => {
+    const { entries, failedTokens } = await resolveTokenEntries(tokens);
+    setFailedTokens(failedTokens);
+    if (entries.length === 0) return notFoundResponse();
 
-      const checkedIn = form.get("checkIn") === "true";
-      // The write needs no contact details, so the rows stay sealed.
-      // Refunded rows and purchase-only ("No Check-In") listing rows are
-      // excluded. A package QR shared with a checkable member must not
-      // silently mark the no-check-in member as attended.
-      const eligibleEntries = filter(
-        (e: TokenEntry) => !e.attendee.refunded && !e.listing.purchaseOnly,
-      )(entries);
+    const checkedIn = form.get("checkIn") === "true";
+    // The write needs no contact details, so the rows stay sealed.
+    // Refunded rows and purchase-only ("No Check-In") listing rows are
+    // excluded. A package QR shared with a checkable member must not
+    // silently mark the no-check-in member as attended.
+    const eligibleEntries = filter(
+      (e: TokenEntry) => !e.attendee.refunded && !e.listing.purchaseOnly,
+    )(entries);
 
-      if (eligibleEntries.length === 0) {
-        return redirectResponse(
-          `${checkinPath(tokens)}?message=${encodeURIComponent(
-            "No tickets on this token can be checked in",
-          )}`,
-        );
-      }
-
-      const moves = map((a: Attendee) => ({
-        attendeeId: a.id,
-        count: a.quantity,
-        listingId: a.listing_id,
-      }))(eligibleEntries.map((e) => e.attendee));
-      const moved = await commitDoorMoves(eligibleEntries, moves, checkedIn);
-
-      const message = checkedIn
-        ? admitMessage(moved, ticketCount(moves))
-        : "Checked out";
+    if (eligibleEntries.length === 0) {
       return redirectResponse(
-        `${checkinPath(tokens)}?message=${encodeURIComponent(message)}`,
+        `${checkinPath(tokens)}?message=${encodeURIComponent(
+          "No tickets on this token can be checked in",
+        )}`,
       );
-    },
-  );
+    }
+
+    const moves = map((a: Attendee) => ({
+      attendeeId: a.id,
+      count: a.quantity,
+      listingId: a.listing_id,
+    }))(eligibleEntries.map((e) => e.attendee));
+    const moved = await commitDoorMoves(eligibleEntries, moves, checkedIn);
+
+    const message = checkedIn
+      ? admitMessage(moved, ticketCount(moves))
+      : "Checked out";
+    return redirectResponse(
+      `${checkinPath(tokens)}?message=${encodeURIComponent(message)}`,
+    );
+  });
   return { failedTokens: getFailedTokens(), response };
 };
 

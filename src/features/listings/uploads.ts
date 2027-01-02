@@ -114,7 +114,7 @@ export const processUploadsAndRedirect = async (
 /** Handle POST /admin/listing/:id/attachment/delete. */
 export const handleAttachmentDelete: TypedRouteHandler<"POST /admin/listing/:id/attachment/delete"> =
   listingWithCountHandler(formGuardAt("/admin/listing/:id/attachment/delete"))(
-    async (listing, _session, _form, _request, { id }) => {
+    async (listing, _form, _request, { id }) => {
       const returnPath = entityReturnPath("/admin/listings", id);
       if (!isStorageEnabled()) {
         return redirect(returnPath, t("images.storage_off"), false);

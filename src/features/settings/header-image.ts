@@ -60,7 +60,7 @@ const applyHeaderImageChange = async <T>(
 /** Handle POST /admin/settings/header-image - owner only (multipart) */
 export const handleHeaderImagePost = gatedPost(
   multipartPolicyAt(settingsEndpointPath("headerImage")),
-)(async (_session, formData) => {
+)(async (formData) => {
   if (!isStorageEnabled()) {
     return errorRedirect(
       APPEARANCE_PATH,

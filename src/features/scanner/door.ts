@@ -28,6 +28,7 @@ import { idSet } from "#shared/fp/records.ts";
 import { SCANNER_CSRF_MAX_AGE_S } from "#shared/limits.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { RosterOption } from "#shared/roster-option.ts";
+import { requireRequestSession } from "#shared/session/context.ts";
 import { hasTicketQuantity } from "#types";
 import { listingScope, type ScanScope } from "./answer.ts";
 import { listingHasDoor, owingListings, scanAdmits } from "./decision.ts";
@@ -111,10 +112,10 @@ const doorRoute =
   ({ jsonPolicy }: DestinationGates): IdRouteHandler => {
     const policy = jsonPolicy(SCANNER_CSRF_MAX_AGE_S);
     return (request, { id }) =>
-      withAuth(request, policy, async (session, body) => {
+      withAuth(request, policy, async (body) => {
         const door = await load(id);
         return door
-          ? answer(door, { body, request, session })
+          ? answer(door, { body, request, session: requireRequestSession() })
           : jsonResponse({ status: "not_found" }, 404);
       });
   };

@@ -35,10 +35,11 @@ import {
 import type { FormParams } from "#shared/forms/data.ts";
 import type { ParamsRoute, ResponseHandler } from "#shared/response/steps.ts";
 import { fillRoutePattern } from "#shared/route-pattern.ts";
+import { requireRequestSession } from "#shared/session/context.ts";
 import { verifyIdentifier } from "#shared/validation/confirmation.ts";
 
-/** Form guard: require auth + CSRF, call handler with session and form */
-export type FormGuard<TSession> = Guard<[TSession, FormParams]>;
+/** Form guard: require auth + CSRF, call handler with form */
+export type FormGuard = Guard<[FormParams]>;
 
 /** The configured label, calling a getter at request time so module scope
  * never needs the message catalog. */
@@ -136,7 +137,7 @@ export const verifiedDelete =
  * declaration at the handler's own path. */
 export type AuthOption<TSession> = {
   requireSession: SessionGuard<TSession>;
-  withForm: FormGuard<TSession>;
+  withForm: FormGuard;
 };
 
 /** Configuration for creating confirmed-action GET/POST handler pair */
@@ -226,7 +227,7 @@ export const resolveAuth = <TSession>(
   const route = adminDestinationAt(pattern);
   return {
     requireSession: pageGuardFor(route) as SessionGuard<TSession>,
-    withForm: formGuard(formPolicyFor(route)) as FormGuard<TSession>,
+    withForm: formGuard(formPolicyFor(route)),
   };
 };
 
@@ -326,27 +327,38 @@ export const createConfirmedHandlers = <T, TSession = AuthSession>(
   };
 
   const post = (request: Request, id: number): Promise<Response> =>
-    withForm(request, (session, form) =>
-      withModel(id, session, !config.guardInTx, async (result, partGuard) => {
-        const refusal = await preGuardRedirect(result, id, session, partGuard);
-        if (refusal) return refusal;
+    withForm(request, (form) => {
+      const session = requireRequestSession() as TSession;
+      return withModel(
+        id,
+        session,
+        !config.guardInTx,
+        async (result, partGuard) => {
+          const refusal = await preGuardRedirect(
+            result,
+            id,
+            session,
+            partGuard,
+          );
+          if (refusal) return refusal;
 
-        const expected = await config.identifier(result);
-        const error = verifyOrRedirect(
-          form,
-          expected,
-          confirmPath(id),
-          confirmLabel(config.identifierLabel),
-          actionLabel,
-        );
-        if (error) return error;
+          const expected = await config.identifier(result);
+          const error = verifyOrRedirect(
+            form,
+            expected,
+            confirmPath(id),
+            confirmLabel(config.identifierLabel),
+            actionLabel,
+          );
+          if (error) return error;
 
-        return (
-          (await config.onConfirm(result, id, session, form)) ??
-          redirect(resolveRedirect(result, id), config.successMessage, true)
-        );
-      }),
-    );
+          return (
+            (await config.onConfirm(result, id, session, form)) ??
+            redirect(resolveRedirect(result, id), config.successMessage, true)
+          );
+        },
+      );
+    });
 
   return { get, post };
 };

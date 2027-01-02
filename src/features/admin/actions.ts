@@ -159,7 +159,7 @@ export const createActionHandler = <TResult = void>(
     // example the __Host- prefix) is resolved at request time, not module
     // load time.
     const successOpts = config.cookie ? { cookie: config.cookie() } : undefined;
-    return withAuth(request, policy, async (_session, body) => {
+    return withAuth(request, policy, async (body) => {
       const form = body as FormParams;
       // The success redirect depends only on the form, never on what execute
       // did. Resolve it once and reuse it on both the error and success paths.

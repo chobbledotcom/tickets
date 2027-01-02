@@ -150,7 +150,7 @@ const handleAnswerRecalculateGet = answerCrud.entity(
 /** Handle POST /admin/questions/:id/answers/:answerId/recalculate */
 const handleAnswerRecalculatePost = answerCrud.entity(
   formGuard(formPolicyFor(recalculateDestination)),
-)(({ child: answer, parent: question }, _session, form, _request, params) =>
+)(({ child: answer, parent: question }, form, _request, params) =>
   runRecalculatePost({
     fields: ANSWER_AGGREGATE_FIELDS,
     form,

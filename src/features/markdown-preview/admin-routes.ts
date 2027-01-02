@@ -21,7 +21,7 @@ export const adminHandlers = defineAdminRoutes({
       post:
         ({ formGuard }) =>
         (request) =>
-          formGuard(request, async (_session, form) => {
+          formGuard(request, async (form) => {
             const content = form.getString("content");
             if (content.length > MAX_TEXTAREA_LENGTH) {
               return htmlResponse("Content too long", 413);
