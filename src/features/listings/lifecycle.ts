@@ -78,7 +78,7 @@ const listingToggleRoutes = (opts: {
         : undefined;
     },
     path: `/admin/listing/:id/${opts.action}`,
-    render: (row, _session, error) => opts.renderPage(row, error),
+    render: (row, error) => opts.renderPage(row, error),
     successMessage: `Listing ${opts.action}d`,
     successRedirect: (_, id) => `/admin/listing/${id}`,
   });

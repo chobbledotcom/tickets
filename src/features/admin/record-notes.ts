@@ -24,7 +24,6 @@ import {
   adminNoteNewPage,
   NotesSection,
 } from "#features/attendees/notes.tsx";
-import type { AuthSession } from "#features/auth/index.ts";
 import { createEntityHandler } from "#features/http/entity.ts";
 import {
   htmlResponse,
@@ -167,7 +166,7 @@ export const recordNoteFeature = <Record extends { id: number }>(
   config: RecordNoteRoutesConfig<Record>,
 ): RecordNoteFeature<Record> => {
   const { entityKind, loadRecord, nameOf, noteBasePath, route } = config;
-  const { requireSession, withForm } = resolveAuth<AuthSession>(
+  const { requireSession, withForm } = resolveAuth(
     undefined,
     config.notePattern,
   );
@@ -238,7 +237,7 @@ export const recordNoteFeature = <Record extends { id: number }>(
   );
   const deletePattern = `${config.notePattern}/:noteId/delete`;
   const deleteAudience = adminDestinationAt(deletePattern).audience;
-  const deleteAuth = resolveAuth<AuthSession>(undefined, deletePattern);
+  const deleteAuth = resolveAuth(undefined, deletePattern);
   const noteGetHandler = noteEntityHandler(deleteAuth.requireSession);
 
   const deleteGet: RecordNoteHandlers["deleteGet"] = (request, id, noteId) =>

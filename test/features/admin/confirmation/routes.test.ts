@@ -13,6 +13,7 @@ import {
   createConfirmedHandlers,
   createVerifiedFormRoute,
 } from "#features/admin/confirmation.ts";
+import type { AuthSession } from "#features/auth/index.ts";
 import { setFlashContext } from "#shared/flash/context.ts";
 import { FormParams } from "#shared/forms/data.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
@@ -92,7 +93,7 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
       // An owner-only declared write: the default shorthand resolves to its
       // audience, so an owner session gets through and a manager is refused.
       path: "/admin/holidays/:id/delete",
-      render: (_model, _session, error) =>
+      render: (_model, error) =>
         Promise.resolve(`page${error ? `:${error}` : ""}`),
       successMessage: "deleted",
       successRedirect: "/admin/test",
@@ -148,7 +149,7 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
         setFlashContext({ error: "" });
         return build({
           guardError: () => Promise.resolve("guard"),
-          render: (_model, _session, error) =>
+          render: (_model, error) =>
             Promise.resolve(
               `page<${
                 error === undefined ? "none" : error === "" ? "empty" : error
@@ -384,18 +385,15 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
 
     it("uses the guard pair an explicit auth option names", async () => {
       const calls: string[] = [];
-      const handlers = createConfirmedHandlers<
-        { label: string },
-        { who: string }
-      >({
+      const handlers = createConfirmedHandlers<{ label: string }>({
         auth: {
           requireSession: async (request, handler) => {
             calls.push(`session:${request.url}`);
-            return handler({ who: "session" });
+            return handler({} as AuthSession);
           },
           withForm: async (request, handler) => {
             calls.push(`form:${request.url}`);
-            return handler({ who: "form" }, new FormParams({}));
+            return handler({} as AuthSession, new FormParams({}));
           },
         },
         entityPart: () => ({ reads: [], rows: () => ({ label: "Beta" }) }),

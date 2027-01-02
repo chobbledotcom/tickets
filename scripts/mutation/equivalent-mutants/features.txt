@@ -157,7 +157,7 @@ src/features/app/routes.ts::routeMainApp~13u1mql  ??→|| audited:19sdc1u # The 
 
 # Restriction-refusals branch (restriction-refusals): mutants whose observable
 # behavior no reachable caller or input can separate from the original.
-src/features/admin/confirmation.ts::createConfirmedHandlers.post~0ilb5xo  ?? → || audited:173cb9j # onConfirm answers Promise<void> or Promise<Response|undefined>; a Response is never falsy, so the fallthrough runs only for nullish values and both operators redirect the same way
+src/features/admin/confirmation.ts::createConfirmedHandlers.post~0ac6zsc  ?? → || audited:0afn4t9 # onConfirm answers Promise<void> or Promise<Response|undefined>; a Response is never falsy, so the fallthrough runs only for nullish values and both operators redirect the same way
 src/features/statuses/admin-routes.ts::pages.deleteInput~1wh7t1g ??→||  audited:0tuvwzj   # getOptionalInt answers a non-negative integer or null; the only falsy-but-non-null value is 0, and a posted target of 0 misses the two-row target read exactly like an absent one, so both spellings refuse with status_in_use
 src/shared/db/groups/membership.ts::oneMembershipErrorTx.ownQuantity~00fsoji  ?? → || audited:1lqbo05 # groupStatesTx coalesces stored member quantities to one, so the default only runs for a fresh join; a stored quantity is never 0, so the || side cannot fire on a present value
 src/shared/packages/membership.ts::packageMemberQuantityBroken.quantity~1p9t5cr  ?? → || audited:1agvoyd # the judge runs before any message builds, so the pick count is either undefined (both operators give one) or at least one (both give the count)

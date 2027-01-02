@@ -361,8 +361,8 @@ const userRecord = defineRecord<RecordShapeOf<DisplayUser, DisplayUser>>()({
 /** The user page routes, bound from the user record's declaration. */
 const pages = recordPages(userRecord, {
   deleteOnNotFound: () => usersErrorResponse(t("error.user_not_found"), 404),
-  deletePreValidate: (id, session) =>
-    id === session.userId
+  deletePreValidate: (id) =>
+    id === requireRequestSession().userId
       ? usersErrorResponse(t("error.cannot_delete_self"), 400)
       : null,
   deleteSuccessMessage: t("success.user_deleted"),
