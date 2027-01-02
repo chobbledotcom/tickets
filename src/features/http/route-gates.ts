@@ -14,7 +14,6 @@ import {
 } from "#features/admin/route-tables.ts";
 import {
   type AuthPolicy,
-  type AuthSession,
   authPage,
   authResponsePage,
   formGuard,
