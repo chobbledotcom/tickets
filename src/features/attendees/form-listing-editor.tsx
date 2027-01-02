@@ -2,6 +2,7 @@ import {
   bookingSnapshot,
   reviewForDisplay,
 } from "#db/attendees/booking-review.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
 import { toMajorUnits } from "#shared/currency/index.ts";
@@ -301,7 +302,7 @@ const RunningTotal = ({ data }: AttendeeFormProps): JSX.Element | null =>
     <p
       class="attendee-total"
       data-attendee-total
-      data-currency={data.currency}
+      data-currency={settingsRead.currency}
       data-tax-policy={JSON.stringify(data.taxPolicy)}
       hidden
     >

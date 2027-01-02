@@ -402,7 +402,6 @@ export const buildTemplateDataPart = ({
             order.depositPaid,
           )
         : null,
-      currency: settingsRead.currency,
       hasDailyListings: parsed.lines.some(
         (l) => l.listing?.listingType === "daily",
       ),
