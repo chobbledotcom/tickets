@@ -16,7 +16,7 @@ import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import { type CappedText, withinCaps } from "#shared/forms/text-cap.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { markdownSource } from "#shared/markdown/source.ts";
-import { parseApiBody } from "#shared/rest/crud-parsers.ts";
+import { parseApiBody } from "#shared/rest/api-body-fields.ts";
 import { recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { customResourceRoutes } from "#shared/rest/resource-feature.ts";
 import type { Result } from "#shared/result.ts";

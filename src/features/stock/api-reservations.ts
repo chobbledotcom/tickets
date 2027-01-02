@@ -12,11 +12,8 @@ import { jsonResponse } from "#features/http/response.ts";
 import { t } from "#i18n";
 import { type CamelCased, camelCaseKeys } from "#shared/column-names.ts";
 import { readApiParams, requiredSingle } from "#shared/param-faults.ts";
-import {
-  answerParsed,
-  apiBodyRoute,
-  parseApiBody,
-} from "#shared/rest/crud-parsers.ts";
+import { parseApiBody } from "#shared/rest/api-body-fields.ts";
+import { answerParsed, apiBodyRoute } from "#shared/rest/crud-parsers.ts";
 import { recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { featureOffResponse } from "#shared/rest/resource-feature.ts";
 import { reservationApi } from "#shared/stock/reservation-wire.ts";

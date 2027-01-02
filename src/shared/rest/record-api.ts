@@ -22,6 +22,7 @@ import { withoutKeys } from "#shared/fp/records.ts";
 import type { Refusal } from "#shared/param-faults.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { type AsyncResult, okResult, type Result } from "#shared/result.ts";
+import { parseApiBody } from "./api-body-fields.ts";
 import type {
   CrudApiHandlers,
   CrudChildHandlers,
@@ -33,7 +34,7 @@ import type {
   WriteBody,
   WriteMapper,
 } from "./crud-api-types.ts";
-import { answerParsed, parseApiBody, withApiEntity } from "./crud-parsers.ts";
+import { answerParsed, withApiEntity } from "./crud-parsers.ts";
 import {
   type AdminRecord,
   type FullRowOf,

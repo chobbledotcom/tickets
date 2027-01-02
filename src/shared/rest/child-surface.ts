@@ -23,6 +23,7 @@ import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { type Refusal, refusalText } from "#shared/param-faults.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { okResult, type Result } from "#shared/result.ts";
+import { parseApiBody } from "./api-body-fields.ts";
 import type {
   CrudChildHandlers,
   ParentRowResponder,
@@ -30,7 +31,6 @@ import type {
 } from "./crud-api-types.ts";
 import {
   answerParsed,
-  parseApiBody,
   type RowBodyHandler,
   withApiEntity,
 } from "./crud-parsers.ts";
