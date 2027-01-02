@@ -8,7 +8,12 @@ import {
   ReviewItemRefsRow,
 } from "#shared/admin-api/item-links.ts";
 import type { ItemLinkTarget } from "#shared/item-links/target.ts";
-import { apiBodyPair, sameViews } from "#shared/rest/api-body-fields.ts";
+import {
+  type ApiBody,
+  apiBodyPair,
+  sameViews,
+} from "#shared/rest/api-body-fields.ts";
+import type { WriteBody } from "#shared/rest/crud-api-types.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import {
@@ -62,15 +67,16 @@ const reviewBodies = apiBodyPair(
 export const CreateReviewBodySchema = reviewBodies.create;
 export const UpdateReviewBodySchema = reviewBodies.update;
 
-export type CreateReviewBody = v.InferOutput<typeof CreateReviewBodySchema>;
-export type UpdateReviewBody = v.InferOutput<typeof UpdateReviewBodySchema>;
+export type CreateReviewBody = ApiBody<typeof CreateReviewBodySchema>;
+export type ParsedCreateReviewBody = WriteBody<typeof CreateReviewBodySchema>;
+export type ParsedUpdateReviewBody = WriteBody<typeof UpdateReviewBodySchema>;
 
 /** Build the create input from one validated wire body and its link targets. */
 export const createReviewInput = (
-  body: CreateReviewBody,
+  body: ParsedCreateReviewBody,
   items: readonly ItemLinkTarget[],
 ): ReviewInput => ({
-  date: parseDateStringOrThrow(body.date, "date"),
+  date: body.date,
   items,
   name: body.name,
   rating: body.rating ?? null,
@@ -81,11 +87,11 @@ export const createReviewInput = (
 /** Build the update input from one validated wire body and its stored row. An
  *  absent field keeps the stored value, including links when items is null. */
 export const updateReviewInput = (
-  body: UpdateReviewBody,
+  body: ParsedUpdateReviewBody,
   existing: Review,
   items: readonly ItemLinkTarget[] | null,
 ): ReviewInput => ({
-  date: parseDateStringOrThrow(body.date ?? existing.date, "date"),
+  date: body.date ?? parseDateStringOrThrow(existing.date, "date"),
   items,
   name: body.name ?? existing.name,
   rating: body.rating === undefined ? existing.rating : body.rating,

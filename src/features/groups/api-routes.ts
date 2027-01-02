@@ -17,7 +17,10 @@ import {
   closedFieldsFor,
   withoutHiddenKeys,
 } from "#shared/records/write-access.ts";
-import type { RecordHydration } from "#shared/rest/crud-api-types.ts";
+import type {
+  RecordHydration,
+  WriteBody,
+} from "#shared/rest/crud-api-types.ts";
 import { sluggedBodyMappers } from "#shared/rest/field-reads.ts";
 import {
   apiClosedFields,
@@ -26,11 +29,7 @@ import {
 import { recordApi } from "#shared/rest/record-api.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { Group, GroupListing } from "#types";
-import type {
-  CreateGroupBody,
-  PackageMemberBody,
-  UpdateGroupBody,
-} from "./api-schema.ts";
+import type { PackageMemberBody } from "./api-schema.ts";
 import {
   GROUP_FIELDS,
   GROUP_WRITE_KEYS,
@@ -115,7 +114,9 @@ export const apiHandlers = recordApi(groupRecord, {
     generateUniqueGroupSlug,
     async (
       values,
-      body: CreateGroupBody | UpdateGroupBody,
+      body:
+        | WriteBody<typeof groupRecord.api.createBodySchema>
+        | WriteBody<typeof groupRecord.api.updateBodySchema>,
       existing: Group | null,
     ): Promise<Result<GroupInput, Refusal>> => {
       if (body.category_ids !== undefined) {

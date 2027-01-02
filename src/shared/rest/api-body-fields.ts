@@ -7,7 +7,11 @@
 import { mapValues } from "@std/collections/map-values";
 import * as v from "valibot";
 import { normalizedSlugSchema } from "#shared/slug.ts";
-import { parseDateString } from "#shared/validation/date-string.ts";
+import {
+  type DateString,
+  parseDateString,
+  parseDateStringOrThrow,
+} from "#shared/validation/date-string.ts";
 import { positiveIntegerSchema } from "#shared/validation/number.ts";
 import {
   cleanedTextSchema,
@@ -29,7 +33,7 @@ export type BodyField = {
 export type FieldMessage = v.ErrorMessage<v.BaseIssue<unknown>>;
 
 /** The wire body one schema accepts: the type a caller sends. */
-export type ApiBody<Schema extends v.GenericSchema> = v.InferOutput<Schema>;
+export type ApiBody<Schema extends v.GenericSchema> = v.InferInput<Schema>;
 
 /** One field's message: the required message when the key is absent, and the
  *  refused message otherwise. */
@@ -78,22 +82,29 @@ export const idListField = (
 /** Text without the white space around it. */
 export const trimText = (text: string): string => text.trim();
 
-/** One required text field's two views. A create stores the text that its
- *  clean gives, then requires text. An empty result answers `emptyMessage`,
- *  which defaults to the required message. An update leaves emptiness to
- *  the mapper. */
+/** One required text field's two views. Both create and update run `clean` and
+ *  reject empty text. When `emptyMessage` is the default `"<field> is required"`,
+ *  updates answer `"<field> cannot be empty"` so partial-update errors match
+ *  the form and API contract. */
 export const textField = (
   field: string,
   requiredMessage = `${field} is required`,
   clean: (text: string) => string = trimText,
   emptyMessage = requiredMessage,
+  updateEmptyMessage = emptyMessage === `${field} is required`
+    ? `${field} cannot be empty`
+    : emptyMessage,
 ): FieldPair<v.GenericSchema<string>> => ({
   create: cleanedTextSchema(
     fieldTypeMessage(field, "string", requiredMessage),
     clean,
     emptyMessage,
   ),
-  update: v.string(`${field} must be a string`),
+  update: cleanedTextSchema(
+    `${field} must be a string`,
+    clean,
+    updateEmptyMessage,
+  ),
 });
 
 /** A required text field where any value that is not text answers the caller's
@@ -105,10 +116,16 @@ export const nonEmptyTextField = (
 
 const isRealDate = (value: string): boolean => parseDateString(value) !== null;
 
-/** A blank date counts as missing on create and invalid on update. */
+const brandDate = (field: string) =>
+  v.transform(
+    (value: string): DateString => parseDateStringOrThrow(value, field),
+  );
+
+/** A real calendar date (`YYYY-MM-DD`), trimmed, validated, and branded as
+ *  `DateString` on both create and update. */
 export const dateField = (
   field: string,
-): FieldPair<v.GenericSchema<string>> => {
+): FieldPair<v.GenericSchema<string, DateString>> => {
   const invalid = `${field} has an invalid value`;
   const day = v.check(isRealDate, invalid);
   return {
@@ -117,10 +134,19 @@ export const dateField = (
       v.trim(),
       v.nonEmpty(`${field} is required`),
       day,
+      brandDate(field),
     ),
-    update: v.pipe(v.string(invalid), v.trim(), day),
+    update: v.pipe(v.string(invalid), v.trim(), day, brandDate(field)),
   };
 };
+
+/** A required normalized URL slug for resources whose create body supplies one. */
+export const slugField = (): FieldPair<v.GenericSchema<string>> => ({
+  create: normalizedSlugSchema(
+    fieldTypeMessage("slug", "string", "Slug is required"),
+  ),
+  update: normalizedSlugSchema("slug must be a string"),
+});
 
 /** A required picklist. The create view answers "is required" for a missing
  *  value, and the rule's own message for any other refusal. The update view

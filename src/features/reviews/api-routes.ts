@@ -34,8 +34,8 @@ import { apiFailureResponse } from "#shared/rest/record-failure.ts";
 import { featureOffMessage } from "#shared/rest/resource-feature.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {
-  type CreateReviewBody,
   createReviewInput,
+  type ParsedCreateReviewBody,
   reviewListExtras,
   updateReviewInput,
 } from "./api-schema.ts";
@@ -118,7 +118,7 @@ const withExternalLink = (
 };
 
 const inputForCreate = (
-  body: CreateReviewBody,
+  body: ParsedCreateReviewBody,
   _existing: null,
 ): Result<ReviewInput, Refusal> => {
   const input = createReviewInput(body, targetsOf(body.items));

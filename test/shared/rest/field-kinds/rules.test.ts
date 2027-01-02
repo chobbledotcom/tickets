@@ -199,7 +199,11 @@ describe("FIELD_KINDS rules", () => {
         "box_name has an invalid value",
         "box_name has an invalid value",
       ],
-      name: ["box_name is required", "box_name is required", "  "],
+      name: [
+        "box_name is required",
+        "box_name is required",
+        "box_name cannot be empty",
+      ],
       optionalCount: [
         undefined,
         "box_name has an invalid value",
@@ -245,7 +249,11 @@ describe("FIELD_KINDS rules", () => {
         "box_name has an invalid value",
         "box_name has an invalid value",
       ],
-      sealedText: ["box_name is required", "box_name is required", ""],
+      sealedText: [
+        "box_name is required",
+        "box_name is required",
+        "box_name cannot be empty",
+      ],
       select: [
         undefined,
         "box_name has an invalid value",

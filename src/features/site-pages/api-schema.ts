@@ -11,14 +11,12 @@ import { SITE_PAGE_FIELDS } from "#shared/records/content-fields.ts";
 import {
   apiBodyPair,
   fieldViews,
-  issueMessage,
-  UPDATE_SLUG_FIELD,
+  slugField,
 } from "#shared/rest/api-body-fields.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import type { StringAccessorName } from "#shared/settings/registry.ts";
 import { choiceValues } from "#shared/settings/values.ts";
-import { normalizedSlugSchema } from "#shared/slug.ts";
 import { positiveIntegerSchema } from "#shared/validation/number.ts";
 
 /** The fixed pages: not site_pages rows, but the public pages whose settings
@@ -105,12 +103,7 @@ const fixedPageRoutes = (putBodyFor: (page: FixedPage) => v.GenericSchema) =>
 
 const sitePageFields = {
   ...apiFieldsOf(SITE_PAGE_FIELDS),
-  slug: {
-    create: normalizedSlugSchema(
-      issueMessage("Slug is required", "slug must be a string"),
-    ),
-    update: UPDATE_SLUG_FIELD.slug,
-  },
+  slug: slugField(),
 };
 const parentFieldSchema = v.nullable(
   positiveIntegerSchema("parent must be a page id or null"),

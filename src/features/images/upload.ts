@@ -11,7 +11,7 @@ import type { FormParams } from "#shared/forms/data.ts";
 import type { ItemLinkTarget } from "#shared/item-links/target.ts";
 import { apiFaultText, paramFault } from "#shared/param-faults.ts";
 import type { ResponseHandler } from "#shared/response/steps.ts";
-import type { ApiBody } from "#shared/rest/api-body-fields.ts";
+import type { WriteBody } from "#shared/rest/crud-api-types.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { Image } from "#types";
 import type { CreateImageBodySchema } from "./api-schema.ts";
@@ -38,7 +38,7 @@ const base64Bytes = (text: string): Result<Uint8Array> => {
 };
 
 export const imageUploadFromJson = (
-  body: ApiBody<typeof CreateImageBodySchema>,
+  body: WriteBody<typeof CreateImageBodySchema>,
 ): Result<{ metadata: ImageMetadata; file: ImageFile }> => {
   const metadata = imageMetadata(body.name, body.alt_text ?? "");
   if (!metadata.ok) return metadata;
