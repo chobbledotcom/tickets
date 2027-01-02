@@ -229,3 +229,8 @@ Apply the [model verification standard](model-verification.md) to each changed c
     the log and show the user an error. Before you add a receipt, retry loop
     or repair path, name the harm that a manual retry cannot prevent.
     A duplicate charge qualifies. A rare lost reply alone does not.
+55. **Keep a sentence out of a result.** Does a parser return a hand-written
+    sentence in `errorResult`, `refuse`, or `{ ok: false, error }`, or does a
+    template print a raw `error` or `message` inside `ErrorAlert` or
+    `ErrorNote`? Return a `paramFault`, a closed `refuse` code, or a `t(...)`
+    message instead, and word the error before display.

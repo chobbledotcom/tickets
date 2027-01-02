@@ -1,5 +1,7 @@
 {
   "error.field_invalid": "{label} is invalid.",
+  "error.field_required": "{field} is required",
+  "error.invalid_item_link": "Invalid item link target",
   "error.csrf_invalid": "Invalid or expired form. Please try again.",
   "error.name_required": "Name is required",
   "fields.validation.price_min": "Price must be 0 or greater",

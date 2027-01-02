@@ -106,7 +106,15 @@ export const bunnyHostingProvider: HostingProviderApi = {
       ["BUNNY_SCRIPT_ID", String(scriptId)],
     ]);
     if (!secretResult.ok) {
-      return errorResult(`Failed to set secrets: ${secretResult.error}`);
+      return errorResult(
+        apiFaultText(
+          paramFault(
+            "secrets",
+            "",
+            `Failed to set secrets: ${secretResult.error}`,
+          ),
+        ),
+      );
     }
     return okResult({ defaultHostname, hostingId: String(scriptId) });
   },

@@ -2,6 +2,7 @@
 /** Read the link checkboxes one form submitted. Any value that names no known
  *  kind or no whole positive id is refused. */
 
+import { t } from "#i18n";
 import type { FormParams } from "#shared/forms/data.ts";
 import {
   errorResult,
@@ -27,5 +28,5 @@ export const parseItemLinkTargets = (
     const id = parts.length === 2 ? parsePositiveInt(itemId) : null;
     return isItemLinkType(itemType) && id !== null
       ? okResult(itemLinkTargets.of(itemType)(id))
-      : errorResult("Invalid item link target");
+      : errorResult(t("error.invalid_item_link"));
   })(form.getAll(field));

@@ -193,7 +193,11 @@ const validateTicketFieldValue = (
   key: TicketFieldKey,
 ): Result<readonly [ContactInfoKey, string]> => {
   const value = read(key).trim();
-  if (!value) return errorResult(`${t(`fields.ticket.${key}`)} is required`);
+  if (!value) {
+    return errorResult(
+      t("error.field_required", { field: t(`fields.ticket.${key}`) }),
+    );
+  }
   const error = TICKET_FIELD_SPECS[key].validate(value);
   return error ? errorResult(error) : okResult([key, value]);
 };

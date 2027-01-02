@@ -14,6 +14,7 @@ import type {
   QuestionWithAnswers,
   TextAnswer,
 } from "#db/question-types.ts";
+import { t } from "#i18n";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import {
   errorResult,
@@ -76,7 +77,9 @@ const parseFreeTextAnswer: AnswerParser = (form, question, optional) => {
   // public input mirrors this with a maxlength. Optional means a blank answer
   // can be omitted. It never makes supplied invalid text acceptable.
   if (text.length > MAX_TEXTAREA_LENGTH) {
-    return errorResult(`Answer is too long: ${question.text}`);
+    return errorResult(
+      t("questions.line_answer.too_long", { name: question.text }),
+    );
   }
   if (text) {
     return okResult({
@@ -86,7 +89,7 @@ const parseFreeTextAnswer: AnswerParser = (form, question, optional) => {
   }
   return optional
     ? okResult(null)
-    : errorResult(`Please answer: ${question.text}`);
+    : errorResult(t("questions.line_answer.missing", { name: question.text }));
 };
 
 const parseChoiceAnswer: AnswerParser = (form, question, optional) => {
@@ -100,9 +103,14 @@ const parseChoiceAnswer: AnswerParser = (form, question, optional) => {
   // A choice question with no active answers has nothing selectable (it is
   // hidden on the form), so it cannot block the booking.
   if (!question.answers.some((a) => a.active)) return okResult(null);
-  const lead =
-    answer.status === "missing" ? "Please answer" : "Invalid answer for";
-  return errorResult(`${lead}: ${question.text}`);
+  return errorResult(
+    t(
+      answer.status === "missing"
+        ? "questions.line_answer.missing"
+        : "questions.answer.invalid",
+      { name: question.text },
+    ),
+  );
 };
 
 const parseQuestionAnswer: AnswerParser = (form, question, optional) =>
