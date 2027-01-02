@@ -122,7 +122,7 @@ describeWithEnv("the record page routes", { db: true }, () => {
     const calls: [number, string][] = [];
     const pages = pagesFor(
       {
-        renderEditError: (id, _session, _form, error) => {
+        renderEditError: (id, _form, error) => {
           calls.push([id, error]);
           return Promise.resolve(new Response("panel", { status: 400 }));
         },

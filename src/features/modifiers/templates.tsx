@@ -4,7 +4,7 @@ import {
   EmbeddedAccountStatementSection,
 } from "#features/ledger/statement.tsx";
 import { t } from "#i18n";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { editPanel } from "#templates/admin/admin-page.tsx";
 import { RunningTotalsSection } from "#templates/admin/aggregate-owners.tsx";
@@ -13,12 +13,12 @@ import { MoneyAdjustSection } from "#templates/admin/money-adjust-section.tsx";
 import {
   catalogParagraph,
   defineRecordPages,
-  editNameColumn,
+  destinationNameColumn,
   groupedRecordFields,
 } from "#templates/admin/resource-pages.tsx";
 import { adminSaveFormComponent } from "#templates/components/admin-form.tsx";
 import { fieldsToBoxes } from "#templates/fields/record-fields.ts";
-import type { AdminLevel, Modifier } from "#types";
+import type { Modifier } from "#types";
 import {
   type AnswerLinks,
   AnswerLinksForm,
@@ -133,7 +133,7 @@ const ModifierFieldsForm = adminSaveFormComponent<
 /* jscpd:ignore-start -- declarative modifier table columns, not code */
 const modifierColumns: readonly TableColumn<Modifier>[] = [
   // Every role that reaches the list can open the edit page.
-  editNameColumn("modifierEdit"),
+  destinationNameColumn("modifierEdit"),
   {
     cell: ruleSummary,
     header: () => t("modifiers.rule_column"),
@@ -169,7 +169,6 @@ export const modifierPages = defineRecordPages(modifierRecord, {
 });
 
 export const ModifierEditPanel = ({
-  adminLevel,
   answerLinks,
   error,
   ledger,
@@ -177,7 +176,6 @@ export const ModifierEditPanel = ({
   modifier,
   values,
 }: ModifierValuesProps & {
-  adminLevel: AdminLevel;
   answerLinks: AnswerLinks | null;
   error?: string;
   ledger?: AccountLedgerData;
@@ -191,7 +189,6 @@ export const ModifierEditPanel = ({
         {...submittedValues(values)}
       />
       <MoneyAdjustSection
-        adminLevel={adminLevel}
         currentValue={modifier.totalRevenue}
         destination="modifierRevenue"
         id={modifier.id}

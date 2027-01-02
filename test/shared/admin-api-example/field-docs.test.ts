@@ -20,7 +20,7 @@ import {
   specFieldDocs,
 } from "#shared/admin-api-example/field-docs.ts";
 import { columnName } from "#shared/column-names.ts";
-import { VALID_DAY_NAMES } from "#shared/day-names.ts";
+import { VALID_DAY_NAMES } from "#shared/dates/day-names.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
 import { MAX_DURATION_DAYS } from "#types";
 import { ADMIN_API_ENDPOINTS, documented } from "./helpers.ts";
@@ -351,7 +351,7 @@ describe("documented request fields", () => {
 
     expect(rowOf(update, "parent").value).toEqual({
       form: "or_null",
-      of: { form: "number" },
+      of: { form: "whole_number", min: 1 },
     });
     expect(keysOf(rowsOf("POST", "/api/admin/site-pages"))).not.toContain(
       "parent",
@@ -458,6 +458,7 @@ describe("documented request fields", () => {
       schemaRows(
         v.object({
           days: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(7)),
+          weight: v.number(),
         }),
       ),
     ).toEqual([
@@ -466,6 +467,12 @@ describe("documented request fields", () => {
         key: "days",
         required: true,
         value: { form: "whole_number_range", max: 7, min: 1 },
+      },
+      {
+        defaultJson: null,
+        key: "weight",
+        required: true,
+        value: { form: "number" },
       },
     ]);
   });

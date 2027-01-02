@@ -1,0 +1,36 @@
+import { expect } from "@std/expect";
+import { it } from "@std/testing/bdd";
+import {
+  getSearchParam,
+  parseCookies,
+  parseRequest,
+} from "#features/http/url.ts";
+
+it("parses request cookies", () => {
+  const request = new Request("https://example.test", {
+    headers: { cookie: "first=one; second=two" },
+  });
+  expect(parseCookies(request)).toEqual(
+    new Map([
+      ["first", "one"],
+      ["second", "two"],
+    ]),
+  );
+});
+
+it("parses method, URL, and a normalized path", () => {
+  const request = new Request("https://example.test/scheduled///?page=2", {
+    method: "POST",
+  });
+  const parsed = parseRequest(request);
+  expect(parsed.method).toBe("POST");
+  expect(parsed.path).toBe("/scheduled");
+  expect(parsed.url.searchParams.get("page")).toBe("2");
+});
+
+it("returns a query value or an empty string", () => {
+  const request = new Request("https://example.test/?present=value&empty=");
+  expect(getSearchParam(request, "present")).toBe("value");
+  expect(getSearchParam(request, "empty")).toBe("");
+  expect(getSearchParam(request, "missing")).toBe("");
+});

@@ -6,19 +6,22 @@ import type * as v from "valibot";
 import type { ListingBooking } from "#db/attendee-types.ts";
 import { hasDuplicateBookingSlot } from "#db/attendees/booking-slot.ts";
 import { annotateOrderParents } from "#db/attendees/order-parents.ts";
-import { getListingsById } from "#db/listings/records.ts";
+import { readPage } from "#db/fill-together.ts";
+import { allListingsPart, getListingsById } from "#db/listings/records.ts";
 import type { AttendeeAnswerSet } from "#db/questions/attendee-answers/save.ts";
 import {
   attendeeStatuses,
+  attendeeStatusesPart,
   publicDefaultStatusOf,
 } from "#features/statuses/db.ts";
-import { countsPerDate } from "#shared/capacity-rules.ts";
-import type { CreateAdjustment } from "#shared/checkout-complete.ts";
+import { byId } from "#fp";
+import { countsPerDate } from "#shared/capacity/rules.ts";
+import type { CreateAdjustment } from "#shared/checkout/complete.ts";
 import {
   CONTACT_INFO_KEYS,
   type ContactInfoKey,
   contactInfoFrom,
-} from "#shared/contact-info.ts";
+} from "#shared/contact/info.ts";
 import { paramFault, type Refusal } from "#shared/param-faults.ts";
 import { parseApiBody } from "#shared/rest/crud-parsers.ts";
 import {
@@ -36,7 +39,11 @@ import {
 } from "#types";
 import { answerSlotOf } from "./answer-slots.ts";
 import { type AnswerFaultCode, withApiAnswers } from "./api-answers.ts";
-import { type ApiExternalLink, resolveExternalLink } from "./api-external.ts";
+import {
+  type ApiExternalLink,
+  externalSourceLinkPart,
+  resolveExternalSource,
+} from "./api-external.ts";
 import {
   type AttendeeLineInput,
   CreateAttendeeBodySchema,
@@ -167,58 +174,30 @@ const parseLine = (
   });
 };
 
-/** Resolve a status name against stored statuses. When absent, call `fallback`.
- *  Create takes the public default. Update keeps the stored status. */
-const resolveStatusId = async <Fallback extends number | null>(
-  name: string | undefined,
-  fallback: () => Fallback | Promise<Fallback>,
-): Promise<Result<number | Fallback, CreateRefusal>> => {
-  if (name === undefined) return okResult(await fallback());
-  const statuses = await attendeeStatuses.getAll();
+const findStatusId = (
+  name: string,
+  statuses: readonly { id: number; name: string }[],
+): Result<number, CreateRefusal> => {
   const status = statuses.find((candidate) => candidate.name === name);
   return status === undefined
     ? errorResult(paramFault("status", "", `Unknown status '${name}'`))
     : okResult(status.id);
 };
 
-/** Parse the attendee wire body, validate merged contact fields, and resolve
- *  its status before running `finish`. */
-export const withAttendeeHeader = async <
-  Input,
-  Output extends {
-    [K in ContactInfoKey]?: string | undefined;
-  } & { status?: string | undefined },
-  Fallback extends number | null,
-  T,
-  E = string,
->(
-  schema: v.GenericSchema<Input, Output>,
-  body: Record<string, unknown>,
-  fallbackContact: (key: ContactInfoKey) => string,
-  fallbackStatus: () => Fallback | Promise<Fallback>,
-  finish: (header: {
-    contact: ContactInfo;
-    data: Output;
-    statusId: number | Fallback;
-  }) => Promise<Result<T, E>>,
-): Promise<Result<T, Refusal | E>> => {
-  const wire = parseApiBody(schema, body, formatIndexedIssue);
-  if (!wire.ok) return wire;
-  const data = wire.value;
-  const contact = validateContact(
-    contactInfoFrom((key) => data[key] ?? fallbackContact(key)),
-  );
-  if (!contact.ok) return contact;
-  const statusId = await resolveStatusId(data.status, fallbackStatus);
-  if (!statusId.ok) return statusId;
-  return finish({ contact: contact.value, data, statusId: statusId.value });
-};
+/** Resolve a status name against stored statuses. When absent, call `fallback`.
+ *  Create takes the public default. Update keeps the stored status. */
+export const resolveStatusId = async <Fallback extends number | null>(
+  name: string | undefined,
+  fallback: () => Fallback | Promise<Fallback>,
+): Promise<Result<number | Fallback, CreateRefusal>> =>
+  name === undefined
+    ? okResult(await fallback())
+    : findStatusId(name, await attendeeStatuses.getAll());
 
-/** Validate parsed lines against stored listings and reject duplicate slots. */
-export const parseCheckedLines = async (
+const parseCheckedLinesFrom = (
   linesRaw: readonly AttendeeLineInput[],
-): Promise<Result<ApiLine[], CreateRefusal>> => {
-  const listingsById = await getListingsById();
+  listingsById: Map<number, ListingWithCount>,
+): Result<ApiLine[], CreateRefusal> => {
   const linesResult = parseEach((line: AttendeeLineInput, index) =>
     parseLine(line, listingsById, index),
   )(linesRaw);
@@ -233,25 +212,69 @@ export const parseCheckedLines = async (
     : linesResult;
 };
 
+type OptionalContactFields = { [K in ContactInfoKey]?: string | undefined };
+
+/** Parse the attendee wire body, validate merged contact fields, and run `finish`. */
+export const withHeaderContact = async <
+  Input,
+  Output extends OptionalContactFields,
+  T,
+  E = string,
+>(
+  schema: v.GenericSchema<Input, Output>,
+  body: Record<string, unknown>,
+  fallbackContact: (key: ContactInfoKey) => string,
+  finish: (header: {
+    contact: ContactInfo;
+    data: Output;
+  }) => Promise<Result<T, E>>,
+): Promise<Result<T, Refusal | E>> => {
+  const wire = parseApiBody(schema, body, formatIndexedIssue);
+  if (!wire.ok) return wire;
+  const data = wire.value;
+  const contact = validateContact(
+    contactInfoFrom((key) => data[key] ?? fallbackContact(key)),
+  );
+  if (!contact.ok) return contact;
+  return finish({ contact: contact.value, data });
+};
+
+/** Validate parsed lines against stored listings and reject duplicate slots. */
+export const parseCheckedLines = async (
+  linesRaw: readonly AttendeeLineInput[],
+): Promise<Result<ApiLine[], CreateRefusal>> =>
+  parseCheckedLinesFrom(linesRaw, await getListingsById());
+
 /** Parse and validate a create body. A body with invalid wire shape, an
  *  unknown listing, or an unknown status is refused before anything writes. */
 export const parseCreateBody = (
   body: Record<string, unknown>,
 ): Promise<Result<ParsedApiCreate, Refusal>> =>
-  withAttendeeHeader(
+  withHeaderContact(
     CreateAttendeeBodySchema,
     body,
     () => "",
-    async () => publicDefaultStatusOf(await attendeeStatuses.getAll()).id,
-    async ({ contact, data, statusId }) => {
+    async ({ contact, data }) => {
       const externalLinkRef =
         data.external_id !== undefined && data.external_source_id !== undefined
           ? { externalId: data.external_id, sourceId: data.external_source_id }
           : undefined;
-      const externalLink = await resolveExternalLink(externalLinkRef);
+      const { externalSource, listings, statuses } = await readPage({
+        externalSource: externalSourceLinkPart(externalLinkRef),
+        listings: allListingsPart(),
+        statuses: attendeeStatusesPart(),
+      });
+      const statusId =
+        data.status === undefined
+          ? okResult(publicDefaultStatusOf(statuses).id)
+          : findStatusId(data.status, statuses);
+      if (!statusId.ok) return statusId;
+      const externalLink = resolveExternalSource(
+        externalLinkRef,
+        externalSource,
+      );
       if (!externalLink.ok) return externalLink;
-
-      const linesResult = await parseCheckedLines(data.lines);
+      const linesResult = parseCheckedLinesFrom(data.lines, byId(listings));
       if (!linesResult.ok) return linesResult;
       const lines = linesResult.value;
       const bookings = await annotateOrderParents(
@@ -275,7 +298,7 @@ export const parseCreateBody = (
           lines,
           notifications: data.notifications ?? true,
           payments: data.payments ?? [],
-          statusId,
+          statusId: statusId.value,
           ticketToken: data.ticketToken,
         }),
       );

@@ -14,9 +14,9 @@ import {
 } from "#db/attendees/capacity/snapshot.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
-import { addDays } from "#shared/dates.ts";
+import { addDays } from "#shared/dates/index.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { todayInTz } from "#shared/timezone.ts";
+import { todayInTz } from "#shared/timezone/index.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 import { testDate } from "#test-utils/dates.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

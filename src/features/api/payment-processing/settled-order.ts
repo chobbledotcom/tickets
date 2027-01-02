@@ -14,11 +14,11 @@ import {
 } from "#db/checkout-bundles.ts";
 import { dropStagedCheckoutAnswers } from "#db/checkout-pending-answers.ts";
 import type { ValidatedSession } from "#features/api/webhook-types.ts";
+import { buildMetadata } from "#payment/helpers.ts";
+import { parsePriceProof, withPriceProof } from "#payment/signature.ts";
 import type { SessionRejection } from "#payment/validated-session.ts";
-import { buildMetadata } from "#shared/payment-helpers.ts";
-import { parsePriceProof, withPriceProof } from "#shared/payment-signature.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { isReceiptRecord, receiptRecord } from "#shared/session-metadata.ts";
+import { isReceiptRecord, receiptRecord } from "#shared/session/metadata.ts";
 import { readsAsBooking } from "./metadata.ts";
 
 /** Replace a settled session's order with its receipt: the sealed bundle of a

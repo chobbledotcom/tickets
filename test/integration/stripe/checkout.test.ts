@@ -2,8 +2,8 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { settings } from "#db/settings.ts";
-import type { CheckoutIntent } from "#shared/payments.ts";
-import { stripeApi } from "#shared/stripe.ts";
+import type { CheckoutIntent } from "#payment/index.ts";
+import { stripeApi } from "#shared/stripe/index.ts";
 import { checkoutIntent, checkoutItem } from "#test-utils/checkout-items.ts";
 import { testListing } from "#test-utils/factories.ts";
 import { withMocks } from "#test-utils/mocks.ts";
@@ -20,10 +20,7 @@ describeStripe("stripe", () => {
     intent: CheckoutIntent,
   ): Promise<void> => {
     await settings.update.stripe.secretKey("sk_test_mock");
-    const session = await stripeApi.createCheckoutSession(
-      intent,
-      "http://localhost:3000",
-    );
+    const session = await stripeApi.createCheckoutSession(intent);
     expect(session?.id).toMatch(/^cs_test_/u);
     expect(session?.url).toMatch(/^https:\/\/checkout\.stripe\.com\//u);
   };
@@ -83,7 +80,6 @@ describeStripe("stripe", () => {
           items: [checkoutItem({ name: "Listing A", slug: "listing-a" })],
           name: "Jane Doe",
         }),
-        "http://localhost:3000",
       );
       expect(result).toBeNull();
     });

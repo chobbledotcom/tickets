@@ -11,19 +11,22 @@ import {
   getRefundPaymentReferencesForAttendee,
   type TaggedRefundPaymentReference,
 } from "#db/payment-references.ts";
-import { withAuth } from "#features/auth.ts";
+import { withAuth } from "#features/auth/index.ts";
+import {
+  errorRedirect,
+  htmlResponse,
+  redirect,
+} from "#features/http/response.ts";
+import { formPolicyAt } from "#features/http/route-gates.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
 import { refundReferenceProblemMessage } from "#features/refunds/readiness-problem.ts";
 import {
   type RefreshPaymentResult,
   refreshClaimedPayment,
 } from "#features/refunds/refresh.ts";
-import { errorRedirect, htmlResponse, redirect } from "#features/response.ts";
-import { formPolicyAt } from "#features/route-gates.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
 import { t } from "#i18n";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { reportRefundNotRecorded } from "#shared/invariant-errors.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import type { Attendee } from "#types";
 import { attendeeActions } from "./route-helpers.ts";
 
@@ -61,11 +64,10 @@ const loadRefreshState = async (
   const ctx = await loadRefreshContext(attendeeId);
   if (!ctx) return htmlResponse("", 404);
   const { attendee, listingId } = ctx;
-  const privateKey = await requireRequestPrivateKey();
-  const referenceSet = await getRefundPaymentReferencesForAttendee(
-    { currentPaymentId: attendee.payment_id, id: attendee.id },
-    privateKey,
-  );
+  const referenceSet = await getRefundPaymentReferencesForAttendee({
+    currentPaymentId: attendee.payment_id,
+    id: attendee.id,
+  });
   if (referenceSet.kind !== "complete") {
     return redirect(
       `/admin/attendees/${attendeeId}`,
@@ -126,8 +128,7 @@ export const handleRefreshPayment: TypedRouteHandler<
   withAuth(
     request,
     formPolicyAt("/admin/attendees/:attendeeId/refresh-payment"),
-    async (_session, _form) => {
-      const form = _form as FormParams;
+    async (form) => {
       const state = await loadRefreshState(attendeeId, form);
       if (state instanceof Response) return state;
       const { attendee, listingId, references } = state;

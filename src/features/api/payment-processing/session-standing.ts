@@ -17,7 +17,7 @@ import {
 } from "#db/processed-payments.ts";
 import { sql, sqlList } from "#db/sql.ts";
 import type { StoredPaymentFailure } from "#payment/row-state.ts";
-import { flagOfKind } from "#shared/fp-bind.ts";
+import { flagOfKind } from "#shared/fp/bind.ts";
 import { isoBefore } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
 

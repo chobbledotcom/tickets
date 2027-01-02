@@ -3,13 +3,10 @@ import { describe, it } from "@std/testing/bdd";
 import { resolveEvidenceScenario } from "#scripts/specs/evidence/resolve.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
-  outlineFeature,
-  validFeature,
-} from "#test/scripts/specs/profile-fixture.ts";
-import {
   compileEvidenceFeature,
   PLAIN_EVIDENCE_SCENARIO,
 } from "./evidence-fixture.ts";
+import { outlineFeature, validFeature } from "./profile-fixture.ts";
 
 describe("Cucumber evidence stable scenario resolution", () => {
   it("resolves authored story rule case and steps for a plain Scenario", () => {

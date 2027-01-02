@@ -16,19 +16,19 @@ import { type Api, expectJson } from "#test/blackbox/api.ts";
 import { placeHold } from "#test/blackbox/stock/holds.ts";
 import { addBulkItem, attach, stockRoom } from "#test/blackbox/stock/items.ts";
 import { reserveForm } from "#test/blackbox/stock/reservations.ts";
-import {
-  type Booking,
-  cancel,
-  expectedClaim,
-  prepareBookings,
-  reserve,
-} from "#test/shared/db/stock/reservations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withDbFault } from "#test-utils/db-fault.ts";
 import {
   expectStepChanges,
   observedSteps,
 } from "#test-utils/observed-steps.ts";
+import {
+  type Booking,
+  cancel,
+  expectedClaim,
+  prepareBookings,
+  reserve,
+} from "./reservations.ts";
 
 /** Fail the final write only after the transaction has both reservations. */
 const failTransferWrite = async (send: () => Promise<unknown>) => {

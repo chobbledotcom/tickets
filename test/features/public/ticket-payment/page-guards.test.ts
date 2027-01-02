@@ -16,7 +16,7 @@ import {
   withActiveListings,
 } from "#features/public/page-listings.ts";
 import { map } from "#fp";
-import { addDays } from "#shared/dates.ts";
+import { addDays } from "#shared/dates/index.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 import { testDate } from "#test-utils/dates.ts";

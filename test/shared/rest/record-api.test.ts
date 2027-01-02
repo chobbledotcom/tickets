@@ -1,8 +1,8 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import type { Holiday, HolidayInput } from "#features/holidays/db.ts";
-import type { RouteHandlerFn } from "#features/router.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import type { RouteHandlerFn } from "#features/http/router.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import {
   defineRecord,
   type RecordShapeOf,
@@ -15,7 +15,7 @@ import { unused, widgetRoutes } from "#test-utils/record-api.ts";
 type HolidayShape = RecordShapeOf<Holiday, HolidayInput>;
 const holidayFields = {
   activityName: "Holiday",
-  getAll: () => Promise.resolve([] as Holiday[]),
+  allPart: () => ({ reads: [], rows: () => [] as Holiday[] }),
   list: "holidays",
   logName: (input: HolidayInput) => input.name,
   nameField: "name",

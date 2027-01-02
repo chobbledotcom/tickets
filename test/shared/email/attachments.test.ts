@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { type EmailMessage, sendEmail } from "#shared/email.ts";
+import { type EmailMessage, sendEmail } from "#shared/email/index.ts";
 import {
   minimalEmailMessage,
   sendWithProvider,

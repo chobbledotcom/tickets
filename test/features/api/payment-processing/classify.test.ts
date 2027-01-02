@@ -5,12 +5,12 @@ import {
   classifySession,
   classifySessionIntent,
 } from "#features/api/payment-processing/classify.ts";
-import type { SessionRejection } from "#payment/validated-session.ts";
-import { handleRequest } from "#routes";
 import type {
   SessionMetadata,
   ValidatedPaymentSession,
-} from "#shared/payments.ts";
+} from "#payment/index.ts";
+import type { SessionRejection } from "#payment/validated-session.ts";
+import { handleRequest } from "#routes";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -246,7 +246,7 @@ describeWithEnv("checking a checkout before it is used", { db: true }, () => {
 
   it("tells a buyer whose unreadable charge was refunded", async () => {
     await setupStripe();
-    const { stripeApi } = await import("#shared/stripe.ts");
+    const { stripeApi } = await import("#shared/stripe/index.ts");
     const { stub } = await import("@std/testing/mock");
     using _provider = await providerAnswers({
       metadata: signedMeta(

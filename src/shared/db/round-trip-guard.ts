@@ -29,7 +29,7 @@ import { batchWithRevision, executeWithRevision } from "#db/revision-writes.ts";
 import { isReadSql, sqlOf, writeSqlOf } from "#db/sql-text.ts";
 import { extractUpdateColumns } from "#db/update-columns.ts";
 import { once } from "#fp";
-import { invalidateCachesForWrite } from "#shared/cache-registry.ts";
+import { invalidateCachesForWrite } from "#shared/cache/registry.ts";
 import { getEnv } from "#shared/env.ts";
 import { proxyMembers } from "#shared/proxy-members.ts";
 import { requireValue } from "#shared/required-value.ts";

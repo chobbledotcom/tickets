@@ -4,12 +4,12 @@ import { requiredMapValue, sumByKey, sumOf } from "#fp";
 import {
   childCapacityPartsFor,
   combinedChildCapacityForParent,
-} from "#shared/capacity-fit.ts";
-import { hasDateLessCap } from "#shared/capacity-rules.ts";
+} from "#shared/capacity/fit.ts";
 import {
   PARENT_CHILD_GROUP_UNITS,
   sharedGroupRemaining,
-} from "#shared/group-capacity.ts";
+} from "#shared/capacity/group.ts";
+import { hasDateLessCap } from "#shared/capacity/rules.ts";
 import { firstOf } from "#shared/required-value.ts";
 import { packageQuantityLimit } from "./capacity-tree.ts";
 import {

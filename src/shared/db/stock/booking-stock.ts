@@ -1,5 +1,6 @@
 import * as v from "valibot";
 import { uniqueListingIds } from "#booking/listing-ids.ts";
+import type { BookingPeriod } from "#booking/timing.ts";
 import type { AttendeeCoreBundle } from "#db/attendees/page-read.ts";
 import { attendeeNames } from "#db/attendees/queries.ts";
 import { sealedContactsOf } from "#db/attendees/reads.ts";
@@ -13,10 +14,8 @@ import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { groupToMap, mapNotNullish, requiredMapValue, unique } from "#fp";
-import type { BookingPeriod } from "#shared/booking-timing.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import {
   availabilityPage,
   type BookingAvailability,
@@ -41,7 +40,7 @@ import {
   bookingCoverageFor,
 } from "#shared/stock/kit-counts.ts";
 import { ActiveAllocationStatusSchema } from "#shared/stock/machines.ts";
-import { todayDateInTz } from "#shared/timezone.ts";
+import { todayDateInTz } from "#shared/timezone/index.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 import { availabilityReads } from "./booking-availability.ts";
 import {
@@ -136,9 +135,8 @@ const externalBlockerIds = (
     ),
   ).slice(0, MAX_BLOCKER_NAMES);
 
-const loadBlockerNames = async (
-  contacts: Parameters<typeof attendeeNames>[0],
-) => attendeeNames(contacts, await requireRequestPrivateKey());
+const loadBlockerNames = (contacts: Parameters<typeof attendeeNames>[0]) =>
+  attendeeNames(contacts);
 
 const readNamesOnly = async (externalIds: readonly number[]) => {
   if (!externalIds.length) return new Map<number, string>();

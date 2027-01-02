@@ -6,17 +6,14 @@
  */
 
 import { settings } from "#db/settings.ts";
-import {
-  openAsNewcomer,
-  writesOneMessage,
-} from "#test/specs/support/browser.ts";
+import { connectResendProvider } from "#test-utils/settings.ts";
+import type { TestBrowser } from "#test-utils/test-browser.ts";
+import { openAsNewcomer, writesOneMessage } from "./browser.ts";
 import {
   answersTheEmailProviderWith,
   type PutsAWatchInPlace,
-} from "#test/specs/support/outgoing.ts";
-import { scenarioEnv, type TicketsWorld } from "#test/specs/support/world.ts";
-import { connectResendProvider } from "#test-utils/settings.ts";
-import type { TestBrowser } from "#test-utils/test-browser.ts";
+} from "./outgoing.ts";
+import { scenarioEnv, type TicketsWorld } from "./world.ts";
 
 /** The Support page, in the owner's own admin area. */
 export const SUPPORT_PAGE = "/admin/support";

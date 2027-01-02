@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
-import { addDays } from "#shared/dates.ts";
+import { addDays } from "#shared/dates/index.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { todayDateInTz } from "#shared/timezone.ts";
+import { todayDateInTz } from "#shared/timezone/index.ts";
 import {
   adminBrowser,
   scenarioBrowser,

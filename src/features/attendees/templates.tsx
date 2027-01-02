@@ -10,9 +10,9 @@ import type {
 import { compact } from "#fp";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
-import { formatCurrency } from "#shared/currency.ts";
-import { formatDatetimeShort } from "#shared/dates.ts";
-import { atBookingHints } from "#templates/admin/answer-rows.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
+import { formatDatetimeShort } from "#shared/dates/index.ts";
 import { pendingNotificationBadges } from "#templates/admin/attendee-notification-badges.tsx";
 import { ConfirmPage } from "#templates/admin/confirm-page.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
@@ -27,7 +27,8 @@ import { LabelledParas } from "#templates/components/labelled-para.tsx";
 import { ProseSection } from "#templates/components/prose-section.tsx";
 import { questionControl } from "#templates/components/question-controls.tsx";
 import { RadioOption } from "#templates/components/radio-option.tsx";
-import type { AdminSession, Attendee, ListingWithCount } from "#types";
+import { type Attendee, isOwnerRole, type ListingWithCount } from "#types";
+import { atBookingHints } from "./answer-rows.ts";
 
 /** Render the alert "Refunded" badge when refunded, or the caller's fallback. */
 export const refundedOr = (refunded: boolean, fallback: Child): Child =>
@@ -101,7 +102,6 @@ type AttendeeConfirmConfig = {
 
 const attendeeConfirmPage = (
   attendee: Attendee,
-  session: AdminSession,
   error: string | undefined,
   returnUrl: string | undefined,
   config: AttendeeConfirmConfig,
@@ -128,7 +128,6 @@ const attendeeConfirmPage = (
     name: attendee.name,
     returnUrl,
     route: "home",
-    session,
     title: `${config.titleAction}: ${attendee.name}`,
     warning: (
       <p>
@@ -151,14 +150,9 @@ export const attendeeRouteConfirm =
     config: Omit<AttendeeConfirmConfig, "action">,
     changes: AttendeeConfirmChanges<Data> = noAttendeeConfirmChanges,
   ) =>
-  (
-    data: Data,
-    session: AdminSession,
-    returnUrl?: string,
-    error?: string,
-  ): string => {
+  (data: Data, returnUrl?: string, error?: string): string => {
     const { attendee } = data;
-    return attendeeConfirmPage(attendee, session, error, returnUrl, {
+    return attendeeConfirmPage(attendee, error, returnUrl, {
       ...config,
       ...changes(data),
       action: `/admin/attendees/${attendee.id}/${segment}`,
@@ -262,7 +256,6 @@ export const adminResendNotificationPage = attendeeRouteConfirm<ResendPageData>(
  */
 type RefundAllPageState = {
   readonly count: number;
-  readonly flash: string | undefined;
 } & (
   | { readonly kind: "available" }
   | { readonly kind: "unavailable"; readonly reason: string }
@@ -271,7 +264,6 @@ type RefundAllPageState = {
 export const adminRefundAllAttendeesPage = (
   listing: ListingWithCount,
   state: RefundAllPageState,
-  session: AdminSession,
 ): string => {
   const confirmation = (
     <p>{t("admin.attendees.refund_all_confirm", { name: listing.name })}</p>
@@ -301,11 +293,9 @@ export const adminRefundAllAttendeesPage = (
         confirmation
       ),
     disabled: state.kind === "unavailable",
-    error: state.flash,
     label: t("admin.attendees.refund_all_label"),
     name: listing.name,
     route: "home",
-    session,
     title: `Refund All: ${listing.name}`,
     warning,
   });
@@ -321,13 +311,9 @@ export type PaymentRefreshControl =
 export const PaymentDetails = ({
   attendee,
   refresh,
-  showBalanceLink,
 }: {
   attendee: Attendee;
   refresh: PaymentRefreshControl;
-  /** The balance link targets the owner-only Ledger tab, so callers gate it
-   * on the viewer's role (never render a forbidden link). */
-  showBalanceLink: boolean;
 }): JSX.Element | null => {
   if (
     !attendee.payment_id &&
@@ -336,6 +322,7 @@ export const PaymentDetails = ({
   ) {
     return null;
   }
+  const showBalanceLink = isOwnerRole(currentAdminSurface().adminLevel);
   const footer =
     refresh.kind === "available" ? (
       <AdminSaveForm

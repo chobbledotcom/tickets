@@ -3,13 +3,13 @@
 import { withTransaction } from "#db/client.ts";
 import {
   deleteStockPool,
-  getStockPoolListRows,
   type StockPool,
   type StockPoolListRow,
+  stockPoolListRowsPart,
   stockPoolPart,
   stockPoolWrites,
 } from "#db/stock/pools.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { DeleteVerdict, RecordShapeOf } from "#shared/rest/record.ts";
 import { refusalVerdict, resultWrites } from "#shared/rest/record-command.ts";
@@ -39,9 +39,9 @@ export const stockPoolRecord = defineNamedRowRecord<
   >
 >()({
   activityName: STOCK_POOL_ACTIVITY_NAME,
+  allPart: stockPoolListRowsPart,
   api: ADMIN_API_RESOURCES["stock-pools"],
   fields: STOCK_SYSTEM.fields.pool,
-  getAll: getStockPoolListRows,
   nameLabel: "stock.pool.delete.confirm_label",
   onePart: stockPoolPart,
   surface: "stockPools",

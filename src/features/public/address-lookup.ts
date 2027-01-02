@@ -13,10 +13,10 @@
 
 import { makeIpRateLimiter } from "#db/login-attempts.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
-import { getAuthenticatedSession } from "#features/auth-session.ts";
-import { jsonResponse, notFoundResponse } from "#features/response.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
-import { getSearchParam } from "#features/url.ts";
+import { getAuthenticatedSession } from "#features/auth/session.ts";
+import { jsonResponse, notFoundResponse } from "#features/http/response.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
+import { getSearchParam } from "#features/http/url.ts";
 import { t } from "#i18n";
 import { activeAddressLookupProvider } from "#shared/address-lookup/meta.ts";
 import { lookupAddresses } from "#shared/address-lookup/service.ts";
@@ -24,7 +24,7 @@ import {
   ADDRESS_LOOKUP_LOCKOUT_MS,
   MAX_ADDRESS_LOOKUPS,
 } from "#shared/limits.ts";
-import { getRequestClientIp } from "#shared/request-context.ts";
+import { getRequestClientIp } from "#shared/request/context.ts";
 import { isStaffRole } from "#types";
 
 /** "address:" namespaces the counters away from login/booking limiters. */

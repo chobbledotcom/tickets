@@ -1,7 +1,8 @@
 import { zip } from "@std/collections/zip";
+import * as v from "valibot";
 import { childActive, childOpen, fixedParentDays } from "#booking/model.ts";
 import { checkLinesCapacity } from "#db/attendees/capacity/checks.ts";
-import { apiResponse } from "#features/api/cors.ts";
+import { apiError, apiResponse } from "#features/api/cors.ts";
 import {
   type ListingChoices,
   withGuardedListing,
@@ -11,15 +12,32 @@ import {
   toPublicDiscoveryListings,
   toPublicListing,
 } from "#features/api/public-listing.ts";
-import { isRegistrationClosed } from "#features/format.ts";
 import { getActiveHolidays } from "#features/holidays/db.ts";
+import { isRegistrationClosed } from "#features/http/format.ts";
 import { keepDatesSomeChildCanServe } from "#features/public/booking-dates.ts";
 import { loadPackageCatalog } from "#features/public/catalog.ts";
 import { publicGroupListItem } from "#features/public/group-members.ts";
 import { requiredMapValue } from "#fp";
-import { capacityDateFor } from "#shared/capacity-rules.ts";
-import { getAvailableDates, getBookableStartDates } from "#shared/dates.ts";
-import { parseNonNegativeInt } from "#shared/validation/number.ts";
+import { capacityDateFor } from "#shared/capacity/rules.ts";
+import {
+  getAvailableDates,
+  getBookableStartDates,
+} from "#shared/dates/index.ts";
+import { PositiveIntSchema } from "#shared/validation/number.ts";
+import {
+  paramOr,
+  parseParams,
+  singleParam,
+} from "#shared/validation/params.ts";
+import { blankOr } from "#shared/validation/string.ts";
+
+const AvailabilityQuerySchema = v.object({
+  date: paramOr(v.pipe(v.string(), v.nonEmpty()), null),
+  quantity: singleParam(
+    blankOr(PositiveIntSchema, 1),
+    "Quantity must be a positive whole number",
+  ),
+});
 
 /** GET /api/listings — list active, non-hidden listings */
 export const handleListListings = async (): Promise<Response> => {
@@ -115,11 +133,9 @@ export const handleCheckAvailability = withGuardedListing(
   "availability",
   async (request, choices) => {
     if (choices.isSoldOutParent) return apiResponse({ available: false });
-    const { searchParams } = new URL(request.url);
-    const rawQuantity = searchParams.get("quantity");
-    const quantity =
-      rawQuantity === null ? 1 : (parseNonNegativeInt(rawQuantity) ?? 1);
-    const date = searchParams.get("date") || null;
+    const parsed = parseParams(request, AvailabilityQuerySchema);
+    if (!parsed.ok) return apiError(parsed.error, 400);
+    const { date, quantity } = parsed.value;
     if (
       choices.listing.listingType === "daily" &&
       date &&

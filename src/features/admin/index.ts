@@ -15,19 +15,19 @@ import {
   ADMIN_AREA_LOADERS,
   type AdminAreaLoader,
 } from "#features/admin/area-loaders.ts";
-import { isJsonApiPath } from "#features/content-type-rules.ts";
-import { createRouter } from "#features/router.ts";
-import type { PathMethodRoute } from "#features/types.ts";
-import { parseCookies } from "#features/url.ts";
+import { isJsonApiPath } from "#features/http/content-type-rules.ts";
+import { createRouter } from "#features/http/router.ts";
+import type { PathMethodRoute } from "#features/http/types.ts";
+import { parseCookies } from "#features/http/url.ts";
 import { once } from "#fp";
 import { withMessageGroups } from "#i18n";
 import { ADMIN_SHELL_MESSAGE_GROUPS } from "#locales/groups.ts";
 import type { MessageGroup } from "#locales/message-groups.generated.ts";
 import { adminPathSegment } from "#shared/admin-surface/definitions.ts";
 import type { AdminAreaId } from "#shared/admin-surface/ids.ts";
-import { ADMIN_SURFACE } from "#shared/admin-surface.ts";
+import { ADMIN_SURFACE } from "#shared/admin-surface/index.ts";
 import { getSessionCookieName } from "#shared/cookies.ts";
-import { writeRequestField } from "#shared/request-context.ts";
+import { writeRequestField } from "#shared/request/context.ts";
 import { isStaffRole } from "#types";
 
 type AdminSegment = {
@@ -103,7 +103,7 @@ export const routeAdmin: PathMethodRoute = async (request, path, method) => {
   const segmentRouter = routerForSegment(segment);
   if (!segmentRouter) return null;
 
-  const { getAuthenticatedSession } = await import("#features/auth-session.ts");
+  const { getAuthenticatedSession } = await import("#features/auth/session.ts");
   const session = await getAuthenticatedSession(request);
   if (
     !session &&
@@ -114,7 +114,7 @@ export const routeAdmin: PathMethodRoute = async (request, path, method) => {
     // Hand the login page the address the visitor asked for, so a successful
     // login returns here. An absent or unsafe target keeps the plain
     // dashboard landing.
-    const { redirectResponse } = await import("#features/response.ts");
+    const { redirectResponse } = await import("#features/http/response.ts");
     const { adminLoginPageHref, returnPathFromRequest } = await import(
       "#features/admin-auth/login-return.ts"
     );

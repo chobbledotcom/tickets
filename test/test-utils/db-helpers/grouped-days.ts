@@ -1,7 +1,7 @@
-import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
-import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
-import { createDailyTestListing } from "#test-utils/db-helpers/listings.ts";
 import type { Group, ListingWithCount } from "#types";
+import { bookAttendee } from "./attendee-payments.ts";
+import { createTestGroup } from "./groups.ts";
+import { createDailyTestListing } from "./listings.ts";
 
 /**
  * Two daily listings in one capped group, each booked on its own day.

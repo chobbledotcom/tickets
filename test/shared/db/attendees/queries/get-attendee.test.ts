@@ -9,7 +9,6 @@ import {
   getFirstBooking,
   hasPaidLine,
 } from "#db/attendees/queries.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookTestAttendeeId } from "#test-utils/db-helpers/attendee-atomic-create.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
@@ -17,11 +16,11 @@ import { createListingPair } from "#test-utils/db-helpers/listing-pair.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { postListingSale } from "#test-utils/ledger.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
+import { withTestSession } from "#test-utils/session.ts";
 
 describeWithEnv("db > attendees > getAttendeeOrNull", { db: true }, () => {
   it("returns null for missing attendee", async () => {
-    const privateKey = await getTestPrivateKey();
-    const attendee = await getAttendeeOrNull(999, privateKey);
+    const attendee = await withTestSession(() => getAttendeeOrNull(999));
     expect(attendee).toBeNull();
   });
 
@@ -36,8 +35,7 @@ describeWithEnv("db > attendees > getAttendeeOrNull", { db: true }, () => {
       "John Doe",
       "john@example.com",
     );
-    const privateKey = await getTestPrivateKey();
-    const fetched = await getAttendeeOrNull(created.id, privateKey);
+    const fetched = await withTestSession(() => getAttendeeOrNull(created.id));
 
     expect(fetched).not.toBeNull();
     expect(fetched?.name).toBe("John Doe");
@@ -138,8 +136,8 @@ describeWithEnv("db > attendees > raw lookups", { db: true }, () => {
       "kind-lookup@example.com",
     );
 
-    const links = await readTestPart(
-      attendeeLinksPart([created.id, created.id + 1], getTestPrivateKey),
+    const links = await withTestSession(() =>
+      readTestPart(attendeeLinksPart([created.id, created.id + 1])),
     );
     expect(links).toEqual({
       kinds: new Map([[created.id, "attendee"]]),

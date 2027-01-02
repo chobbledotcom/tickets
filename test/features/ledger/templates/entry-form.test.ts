@@ -11,7 +11,7 @@ import {
   type LedgerEntryAddOption,
   ledgerEntryForm,
 } from "#features/ledger/entry-form.ts";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import { expectIncludesAll, inputNamed } from "#test-utils/assertions.ts";
 import { testWithSetting } from "#test-utils/settings.ts";
 

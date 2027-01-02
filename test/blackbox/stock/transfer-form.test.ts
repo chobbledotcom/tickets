@@ -10,27 +10,6 @@ import {
 } from "#test/blackbox/record-pages.ts";
 import { addBooking } from "#test/blackbox/seed.ts";
 import { followed, READ_ONLY_ENV } from "#test/blackbox/settings.ts";
-import { placeHold, releaseHold } from "#test/blackbox/stock/holds.ts";
-import {
-  addBulkItem,
-  attach,
-  bookTwoDates,
-  LIST,
-  link,
-  stockRoom,
-} from "#test/blackbox/stock/items.ts";
-import {
-  cancelReservation,
-  checkLink,
-  needRows,
-  packingRows,
-  pressStock,
-  results,
-  savedStock,
-  stockBooking,
-  stockRoot,
-  unitBooking,
-} from "#test/blackbox/stock/reservations.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -44,6 +23,27 @@ import {
   selectedEntries,
   selectForm,
 } from "#test-utils/test-browser/pressing.ts";
+import { placeHold, releaseHold } from "./holds.ts";
+import {
+  addBulkItem,
+  attach,
+  bookTwoDates,
+  LIST,
+  link,
+  stockRoom,
+} from "./items.ts";
+import {
+  cancelReservation,
+  checkLink,
+  needRows,
+  packingRows,
+  pressStock,
+  results,
+  savedStock,
+  stockBooking,
+  stockRoot,
+  unitBooking,
+} from "./reservations.ts";
 
 const fieldsFor = (scope: Element, button: string, path: string) => {
   const selected = selectForm(scope, button);

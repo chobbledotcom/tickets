@@ -3,16 +3,18 @@
 
 import {
   defineAdminRoutes,
-  destinationRoutes,
   type RouteTable,
   recordRoutes,
 } from "#features/admin/route-tables.ts";
-import { createIdEntityHandler, type EntityLoader } from "#features/entity.ts";
-import { adminRedirect } from "#features/response.ts";
-import { formGuardAt } from "#features/route-gates.ts";
+import {
+  createIdEntityHandler,
+  type EntityLoader,
+} from "#features/http/entity.ts";
+import { adminRedirect } from "#features/http/response.ts";
+import { guardedDestinationRoute } from "#features/http/route-gates.ts";
 import { t } from "#i18n";
-import { adminPath } from "#shared/admin-surface.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import {
   type RefusalWords,
   refusalVerdict,
@@ -30,6 +32,21 @@ const NAMES = {
 /* jscpd:ignore-end */
 
 type StockArea = keyof typeof NAMES;
+
+/** Bind a guarded stock record POST route that loads the row by id. */
+export const stockFormPost = <Row extends { readonly id: number }>(
+  destination:
+    | "stockItemAttributes"
+    | "stockItemStatus"
+    | "stockLocationAttributes"
+    | "stockLocationStatus",
+  load: EntityLoader<Row>,
+  handle: (row: Row, form: FormParams) => Promise<Response>,
+): RouteTable =>
+  guardedDestinationRoute(destination, {
+    post: ({ formGuard }) =>
+      createIdEntityHandler(load)(formGuard)((row, form) => handle(row, form)),
+  });
 
 /** The routes of one stock record, with the route of its status button.
  *  The button moves the row to the status that it names. A form with no
@@ -59,28 +76,29 @@ export const stockRecordRoutes = <
   tabs: Parameters<typeof recordRoutes>[2];
 }) => {
   const { kind, page } = NAMES[spec.record.surface];
-  const press = createIdEntityHandler(spec.record.load)(
-    formGuardAt(`${page}Status`),
-  )(async (row, _session, form) => {
-    const command = spec.status.machine.readForm(form);
-    const moved = command.success
-      ? await spec.status.move(row.id, command.output)
-      : refuse("refused");
-    if (moved.ok) {
-      return adminRedirect(
-        page,
-        { id: row.id },
-        t(`stock.${kind}.success.moved`),
-        true,
-      );
-    }
-    return pageFailureResponse(
-      refusalVerdict(spec.status.refusals, moved.error),
-      adminPath(page, { id: row.id }),
-    );
-  });
   return defineAdminRoutes({
     ...recordRoutes(spec.record, spec.pages, spec.tabs),
-    ...destinationRoutes({ [`${page}Status`]: { post: press } }),
+    ...stockFormPost(
+      `${page}Status`,
+      spec.record.load,
+      async (row: Row, form: FormParams) => {
+        const command = spec.status.machine.readForm(form);
+        const moved = command.success
+          ? await spec.status.move(row.id, command.output)
+          : refuse("refused");
+        if (moved.ok) {
+          return adminRedirect(
+            page,
+            { id: row.id },
+            t(`stock.${kind}.success.moved`),
+            true,
+          );
+        }
+        return pageFailureResponse(
+          refusalVerdict(spec.status.refusals, moved.error),
+          adminPath(page, { id: row.id }),
+        );
+      },
+    ),
   });
 };

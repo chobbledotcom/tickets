@@ -9,19 +9,13 @@ import { it } from "@std/testing/bdd";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { openApi } from "#test/blackbox/seed.ts";
 import { loggedIn } from "#test/blackbox/settings.ts";
-import { placeHold, releaseHold } from "#test/blackbox/stock/holds.ts";
-import {
-  addItem,
-  itemBody,
-  LIST,
-  PATH,
-  stockRoom,
-} from "#test/blackbox/stock/items.ts";
-import { addLocation } from "#test/blackbox/stock/locations.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestScannerSession } from "#test-utils/role-sessions.ts";
 import { createTestManagerSession } from "#test-utils/session.ts";
+import { placeHold, releaseHold } from "./holds.ts";
+import { addItem, itemBody, LIST, PATH, stockRoom } from "./items.ts";
+import { addLocation } from "./locations.ts";
 
 const SCANNER_HTML = "/admin/stock/scanner";
 const RESERVED = `${LIST}?status=reserved`;

@@ -9,10 +9,10 @@ import {
   statusPages,
 } from "#features/statuses/templates.tsx";
 import { t } from "#i18n";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll, inputNamed } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -37,15 +37,15 @@ const PLAIN_STATUS: AttendeeStatus = {
   sortOrder: 1,
 };
 
+const statusList = (statuses: AttendeeStatus[]): string =>
+  withOwnerRole(() => statusPages.listPage(statuses));
+
 describe("attendee status templates", () => {
   beforeAll(setupAdminPageTest);
 
   it("renders writable status rows with flags and boundary-aware moves", () => {
     using _env = withEnv({ READ_ONLY_FROM: undefined });
-    const html = statusPages.listPage(
-      [RESERVED_STATUS, PLAIN_STATUS],
-      OWNER_SESSION,
-    );
+    const html = statusList([RESERVED_STATUS, PLAIN_STATUS]);
 
     expectIncludesAll(html, [
       "<title>Customer statuses</title>",
@@ -72,7 +72,7 @@ describe("attendee status templates", () => {
 
   it("keeps status data but removes write controls in read-only mode", () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
-    const html = statusPages.listPage([RESERVED_STATUS], OWNER_SESSION);
+    const html = statusList([RESERVED_STATUS]);
 
     expectIncludesAll(html, [
       "Reserved",
@@ -85,7 +85,7 @@ describe("attendee status templates", () => {
   });
 
   it("renders blank create fields with the reservation default", () => {
-    const html = statusPages.listPage([], OWNER_SESSION);
+    const html = statusList([]);
 
     assertStringIncludes(html, 'action="/admin/settings/statuses"');
     expect(inputNamed(html, "name")).not.toContain("value=");
@@ -136,7 +136,7 @@ describe("attendee status templates", () => {
   });
 
   it("gives every field the shape the browser needs", () => {
-    const html = statusPages.listPage([], OWNER_SESSION);
+    const html = statusList([]);
 
     expectIncludesAll(html, [
       '<input maxlength="250" name="name" required type="text"',
@@ -149,7 +149,7 @@ describe("attendee status templates", () => {
   it("pairs the paid-default and reservation checkboxes so only one can hold", () => {
     // Checking either one disables the other and shows why; the server
     // refusal stays the authority for a stale or tampered submit.
-    const html = statusPages.listPage([], OWNER_SESSION);
+    const html = statusList([]);
 
     expect(html).toMatch(
       /name="isPaidDefault"[^>]*data-exclusive-with="isReservation"/,
@@ -161,7 +161,7 @@ describe("attendee status templates", () => {
   });
 
   it("points its guide footer at the statuses part of the guide", () => {
-    const html = statusPages.listPage([PLAIN_STATUS], OWNER_SESSION);
+    const html = statusList([PLAIN_STATUS]);
 
     assertStringIncludes(html, 'href="/admin/guide#attendee-statuses"');
   });
@@ -186,11 +186,8 @@ describe("attendee status templates", () => {
   });
 
   it("renders a non-dangerous typed-name delete form", () => {
-    const html = retireStatusDeletePage(
-      RESERVED_STATUS,
-      null,
-      OWNER_SESSION,
-      "Status is still in use",
+    const html = withOwnerRole(() =>
+      retireStatusDeletePage(RESERVED_STATUS, null, "Status is still in use"),
     );
 
     expectIncludesAll(html, [
@@ -224,7 +221,9 @@ describe("the delete page of a status attendees hold", () => {
     retire: StatusRetire | null,
     error?: string,
   ): ReturnType<typeof String> =>
-    String(retireStatusDeletePage(BUSY_STATUS, retire, OWNER_SESSION, error));
+    withOwnerRole(() =>
+      String(retireStatusDeletePage(BUSY_STATUS, retire, error)),
+    );
 
   it("shows the count, a warning, and a required picker of the other statuses", () => {
     const html = render({ count: 1, others: [OTHER_STATUS] });

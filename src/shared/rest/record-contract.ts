@@ -9,8 +9,7 @@ import type { TransactionStateReader, TxScope } from "#db/client.ts";
 import type { PagePart } from "#db/fill-together.ts";
 import type { OrderedCollection } from "#db/ordered-collection.ts";
 import type { TableHandle, TableWithId } from "#db/select/tables.ts";
-import type { AuthSession } from "#features/auth.ts";
-import type { AdminApiResource } from "#shared/admin-api-resources.ts";
+import type { AdminApiResource } from "#shared/admin-api/resources.ts";
 import type {
   AdminDestinationId,
   RecordAreaId,
@@ -51,10 +50,6 @@ export {
   recordSurfaceOf,
 } from "./record-surface.ts";
 
-/** The request actor a door hands a record whose read or write needs it. A
- * per-user row or a secret read uses the session at its boundary. */
-export type RecordActor = { session: AuthSession };
-
 /** A write that stored its row. */
 export type Written<Row> = { kind: "written"; row: Row };
 
@@ -75,21 +70,11 @@ export type WriteVerdict<Row> = Written<Row> | Refused | Missing;
 /** Every answer one delete command can give. */
 export type DeleteVerdict = Deleted | Refused | Missing;
 
-/** A command that takes the record's arguments and the request actor. */
-type ActorCommand<Args extends unknown[], Answer> = (
-  ...args: [...Args, actor?: RecordActor]
-) => Promise<Answer>;
-
 /** One read by key, for a page, the JSON API, and the delete confirmation. */
-export type LoadCommand<FullRow> = ActorCommand<[id: number], FullRow | null>;
-
-/** One read of the row a write just committed. */
-export type LoadAfterWriteCommand<FullRow> = (
-  id: number,
-) => Promise<FullRow | null>;
+export type LoadCommand<FullRow> = (id: number) => Promise<FullRow | null>;
 
 /** One collection read. */
-export type GetAllCommand<ListRow> = ActorCommand<[], ListRow[]>;
+export type GetAllCommand<ListRow> = () => Promise<ListRow[]>;
 
 /** A generated command that also takes the record's per-call plan. */
 type PlannedCommand<
@@ -99,14 +84,10 @@ type PlannedCommand<
   Input = unknown,
   FullRow = unknown,
 > = <Prepared = undefined>(
-  ...args: [
-    ...Args,
-    plan?: WritePlan<Prepared, State, Input, FullRow>,
-    actor?: RecordActor,
-  ]
+  ...args: [...Args, plan?: WritePlan<Prepared, State, Input, FullRow>]
 ) => Promise<Answer>;
 
-/** One domain create, carrying the same optional plan and actor as the record. */
+/** One domain create, carrying the same optional plan as the record. */
 export type WriteCommand<
   Input,
   Answer,
@@ -114,7 +95,7 @@ export type WriteCommand<
   FullRow = unknown,
 > = PlannedCommand<[input: Input], Answer, State, Input, FullRow>;
 
-/** One domain update, carrying the same optional plan and actor as the record. */
+/** One domain update, carrying the same optional plan as the record. */
 export type UpdateCommand<
   Input,
   Answer,
@@ -123,8 +104,10 @@ export type UpdateCommand<
 > = PlannedCommand<[id: number, input: Input], Answer, State, Input, FullRow>;
 
 /** One domain delete. */
-export type DeleteCommand<Answer extends DeleteVerdict = DeleteVerdict> =
-  ActorCommand<[id: number, input?: unknown], Answer>;
+export type DeleteCommand<Answer extends DeleteVerdict = DeleteVerdict> = (
+  id: number,
+  input?: unknown,
+) => Promise<Answer>;
 
 /** The answers one record's three commands give. A record's declaration
  * narrows them, so a door never handles an answer its record cannot give.
@@ -169,16 +152,12 @@ export type WritesFromRecord<
 > = (facts: RecordWriteFacts<Input, FullRow>) => Writes;
 
 /** The guard a JSON delete answers beyond the confirmation check. */
-export type DeleteRefusal = (
-  id: number,
-  actor?: RecordActor,
-) => Promise<string | null>;
+export type DeleteRefusal = (id: number) => Promise<string | null>;
 
 /** A refusable delete for a table record that owns its guard and log. */
 export type TableRemoveCommand<FullRow> = (
   row: FullRow,
   input: unknown,
-  actor?: RecordActor,
 ) => Promise<Deleted | Refused>;
 
 /** Whether `Spec` declares a non-undefined value at `Key`. */
@@ -342,7 +321,7 @@ export interface RecordSpec<
   /** Read one row for a page, the API, and the delete confirmation. */
   readonly load?: LoadCommand<FullRowOf<Shape>>;
   /** Read a just-committed row back. Pinned to the primary by default. */
-  readonly loadAfterWrite?: LoadAfterWriteCommand<FullRowOf<Shape>>;
+  readonly loadAfterWrite?: LoadCommand<FullRowOf<Shape>>;
   /* jscpd:ignore-end */
   /** Log after the row transaction commits. A failed log must not undo a
    * committed listing. */
@@ -357,27 +336,13 @@ export interface RecordSpec<
   /** The row's display name: the delete confirmation and the activity log. */
   readonly nameOf: (row: RowOf<Shape>) => string;
   /** The delete itself. Defaults to deleting the table row. */
-  readonly onDelete?: (
-    id: number,
-    input: unknown,
-    actor?: RecordActor,
-  ) => Promise<unknown>;
-  readonly onePart?: (
-    id: number,
-    actor?: RecordActor,
-  ) => PagePart<FullRowOf<Shape> | null>;
+  readonly onDelete?: (id: number, input: unknown) => Promise<unknown>;
+  readonly onePart?: (id: number) => PagePart<FullRowOf<Shape> | null>;
   /** The create-time order append. Inside the row write's transaction, so a
    * row never exists unplaced. */
   readonly order?: RecordOrder;
   /** Read the narrow pre-update state `afterWrite` and `checkTx` need. */
   readonly readState?: TransactionStateReader<StateOf<Shape>>;
-  /** The three reads the record serves, when its db module exports them
-   *  together. A record can name one read directly instead. */
-  readonly reads?: {
-    readonly all: GetAllCommand<ListRowOf<Shape>>;
-    readonly one?: LoadCommand<FullRowOf<Shape>>;
-    readonly onePrimary?: LoadAfterWriteCommand<FullRowOf<Shape>>;
-  };
   /** The one write rule. Both doors run it before any write. A record with no
    * domain rule declares none, and its input passes unchanged. */
   readonly rule?: RecordRule<InputOf<Shape>, RowOf<Shape>>;
@@ -437,6 +402,7 @@ export interface AdminRecord<
   /** The words the activity log uses: the declared name, else the label of
    * the API entry. */
   readonly activityName: string;
+  readonly allPart: () => PagePart<ListRowOf<Shape>[]>;
   readonly create: WriteCommand<
     InputOf<Shape>,
     Answers["create"],
@@ -445,7 +411,7 @@ export interface AdminRecord<
   >;
   readonly getAll: GetAllCommand<ListRowOf<Shape>>;
   readonly load: LoadCommand<FullRowOf<Shape>>;
-  readonly loadAfterWrite: LoadAfterWriteCommand<FullRowOf<Shape>>;
+  readonly loadAfterWrite: LoadCommand<FullRowOf<Shape>>;
   /** The display-name column. Undefined on a page-only record with no JSON
    *  API, which the API record type then excludes. */
   readonly nameField: NameField;

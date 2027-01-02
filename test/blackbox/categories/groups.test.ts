@@ -6,6 +6,9 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { PREVIEW_IMAGES } from "#scripts/preview/fixtures.ts";
+import { inProcess } from "#test/blackbox/driver.ts";
+import { openShop } from "#test/blackbox/seed.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
 import {
   addTicket,
   CATEGORIES,
@@ -13,10 +16,7 @@ import {
   deleteCategory,
   shopWithCategory,
   topLevel,
-} from "#test/blackbox/categories/support.ts";
-import { inProcess } from "#test/blackbox/driver.ts";
-import { openShop } from "#test/blackbox/seed.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
+} from "./support.ts";
 
 const createGroupWithListing = async (
   api: Awaited<ReturnType<typeof openShop>>["api"],

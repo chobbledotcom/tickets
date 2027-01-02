@@ -45,13 +45,9 @@ export const presentContactHashes = ({
 const decodeChannel = async (
   hash: string | null,
   rowsByHash: ReadonlyMap<string, ContactPreferenceRow>,
-  privateKey: CryptoKey,
 ): Promise<ContactChannelData | null> => {
   if (hash === null) return null;
-  const record = await decodeContactRow(
-    rowsByHash.get(hash) ?? null,
-    privateKey,
-  );
+  const record = await decodeContactRow(rowsByHash.get(hash) ?? null);
   await addPageImageUrls([record.adminNotes]);
   return {
     hashParam: base64ToBase64Url(hash),
@@ -63,11 +59,10 @@ const decodeChannel = async (
 export const decodeContactRecordsFromRows = async (
   hashes: AttendeeContactHashes,
   rowsByHash: ReadonlyMap<string, ContactPreferenceRow>,
-  privateKey: CryptoKey,
 ): Promise<ContactRecordsByChannel> => {
   const [email, phone] = await Promise.all([
-    decodeChannel(hashes.emailHash, rowsByHash, privateKey),
-    decodeChannel(hashes.phoneHash, rowsByHash, privateKey),
+    decodeChannel(hashes.emailHash, rowsByHash),
+    decodeChannel(hashes.phoneHash, rowsByHash),
   ]);
   return { email, phone };
 };

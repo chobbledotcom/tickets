@@ -9,11 +9,8 @@
 
 import type { TokenizerAndRendererExtension } from "marked";
 import * as v from "valibot";
+import { blockShortcodeExtension, formatShortcode } from "#booking/embed.ts";
 import { escapeHtml } from "#jsx/escape-html.ts";
-import {
-  blockShortcodeExtension,
-  formatShortcode,
-} from "#shared/booking-embed.ts";
 
 /** Supported embed providers in modal select order. */
 export const MEDIA_EMBED_PROVIDERS = [

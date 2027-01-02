@@ -31,7 +31,6 @@ import { handleRequest } from "#routes";
 import { nowMs } from "#shared/now.ts";
 import { accountBalance } from "#test-utils/account-balance.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { dropAttendeeBookings } from "#test-utils/db-helpers/booking-shapes.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { mockRequest } from "#test-utils/request.ts";
@@ -232,9 +231,9 @@ export const decryptFirstServicingAttendee = async (
   listingId: number,
 ): Promise<Attendee | null> => {
   const { decryptAttendeeOrNull } = await import("#db/attendees/pii.ts");
-  const pk = await getTestPrivateKey();
+  const { withTestSession } = await import("#test-utils/session.ts");
   const rows = await servicingRowsForListing(listingId);
-  return decryptAttendeeOrNull(rows[0]!, pk);
+  return withTestSession(() => decryptAttendeeOrNull(rows[0]!));
 };
 
 /** Assert every customer-only contact field on a decrypted attendee is the

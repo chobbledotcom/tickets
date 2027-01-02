@@ -6,16 +6,16 @@
 import { mapEntries } from "@std/collections/map-entries";
 import { settingsRead } from "#db/settings/read.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
-import type { RouteHandlerFn } from "#features/router.ts";
+import type { RouteHandlerFn } from "#features/http/router.ts";
 import { t } from "#i18n";
-import type {
-  AdminApiCustomRoute,
-  AdminApiResource,
-} from "#shared/admin-api-resources.ts";
 import {
   ADMIN_FEATURES_BY_KEY,
   type AdminFeatureKey,
-} from "#shared/admin-features.ts";
+} from "#shared/admin/features.ts";
+import type {
+  AdminApiCustomRoute,
+  AdminApiResource,
+} from "#shared/admin-api/resources.ts";
 
 /** The name of one feature as a sentence holds it. */
 const featureName = (key: AdminFeatureKey): string =>

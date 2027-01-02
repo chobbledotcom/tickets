@@ -17,14 +17,14 @@ import { setDb } from "#db/client.ts";
 import { beginTransaction, wrapExecute } from "#db/libsql-call.ts";
 import { stateCell } from "#scripts/fp.ts";
 import { timedRunner } from "#scripts/timed-run.ts";
-import { setSuppressDebugLogs } from "#shared/log-settings.ts";
-import { setSuppressRequestLogs } from "#shared/logger.ts";
+import { setSuppressRequestLogs } from "#shared/logger/index.ts";
+import { setSuppressDebugLogs } from "#shared/logger/settings.ts";
 import { delay } from "#shared/now.ts";
 import { proxyMembers } from "#shared/proxy-members.ts";
 import {
   setBuildCommitForTest,
   setBuildTimestampForTest,
-} from "#shared/update.ts";
+} from "#shared/update/index.ts";
 import { bunnyServeHandler } from "#src/serve-app.ts";
 import { serveAndDrain } from "./serve-request.ts";
 import {

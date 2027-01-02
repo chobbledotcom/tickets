@@ -6,7 +6,7 @@ import {
   foldAdminAreas,
   ownerOnlyAudience,
 } from "#shared/admin-surface/definitions.ts";
-import { afterSavePath } from "#shared/admin-surface.ts";
+import { afterSavePath } from "#shared/admin-surface/index.ts";
 
 const SPEC: AdminAreasSpec = {
   // An area whose routes mostly share one role, and one route that does not.

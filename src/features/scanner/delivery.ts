@@ -3,12 +3,14 @@
  * row a completed delivery answers from. The scan answer parses the
  * request through this module. */
 
+import * as v from "valibot";
 import { deriveDoorCacheKey } from "#crypto/hashing.ts";
 import type { AttendeeWithBookings } from "#db/attendee-types.ts";
 import { getAttendeesByIdsWithBookings } from "#db/attendees/tokens.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
 import { hmacHex, importHmacKey } from "#shared/sha256.ts";
 import { isPositiveSafeInteger } from "#shared/validation/number.ts";
+import { parseOrNull } from "#shared/validation/parse.ts";
 import { type DeliveredScanOperation, deliveredScanOperation } from "./db.ts";
 
 /** A queued delivery's whole identity: the operation id the device made
@@ -45,22 +47,46 @@ const OPERATION_ID_MAX = 100;
  * that is not a plain short string claims nothing. An id beside a raw
  * token or a picked attendee id names no delivery either, so the request
  * is refused, not ignored. */
-export const queuedDelivery = (
-  body: Record<string, unknown>,
-): QueuedDelivery | Response | undefined => {
-  const id = body.operation_id;
-  const tokenHash = body.token_hash;
-  const shapedId =
-    typeof id === "string" && id !== "" && id.length <= OPERATION_ID_MAX;
-  if (
-    (typeof tokenHash === "string" && !shapedId) ||
-    (shapedId &&
-      (typeof body.token === "string" || typeof body.attendee_id === "number"))
-  ) {
+const OperationIdSchema = v.pipe(
+  v.string(),
+  v.nonEmpty(),
+  v.maxLength(OPERATION_ID_MAX),
+);
+
+export type ScanBody = {
+  attendeeId: number | null;
+  force: boolean;
+  idVerified: boolean;
+  operationId: string | null;
+  quantity: unknown;
+  token: string | null;
+  tokenHash: string | null;
+};
+
+/** Parse the fields a scan request carries. Non-matching values read as null. */
+export const parseScanBody = (body: Record<string, unknown>): ScanBody => ({
+  attendeeId: parseOrNull(v.number(), body.attendee_id),
+  force: body.force === true,
+  idVerified: body.id_verified === true,
+  operationId: parseOrNull(OperationIdSchema, body.operation_id),
+  quantity: body.quantity,
+  token: parseOrNull(v.string(), body.token),
+  tokenHash: parseOrNull(v.string(), body.token_hash),
+});
+
+export const queuedDelivery = ({
+  attendeeId,
+  operationId: id,
+  quantity: rawQuantity,
+  token,
+  tokenHash,
+}: ScanBody): QueuedDelivery | Response | undefined => {
+  const hasRawTarget = token !== null || attendeeId !== null;
+  if ((tokenHash !== null && id === null) || (id !== null && hasRawTarget)) {
     return apiErrorResponse("Invalid operation");
   }
-  if (typeof tokenHash !== "string" || !shapedId) return;
-  const quantity = isAdmitCount(body.quantity) ? body.quantity : undefined;
+  if (tokenHash === null || id === null) return;
+  const quantity = isAdmitCount(rawQuantity) ? rawQuantity : undefined;
   return quantity === undefined
     ? { operationId: id, tokenHash }
     : { operationId: id, quantity, tokenHash };

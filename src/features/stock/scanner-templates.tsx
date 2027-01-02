@@ -5,12 +5,16 @@
  * always-available USB/keyboard scan input.
  */
 
-import { guideFooter } from "#features/guide/footer.tsx";
-import { ConfirmOverlay } from "#features/scanner/templates.tsx";
+import {
+  ConfirmOverlay,
+  ScannerInputField,
+  scannerShell,
+} from "#features/scanner/templates.tsx";
 import { t, tWithHoles } from "#i18n";
-import { guideOf, navActiveOf } from "#shared/admin-surface/faces.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
+import { guideOf } from "#shared/admin-surface/faces.ts";
 import { STOCK_SCANNER_JS_PATH } from "#shared/asset-paths.ts";
-import { getCurrentCsrfToken } from "#shared/request-context.ts";
+import { getCurrentCsrfToken } from "#shared/request/context.ts";
 import {
   canSendItemEvent,
   STOCK_ITEM_MACHINE,
@@ -19,35 +23,27 @@ import {
   STOCK_SCAN_MODES,
   STOCK_SCANNER_WORD_TABLE,
 } from "#shared/stock/scanner.ts";
-import { AdminNav } from "#templates/admin/nav.tsx";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";
-import { Layout } from "#templates/layout.tsx";
-import { type AdminSession, isStaffRole } from "#types";
+import { isStaffRole } from "#types";
 
 export const stockScannerPage = ({
   initialQuery,
-  session,
 }: {
   readonly initialQuery: string;
-  readonly session: AdminSession;
 }): string => {
-  const isStaff = isStaffRole(session.adminLevel);
+  const isStaff = isStaffRole(currentAdminSurface().adminLevel);
   const selectableEvents = STOCK_ITEM_MACHINE.EventSchema.options.filter(
     (event) => canSendItemEvent(isStaff, event),
   );
 
-  return String(
-    <Layout
-      beforeContent={
-        <AdminNav
-          active={navActiveOf(isStaff ? "stockScanner" : "home")}
-          session={session}
-        />
-      }
-      family="admin"
-      headExtra={`<meta name="csrf-token" content="${getCurrentCsrfToken()}" /><script src="${STOCK_SCANNER_JS_PATH}" type="module"></script>`}
-      title={t("stock.scanner.title")}
-    >
+  return scannerShell(
+    {
+      active: isStaff ? "stockScanner" : "home",
+      guide: guideOf("stockScanner"),
+      headExtra: `<meta name="csrf-token" content="${getCurrentCsrfToken()}" /><script src="${STOCK_SCANNER_JS_PATH}" type="module"></script>`,
+      title: t("stock.scanner.title"),
+    },
+    <>
       <ProseHeading heading={t("stock.scanner.title")} />
 
       <article>
@@ -95,22 +91,17 @@ export const stockScannerPage = ({
           </div>
 
           <form class="inline" id="stock-scanner-form">
-            <label for="stock-scanner-input">
-              {t("stock.scanner.input_label")}
-            </label>
-            <div class="btn-group">
-              <input
-                autocomplete="off"
-                id="stock-scanner-input"
-                name="q"
-                placeholder={t("stock.scanner.input_placeholder")}
-                type="text"
-                value={initialQuery}
-              />
+            <ScannerInputField
+              inputAttrs={{ name: "q", value: initialQuery }}
+              inputId="stock-scanner-input"
+              label={t("stock.scanner.input_label")}
+              placeholder={t("stock.scanner.input_placeholder")}
+              wrapperClass="btn-group"
+            >
               <button class="btn" id="stock-scanner-submit" type="submit">
                 {t("stock.scanner.input_submit")}
               </button>
-            </div>
+            </ScannerInputField>
           </form>
 
           <div class="hidden" id="stock-scanner-putaway-bar">
@@ -176,7 +167,6 @@ export const stockScannerPage = ({
           )}
         </div>
       </article>
-      {guideFooter(guideOf("stockScanner"), session.adminLevel)}
-    </Layout>,
+    </>,
   );
 };

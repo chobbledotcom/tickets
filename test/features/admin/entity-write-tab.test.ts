@@ -14,13 +14,12 @@ import {
   submittedValueProps,
   writeFormTab,
 } from "#features/admin/entity-write-tab.ts";
-import type { AuthSession } from "#features/auth.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
+import { withOwnerRole } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { setupTestEncryptionKey, withEnv } from "#test-utils/env.ts";
-import { getTestAuthSession } from "#test-utils/session.ts";
 
 type Widget = { id: number; name: string };
 
@@ -96,16 +95,17 @@ describe("the tab kinds", () => {
     expect(panelTab("notes", "entity.tab.activity", load).visible).toBe(
       undefined,
     );
-    expect(gated.visible?.(WIDGET, {} as AuthSession)).toBe(false);
+    expect(gated.visible?.(WIDGET)).toBe(false);
   });
 });
 
 describeWithEnv("an edit entity page", { db: true }, () => {
   it("opens on the edit tab, then the extras, then actions", async () => {
     setupTestEncryptionKey();
-    const session = await getTestAuthSession();
 
-    const html = await (await editPage.renderPage(session, 7, "")).text();
+    const html = await withOwnerRole(async () =>
+      (await editPage.renderPage(7, "")).text(),
+    );
 
     expectIncludesAll(html, [
       "<p>Widget|clean</p>",
@@ -116,23 +116,20 @@ describeWithEnv("an edit entity page", { db: true }, () => {
   });
 
   it("offers deleting the record on the actions tab", async () => {
-    const session = await getTestAuthSession();
-
-    const html = await (
-      await editPage.renderPage(session, 7, "actions")
-    ).text();
+    const html = await withOwnerRole(async () =>
+      (await editPage.renderPage(7, "actions")).text(),
+    );
 
     assertStringIncludes(html, 'href="/admin/holidays/7/delete"');
   });
 
   it("re-renders the edit tab at 400 with what was typed", async () => {
-    const session = await getTestAuthSession();
-
-    const response = await editPage.renderEditError(
-      7,
-      session,
-      new FormParams({ name: "Half typed" }),
-      "Name is taken",
+    const response = await withOwnerRole(() =>
+      editPage.renderEditError(
+        7,
+        new FormParams({ name: "Half typed" }),
+        "Name is taken",
+      ),
     );
 
     expect(response.status).toBe(400);
@@ -142,10 +139,8 @@ describeWithEnv("an edit entity page", { db: true }, () => {
   it("hides the writing tabs in read-only mode", async () => {
     // Edit and Actions both write, so with writing switched off the page
     // opens on the reading tab that is left.
-    const session = await getTestAuthSession();
-
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
-    const response = await editPage.renderPage(session, 7, "");
+    const response = await withOwnerRole(() => editPage.renderPage(7, ""));
     const html = await response.text();
 
     expect(response.status).toBe(200);
@@ -155,13 +150,12 @@ describeWithEnv("an edit entity page", { db: true }, () => {
   });
 
   it("answers 404 for a record that is not there", async () => {
-    const session = await getTestAuthSession();
-
-    expect((await editPage.renderPage(session, 404, "")).status).toBe(404);
+    expect(
+      (await withOwnerRole(() => editPage.renderPage(404, ""))).status,
+    ).toBe(404);
   });
 
   it("preserves returnUrl and error on a rejected edit at status 400", async () => {
-    const session = await getTestAuthSession();
     const rooted = defineEditEntityPage<Widget>({
       deleteDestination: "holidayDelete",
       deleteLabelKey: "common.delete",
@@ -175,11 +169,12 @@ describeWithEnv("an edit entity page", { db: true }, () => {
       editSlug: "",
       entityPart: () => ({ reads: [], rows: () => WIDGET }),
     });
-    const response = await rooted.renderEditError(
-      7,
-      session,
-      new FormParams({ name: "Submitted" }),
-      "Invalid",
+    const response = await withOwnerRole(() =>
+      rooted.renderEditError(
+        7,
+        new FormParams({ name: "Submitted" }),
+        "Invalid",
+      ),
     );
     expect(response.status).toBe(400);
     assertStringIncludes(

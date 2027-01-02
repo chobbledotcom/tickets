@@ -4,13 +4,13 @@ import type { StoredBooking } from "#db/attendees/booking-review.ts";
 import { hasPaidLine } from "#db/attendees/queries.ts";
 import type { AttendeeAnswerSet } from "#db/questions/attendee-answers/save.ts";
 import { hasAssignedBuiltSite } from "#features/built-sites/claims.ts";
+import { redirect } from "#features/http/response.ts";
 import {
   type LogisticsAssignment,
   setLogisticsAssignments,
 } from "#features/logistics/db.ts";
-import { redirect } from "#features/response.ts";
 import { t } from "#i18n";
-import { NO_RECEIPTS } from "#shared/checkout-complete.ts";
+import { NO_RECEIPTS } from "#shared/checkout/complete.ts";
 import type { TaxSavePlan } from "#shared/tax/save.ts";
 import type { Attendee, ListingWithCount } from "#types";
 import { saveAttendeeCreate } from "./create-save.ts";

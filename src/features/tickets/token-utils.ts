@@ -8,27 +8,40 @@ import type {
 } from "#db/attendee-types.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import {
+  attendeesByTokensPart,
   type ConfirmationPage,
-  getAttendeesByTokens,
   getWalletTicketOrNull,
   type TicketConfirmation,
   ticketConfirmation,
+  tokenTicketQueries,
 } from "#db/attendees/tokens.ts";
-import { getListingsWithCountsByIds } from "#db/listings/records.ts";
+import {
+  combinePageParts,
+  knownPart,
+  type PagePart,
+  readPart,
+} from "#db/fill-together.ts";
+import {
+  getListingsWithCountsByIds,
+  listingsByIdsQueryPart,
+} from "#db/listings/records.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { notFoundResponse, publicPageResponse } from "#features/response.ts";
-import type { PathMethodRoute } from "#features/types.ts";
+import {
+  notFoundResponse,
+  publicPageResponse,
+} from "#features/http/response.ts";
+import type { PathMethodRoute } from "#features/http/types.ts";
 import { byId, compact, unique } from "#fp";
-import type { WalletPassData } from "#shared/apple-wallet.ts";
+import type { WalletPassData } from "#shared/apple-wallet/index.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { MAX_TOKEN_404S } from "#shared/limits.ts";
-import { listingDetails } from "#shared/listing-details.ts";
+import { listingDetails } from "#shared/listings/details.ts";
 import { addPendingWork } from "#shared/pending-work.ts";
-import { getRequestClientIp } from "#shared/request-context.ts";
+import { getRequestClientIp } from "#shared/request/context.ts";
 import { requireValue } from "#shared/required-value.ts";
-import type { ResponseHandler } from "#shared/response-steps.ts";
+import type { ResponseHandler } from "#shared/response/steps.ts";
 import { splitParts } from "#shared/split.ts";
-import { buildCheckinUrl } from "#shared/ticket-url.ts";
+import { buildCheckinUrl } from "#shared/tickets/url.ts";
 import { rateLimitedPage } from "#templates/public/errors.tsx";
 import {
   type Attendee,
@@ -37,7 +50,7 @@ import {
 } from "#types";
 import {
   clearTokenAttempts,
-  isTokenRateLimited,
+  readTokenAttemptState,
   recordTokenFailure,
 } from "./token-attempts.ts";
 
@@ -202,27 +215,23 @@ export const resolveEntries = async (
   return attendeesWithBookings.flatMap(entriesForAttendee(listings));
 };
 
-/** Decrypt PII in token entries' attendees using the given private key */
+/** Decrypt PII in token entries' attendees using the request private key */
 export const decryptTokenEntries = async (
   entries: TokenEntry[],
-  privateKey: CryptoKey,
 ): Promise<TokenEntry[]> => {
-  const decrypted = await decryptAttendees(
-    entries.map((e) => e.attendee),
-    privateKey,
-  );
+  const decrypted = await decryptAttendees(entries.map((e) => e.attendee));
   return entries.map((e, i) => ({
     ...e,
     attendee: requireValue(decrypted[i], "Missing decrypted attendee entry"),
   }));
 };
 
-/** Resolve tokens to their real entries and report the tokens that found none. */
-export const resolveTokenEntries = async (
+const tokenEntriesFrom = (
   tokens: string[],
-): Promise<{ entries: TokenEntry[]; failedTokens: string[] }> => {
-  const attendees = await getAttendeesByTokens(tokens);
-  const entries = await resolveEntries(compact(attendees));
+  attendees: readonly (AttendeeWithBookings | null)[],
+  listings: ReadonlyMap<number, ListingWithCount>,
+): { entries: TokenEntry[]; failedTokens: string[] } => {
+  const entries = compact(attendees).flatMap(entriesForAttendee(listings));
   const resolvedAttendeeIds = new Set(
     entries.map((entry) => entry.attendee.id),
   );
@@ -232,6 +241,40 @@ export const resolveTokenEntries = async (
   });
   return { entries, failedTokens };
 };
+
+/** Load tokens and their listings in one batch so callers can join extra reads. */
+export const tokenEntriesPart = (
+  tokens: string[],
+): PagePart<{ entries: TokenEntry[]; failedTokens: string[] }> => {
+  if (tokens.length === 0) {
+    return knownPart({ entries: [], failedTokens: [] });
+  }
+  const { listingIds } = tokenTicketQueries(tokens);
+  return combinePageParts(
+    {
+      attendees: attendeesByTokensPart(tokens),
+      listings: listingsByIdsQueryPart(listingIds),
+    },
+    ({ attendees, listings }) =>
+      tokenEntriesFrom(tokens, attendees, byId(listings)),
+  );
+};
+
+/** Answer 404 when no token resolved, or run `render` with the found entries. */
+export const withResolvedEntries = async (
+  { entries, failedTokens }: { entries: TokenEntry[]; failedTokens: string[] },
+  render: (entries: TokenEntry[]) => Promise<Response>,
+): Promise<TokenLookupOutcome> => ({
+  failedTokens,
+  response:
+    entries.length === 0 ? await notFoundResponse() : await render(entries),
+});
+
+/** Resolve tokens to their real entries and report the tokens that found none. */
+export const resolveTokenEntries = (
+  tokens: string[],
+): Promise<{ entries: TokenEntry[]; failedTokens: string[] }> =>
+  readPart(tokenEntriesPart(tokens));
 
 /** Run a token lookup under the per-IP distinct-token limit. Returns 429 when
  * the IP is locked out or the request tests more than the per-request
@@ -250,14 +293,15 @@ const runWithTokenAttempts = async (
   const ip = getRequestClientIp();
   // No Retry-After: exposing the lockout duration gives brute-force clients a
   // ready-made backoff schedule.
-  if (await isTokenRateLimited(ip)) {
+  const attempts = await readTokenAttemptState(ip);
+  if (attempts.limited) {
     return publicPageResponse(rateLimitedPage, 429);
   }
 
   const { failedTokens, response } = await lookup();
   if (failedTokens.length > 0) {
     addPendingWork(recordTokenFailure(ip, failedTokens));
-  } else if (response.ok) {
+  } else if (response.ok && attempts.hasAttempts) {
     addPendingWork(clearTokenAttempts(ip));
   }
   return response;

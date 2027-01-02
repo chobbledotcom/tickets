@@ -6,7 +6,7 @@
 
 import { records } from "#db/record-table.ts";
 import { t } from "#i18n";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import { SITE_PAGE_RECORD_FIELDS } from "#shared/records/content-fields.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
@@ -17,7 +17,7 @@ import { isReservedSlug } from "./core.ts";
 import {
   createSitePage,
   type SitePageWriteInput,
-  sitePages,
+  sitePagesNavPart,
   updateSitePage,
 } from "./db.ts";
 import { deleteSitePageWithEdges } from "./items-db.ts";
@@ -32,10 +32,10 @@ export const sitePageRule = (input: SitePageWriteInput) =>
 export const sitePageRecord = defineNamedRowRecord<
   RecordShapeOf<SitePage, SitePageWriteInput, SitePage, never, SitePageNavRow>
 >()({
+  // The list page shows the nav columns only.
+  allPart: sitePagesNavPart,
   api: ADMIN_API_RESOURCES["site-pages"],
   fields: SITE_PAGE_RECORD_FIELDS,
-  // The list page shows the nav columns only.
-  getAll: () => sitePages.getAll(),
   nameLabel: "site.pages.name_label",
   onePart: records.site_pages.onePart,
   rule: sitePageRule,

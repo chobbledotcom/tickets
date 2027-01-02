@@ -7,10 +7,12 @@ import {
   renderServicingList,
   renderServicingPage,
 } from "#features/servicing/page.tsx";
-import { formatCurrency } from "#shared/currency.ts";
-import { formatDateLabel } from "#shared/date-labels.ts";
-import { FormParams } from "#shared/form-data.ts";
+import { ensureAdminSurface } from "#shared/admin-surface/context.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
+import { formatDateLabel } from "#shared/dates/labels.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import { setSavedFormData } from "#shared/forms/saved-data.ts";
+import { withOwnerRole } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -26,13 +28,6 @@ import {
   updateServicingEvent,
 } from "#test-utils/servicing.ts";
 import { withSetting } from "#test-utils/settings.ts";
-
-const testSession = (adminLevel: "owner" | "editor" = "owner") => ({
-  adminLevel,
-  token: "test-token",
-  userId: 1,
-  wrappedDataKey: null,
-});
 
 describeWithEnv("servicing cost page", { db: true }, () => {
   it("keeps an inactive former hold's name and exact owner Money link", async () => {
@@ -91,18 +86,19 @@ describeWithEnv("servicing cost page", { db: true }, () => {
   });
 
   it("shows Other business cost in cost controls when no listing is held", () => {
-    const body = renderServicingPage({
-      event: {
-        bookings: [],
-        date: "2026-07-01",
-        id: 1,
-        listingTypes: new Map(),
-        name: "Finished service",
-        ticketToken: "test-token",
-      },
-      listings: [],
-      session: testSession(),
-    });
+    const body = withOwnerRole(() =>
+      renderServicingPage({
+        event: {
+          bookings: [],
+          date: "2026-07-01",
+          id: 1,
+          listingTypes: new Map(),
+          name: "Finished service",
+          ticketToken: "test-token",
+        },
+        listings: [],
+      }),
+    );
 
     expectIncludesAll(body, [
       'name="targetListingId"',
@@ -152,11 +148,12 @@ describeWithEnv("servicing cost page", { db: true }, () => {
 
   it("renders the new event page with the create form", () => {
     const listings = [testListingWithCount({ id: 3, name: "Main hall" })];
-    const body = renderServicingPage({
-      event: null,
-      listings,
-      session: testSession(),
-    });
+    const body = withOwnerRole(() =>
+      renderServicingPage({
+        event: null,
+        listings,
+      }),
+    );
 
     expectIncludesAll(body, [
       "<h1>New service event</h1>",
@@ -178,44 +175,45 @@ describeWithEnv("servicing cost page", { db: true }, () => {
   });
 
   it("renders an event page with every editing section", () => {
-    const body = renderServicingPage({
-      costListingNames: new Map([[3, "Main hall"]]),
-      costs: [
-        {
-          amount: 9000,
-          date: "2026-07-01T00:00:00.000Z",
-          id: 44,
-          listingId: 3,
-          memo: "Boiler part",
-          revision: 44,
-        },
-      ],
-      event: {
-        bookings: [
+    const body = withOwnerRole(() =>
+      renderServicingPage({
+        costListingNames: new Map([[3, "Main hall"]]),
+        costs: [
           {
-            date: "2026-07-01",
-            durationDays: 2,
+            amount: 9000,
+            date: "2026-07-01T00:00:00.000Z",
+            id: 44,
             listingId: 3,
-            quantity: 2,
+            memo: "Boiler part",
+            revision: 44,
           },
         ],
-        date: "2026-07-01",
-        id: 7,
-        listingTypes: new Map([[3, "standard"]]),
-        name: "Annual service",
-        ticketToken: "tok",
-      },
-      listings: [
-        testListingWithCount({ id: 3, name: "Main hall" }),
-        testListingWithCount({
-          active: false,
-          id: 4,
-          listingType: "daily",
-          name: "Storage room",
-        }),
-      ],
-      session: testSession(),
-    });
+        event: {
+          bookings: [
+            {
+              date: "2026-07-01",
+              durationDays: 2,
+              listingId: 3,
+              quantity: 2,
+            },
+          ],
+          date: "2026-07-01",
+          id: 7,
+          listingTypes: new Map([[3, "standard"]]),
+          name: "Annual service",
+          ticketToken: "tok",
+        },
+        listings: [
+          testListingWithCount({ id: 3, name: "Main hall" }),
+          testListingWithCount({
+            active: false,
+            id: 4,
+            listingType: "daily",
+            name: "Storage room",
+          }),
+        ],
+      }),
+    );
 
     expectIncludesAll(body, [
       "<h1>Annual service</h1>",
@@ -270,11 +268,12 @@ describeWithEnv("servicing cost page", { db: true }, () => {
       name: "Annual service",
       ticketToken: "tok",
     };
-    const unchanged = renderServicingPage({
-      event,
-      listings,
-      session: testSession(),
-    });
+    const unchanged = withOwnerRole(() =>
+      renderServicingPage({
+        event,
+        listings,
+      }),
+    );
     expectIncludesAll(unchanged, [
       "Leave Start date and Days unchanged to keep each hold's dates.",
       "Hall (2) · Wednesday 1 July 2026, Studio (1) · Thursday 2 July 2026.",
@@ -290,7 +289,7 @@ describeWithEnv("servicing cost page", { db: true }, () => {
           startDate: "2026-07-01",
         }),
       );
-      return renderServicingPage({ event, listings, session: testSession() });
+      return withOwnerRole(() => renderServicingPage({ event, listings }));
     });
     expectIncludesAll(diverged, [
       "Saving these dates will apply them to all daily holds.",
@@ -300,37 +299,38 @@ describeWithEnv("servicing cost page", { db: true }, () => {
   });
 
   const renderCostsPage = (adminLevel: "owner" | "editor"): string =>
-    renderServicingPage({
-      costListingNames: new Map([[3, "Main hall"]]),
-      costs: [
-        {
-          amount: 9000,
-          date: "2026-06-30T23:00:00.000Z",
-          id: 44,
-          listingId: 3,
-          memo: "Boiler part",
-          revision: 44,
+    ensureAdminSurface(adminLevel, () =>
+      renderServicingPage({
+        costListingNames: new Map([[3, "Main hall"]]),
+        costs: [
+          {
+            amount: 9000,
+            date: "2026-06-30T23:00:00.000Z",
+            id: 44,
+            listingId: 3,
+            memo: "Boiler part",
+            revision: 44,
+          },
+          {
+            amount: 250,
+            date: "2026-07-02T00:00:00.000Z",
+            id: 45,
+            listingId: 99,
+            memo: "Spare keys",
+            revision: 45,
+          },
+        ],
+        event: {
+          bookings: [{ listingId: 3, quantity: 1 }],
+          date: null,
+          id: 7,
+          listingTypes: new Map([[3, "standard"]]),
+          name: "Annual service",
+          ticketToken: "tok",
         },
-        {
-          amount: 250,
-          date: "2026-07-02T00:00:00.000Z",
-          id: 45,
-          listingId: 99,
-          memo: "Spare keys",
-          revision: 45,
-        },
-      ],
-      event: {
-        bookings: [{ listingId: 3, quantity: 1 }],
-        date: null,
-        id: 7,
-        listingTypes: new Map([[3, "standard"]]),
-        name: "Annual service",
-        ticketToken: "tok",
-      },
-      listings: [testListingWithCount({ id: 3, name: "Main hall" })],
-      session: testSession(adminLevel),
-    });
+        listings: [testListingWithCount({ id: 3, name: "Main hall" })],
+      }),
+    );
 
   it("renders the costs table with its date, note, and money links", async () => {
     const ownerBody = await withSetting(
@@ -365,31 +365,32 @@ describeWithEnv("servicing cost page", { db: true }, () => {
   });
 
   it("renders the servicing list's rows and empty state", () => {
-    const list = renderServicingList(
-      testSession(),
-      [
-        {
-          bookings: [
-            { listingId: 3, quantity: 2 },
-            { listingId: 4, quantity: 1 },
-          ],
-          date: "2026-07-01",
-          id: 7,
-          name: "Annual service",
-          totalQuantity: 3,
-        },
-        {
-          bookings: [],
-          date: null,
-          id: 8,
-          name: "Van MOT",
-          totalQuantity: 0,
-        },
-      ],
-      [
-        testListingWithCount({ id: 3, name: "Main hall" }),
-        testListingWithCount({ id: 4, name: "Storage room" }),
-      ],
+    const list = withOwnerRole(() =>
+      renderServicingList(
+        [
+          {
+            bookings: [
+              { listingId: 3, quantity: 2 },
+              { listingId: 4, quantity: 1 },
+            ],
+            date: "2026-07-01",
+            id: 7,
+            name: "Annual service",
+            totalQuantity: 3,
+          },
+          {
+            bookings: [],
+            date: null,
+            id: 8,
+            name: "Van MOT",
+            totalQuantity: 0,
+          },
+        ],
+        [
+          testListingWithCount({ id: 3, name: "Main hall" }),
+          testListingWithCount({ id: 4, name: "Storage room" }),
+        ],
+      ),
     );
 
     expectIncludesAll(list, [
@@ -407,7 +408,7 @@ describeWithEnv("servicing cost page", { db: true }, () => {
       "Servicing guide",
     ]);
 
-    const emptyList = renderServicingList(testSession(), [], []);
+    const emptyList = withOwnerRole(() => renderServicingList([], []));
     assertStringIncludes(emptyList, "No service events yet.");
   });
 });

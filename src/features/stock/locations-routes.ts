@@ -11,7 +11,7 @@ import { panelPart } from "#features/admin/entity-pages.ts";
 import type { EditEntityPage } from "#features/admin/entity-write-tab.ts";
 import { recordPanelPage } from "#features/admin/record-edit-page.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import { featureRoutes } from "#features/route-gates.ts";
+import { featureRoutes } from "#features/http/route-gates.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { pageRenders } from "#templates/admin/resource-pages.tsx";

@@ -46,7 +46,7 @@ import {
 const BUNDLE_PATH = "bunny-script.ts";
 const MAP_PATH = "bunny-script.ts.map";
 const DEFAULT_CDN_URL = "https://assets.example.com";
-const INLINE_ASSETS = "inline-assets:#features/assets.ts";
+const INLINE_ASSETS = "inline-assets:#features/app/assets.ts";
 const INLINE_PATHS = "inline-asset-paths:#shared/asset-paths.ts";
 const INLINE_WASM = "inline-jsquash-wasm:./wasm-bytes.ts";
 

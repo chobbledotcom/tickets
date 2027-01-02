@@ -79,7 +79,6 @@ const lineOfRow = (row: QuestionBookingRow): AnswerLine | null =>
  */
 export const getQuestionBookings = async (
   questionId: number,
-  privateKey: CryptoKey,
 ): Promise<QuestionBooking[]> => {
   const answer = pickedColumns({
     answer_text: tableNode(tables.answers, "answer").text,
@@ -114,7 +113,6 @@ export const getQuestionBookings = async (
       ORDER BY attendee.created DESC, attendee_answer.attendee_id DESC,
         line.id, attendee_answer.unit_index`,
     ),
-    () => Promise.resolve(privateKey),
     async (row: QuestionBookingRow, readFreeText): Promise<QuestionBooking> => {
       // The booking's listing ids read back from the comma-separated
       // GROUP_CONCAT column, in ascending order.

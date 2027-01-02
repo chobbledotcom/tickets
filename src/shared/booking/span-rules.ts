@@ -13,7 +13,10 @@
 
 import * as v from "valibot";
 import type { Holiday } from "#features/holidays/db.ts";
-import { getBookableStartDates, isBookingRangeValid } from "#shared/dates.ts";
+import {
+  getBookableStartDates,
+  isBookingRangeValid,
+} from "#shared/dates/index.ts";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
 import {
   availableDayCounts,

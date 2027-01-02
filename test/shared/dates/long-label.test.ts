@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { formatDateLongLabel } from "#shared/date-labels.ts";
+import { formatDateLongLabel } from "#shared/dates/labels.ts";
 import { testWithSetting } from "#test-utils/settings.ts";
 
 describe("formatDateLongLabel", () => {

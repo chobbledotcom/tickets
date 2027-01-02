@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { addDays } from "#shared/dates.ts";
+import { addDays } from "#shared/dates/index.ts";
 import { checkAdminPage } from "#test/blackbox/admin-reads/shop.ts";
 import {
   assignListing,
@@ -188,11 +188,11 @@ describeWithEnv("order gallery reads", { db: true, triggers: true }, () => {
         );
         expect(html.includes(link), path).toBe(!full);
       };
-      await cards("/listings", 5);
-      await cards(`/category/${category.slug}`, 5);
+      await cards("/listings", 3);
+      await cards(`/category/${category.slug}`, 3);
       const gallery = await expectWarmPage(
         `/order?start_date=${start}`,
-        5,
+        3,
         stay.name,
         short.name,
       );
@@ -200,7 +200,7 @@ describeWithEnv("order gallery reads", { db: true, triggers: true }, () => {
         full,
       );
       const { calls, result } = await measureWarmRequest(live, live);
-      expect(calls).toBeLessThanOrEqual(4);
+      expect(calls).toBeLessThanOrEqual(2);
       expectState(result.states, stay, full ? soldOut : available);
       expectState(result.states, short, available);
       await calendar(

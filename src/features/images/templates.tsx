@@ -4,23 +4,21 @@
 
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { adminPath } from "#shared/admin-surface.ts";
-import { Flash } from "#shared/forms/flash.tsx";
+import {
+  currentAdminSurface,
+  currentSurfaceAllows,
+} from "#shared/admin-surface/context.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
 import { renderFields } from "#shared/forms/rendering.tsx";
-import { idSet } from "#shared/fp-records.ts";
-import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
+import { idSet } from "#shared/fp/records.ts";
 import { LAZY_THUMBNAIL_FROM } from "#shared/images/picker.ts";
-import { isReadOnly } from "#shared/read-only-mode.ts";
-import { isStorageEnabled } from "#shared/storage/config.ts";
+import { getImageProxyUrl } from "#shared/images/proxy-url.ts";
 import type {
   ReorderColumnOptions,
   TableColumn,
 } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
-import {
-  type FlashPageRenderer,
-  renderAdminPageSpec,
-} from "#templates/admin/admin-page-spec.tsx";
+import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
 import {
   imageFields,
@@ -30,7 +28,7 @@ import {
   type AdminResourcePages,
   catalogParagraph,
   defineRecordPages,
-  editNameColumn,
+  destinationNameColumn,
 } from "#templates/admin/resource-pages.tsx";
 import {
   ActionButton,
@@ -47,9 +45,10 @@ import {
   type ItemLinks,
   itemLinkGridLabels,
 } from "#templates/components/item-link-checkboxes.tsx";
+import { SurfaceLink } from "#templates/components/surface-link.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
-import type { AdminSession, Image } from "#types";
+import type { Image } from "#types";
 import { imageRecord } from "./record.ts";
 
 export type ItemImagePanelProps = {
@@ -59,7 +58,6 @@ export type ItemImagePanelProps = {
   uploadAction: string;
   linkedImages: Image[];
   allImages: Image[];
-  error?: string | undefined;
 };
 
 const imageValue = (image?: Image): Record<string, string | number | null> => ({
@@ -83,7 +81,7 @@ const imageColumns: readonly TableColumn<Image>[] = [
     "images.column.thumbnail",
     (image, _context, position) => thumbnail(image, position),
   ),
-  editNameColumn("imageEdit"),
+  destinationNameColumn("imageEdit"),
   translatedTableColumn("images.field.alt_text", (image) => image.altText),
 ];
 
@@ -99,11 +97,13 @@ const imageGridItem = (image: Image, position: number): JSX.Element => {
       <li class="image-library-item">
         {name}
         <p>{t("images.delete.pending")}</p>
-        {isReadOnly() ? null : (
-          <a href={adminPath("imageDelete", { id: image.id })}>
-            {t("images.delete.retry")}
-          </a>
-        )}
+        <SurfaceLink
+          fallback="hide"
+          params={{ id: image.id }}
+          route="imageDelete"
+        >
+          {t("images.delete.retry")}
+        </SurfaceLink>
       </li>
     );
   }
@@ -111,12 +111,7 @@ const imageGridItem = (image: Image, position: number): JSX.Element => {
   const picture = thumbnail(image, position);
   return (
     <li class="image-library-item">
-      {isReadOnly() ? (
-        <>
-          {name}
-          {picture}
-        </>
-      ) : (
+      {currentSurfaceAllows("imageEdit") ? (
         <a
           class="image-library-open"
           data-image-edit-id={String(image.id)}
@@ -126,6 +121,11 @@ const imageGridItem = (image: Image, position: number): JSX.Element => {
           {name}
           {picture}
         </a>
+      ) : (
+        <>
+          {name}
+          {picture}
+        </>
       )}
       {image.altText === "" ? null : (
         <p class="image-library-alt" tabindex="0">
@@ -184,18 +184,19 @@ export const getImagePages = (): Pick<AdminResourcePages<Image>, "listPage"> =>
       empty: catalogParagraph("images.empty"),
       guide: true,
       render: imageGrid,
-      ...(isStorageEnabled() ? {} : { unavailable: storageDisabledNotice() }),
+      ...(currentAdminSurface().storage
+        ? {}
+        : { unavailable: storageDisabledNotice() }),
     },
   });
 
-export const adminImageNewPage: FlashPageRenderer = (session, error, success) =>
+export const adminImageNewPage = (): string =>
   renderAdminPageSpec({
-    body: isStorageEnabled()
-      ? imageUploadForm("/admin/images", "save", t("images.new.submit"))
-      : storageDisabledNotice(),
-    flash: { error, success },
+    body: () =>
+      currentAdminSurface().storage
+        ? imageUploadForm("/admin/images", "save", t("images.new.submit"))
+        : storageDisabledNotice(),
     route: "images",
-    session,
     title: t("images.new.heading"),
   });
 
@@ -248,27 +249,14 @@ export const imageEditBody = ({
       />
       {SaveChangesButton()}
     </AdminPostForm>
-    {isReadOnly() ? null : imageDeleteZone(image)}
+    {currentSurfaceAllows("imageDelete") ? imageDeleteZone(image) : null}
   </>
 );
 
-/** What the full edit page shows: the form body, the viewer, and any message
- *  from a rejected save. */
-export type ImageEditPageProps = ImageEditContent & {
-  session: AdminSession;
-  error?: string | undefined;
-};
-
-export const adminImageEditPage = ({
-  session,
-  error,
-  ...content
-}: ImageEditPageProps): string =>
+export const adminImageEditPage = (content: ImageEditContent): string =>
   renderAdminPageSpec({
     body: imageEditBody(content),
-    flash: { error },
     route: "images",
-    session,
     title: t("images.edit.heading", { name: content.image.name }),
   });
 
@@ -313,21 +301,14 @@ export const ItemImagesPanel = ({
   uploadAction,
   linkedImages,
   allImages,
-  error,
   reorder,
 }: ItemImagePanelProps): JSX.Element => {
-  if (!isStorageEnabled()) {
-    return (
-      <>
-        <Flash error={error} />
-        {storageDisabledNotice()}
-      </>
-    );
+  if (!currentAdminSurface().storage) {
+    return storageDisabledNotice();
   }
   const selectedIds = idSet(linkedImages);
   return (
     <>
-      <Flash error={error} />
       <h2>{t("images.item.current")}</h2>
       {linkedImages.length === 0 ? (
         <p>{t("images.item.none")}</p>

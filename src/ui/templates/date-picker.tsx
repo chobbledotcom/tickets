@@ -19,7 +19,7 @@ import {
   formatMonthLabel,
   monthsAround,
   shiftMonth,
-} from "#shared/date-labels.ts";
+} from "#shared/dates/labels.ts";
 
 /** A single date offered by the picker. */
 export type DatePickerDate = {

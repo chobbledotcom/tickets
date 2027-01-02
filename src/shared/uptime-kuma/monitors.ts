@@ -1,7 +1,7 @@
 import type { BuiltSite } from "#features/built-sites/types.ts";
 import { t } from "#i18n";
 import { bearerAuthorization } from "#shared/bearer.ts";
-import { logDebug } from "#shared/logger.ts";
+import { logDebug } from "#shared/logger/index.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {
   type UptimeKumaClient,

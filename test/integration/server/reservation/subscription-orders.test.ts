@@ -2,11 +2,11 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import * as v from "valibot";
+import { processBooking } from "#booking/index.ts";
 import { settings } from "#db/settings.ts";
 import { processParentApiBooking } from "#features/api/folded-booking.ts";
 import { ListingBookingBodySchema } from "#features/api/request-schemas.ts";
 import { t } from "#i18n";
-import { processBooking } from "#shared/booking.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -69,10 +69,6 @@ const bookParentThroughApi = async (unitPrice: number) => {
     parent: { maxAttendees: 10, unitPrice },
   });
   const response = await processParentApiBooking(
-    new Request("http://localhost/api/listings/x/book", {
-      headers: { host: "localhost" },
-      method: "POST",
-    }),
     await withMonthlyPlan(parent),
     v.parse(ListingBookingBodySchema, {
       children: [{ quantity: 1, slug: child.slug }],
@@ -120,9 +116,10 @@ describeWithEnv("subscription orders", { db: true, triggers: true }, () => {
 
   it("refuses a subscription through the API on a site that takes no payment", async () => {
     const listing = await monthlyListing();
-    expect(
-      await processBooking(listing, CONTACT, 1, null, "http://localhost"),
-    ).toEqual({ error: t(NEEDS_STRIPE), kind: "refused" });
+    expect(await processBooking(listing, CONTACT, 1, null)).toEqual({
+      error: t(NEEDS_STRIPE),
+      kind: "refused",
+    });
     await expectNoBooking(listing);
   });
 
@@ -136,9 +133,10 @@ describeWithEnv("subscription orders", { db: true, triggers: true }, () => {
   it("refuses a subscription through the API when nothing is paid today", async () => {
     await setupStripe();
     const listing = await monthlyListing();
-    expect(
-      await processBooking(listing, CONTACT, 1, null, "http://localhost", 0),
-    ).toEqual({ error: t(FREE), kind: "refused" });
+    expect(await processBooking(listing, CONTACT, 1, null, 0)).toEqual({
+      error: t(FREE),
+      kind: "refused",
+    });
     await expectNoBooking(listing);
   });
 
@@ -154,9 +152,7 @@ describeWithEnv("subscription orders", { db: true, triggers: true }, () => {
     await setupStripe();
     const listing = await monthlyListing();
     const asked = await withStubbedCheckout(async () => {
-      expect(
-        await processBooking(listing, CONTACT, 2, null, "http://localhost"),
-      ).toEqual({
+      expect(await processBooking(listing, CONTACT, 2, null)).toEqual({
         checkoutUrl: CHECKOUT_URL,
         kind: "checkout",
         sessionId: "cs_test",

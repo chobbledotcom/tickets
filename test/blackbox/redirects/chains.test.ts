@@ -7,13 +7,8 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import {
-  LIST,
-  listedRedirects,
-  sentFrom,
-  shopWith,
-} from "#test/blackbox/redirects/support.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { LIST, listedRedirects, sentFrom, shopWith } from "./support.ts";
 
 /* jscpd:ignore-start -- lists of strings, not code */
 const WRITINGS: Record<string, string[]> = {

@@ -5,9 +5,9 @@ import { settings } from "#db/settings.ts";
 import { builderApi } from "#features/builder/build.ts";
 import { takePooledSiteForBuyer } from "#features/built-sites/claims.ts";
 import { builtSites, insertBuiltSite } from "#features/built-sites/db.ts";
-import { addMonthsIso } from "#shared/dates.ts";
+import { addMonthsIso } from "#shared/dates/index.ts";
 import { nowIso } from "#shared/now.ts";
-import { assignAndNotifyBuiltSites } from "#shared/site-assignment.ts";
+import { assignAndNotifyBuiltSites } from "#shared/site/assignment.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   forbidBuildDuringAssignment,

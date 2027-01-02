@@ -21,16 +21,16 @@ import { setGroupPackageMembers, setListingGroups } from "#db/groups.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
+import { assembleCheckoutMetadata } from "#payment/helpers.ts";
+import type { CheckoutIntent } from "#payment/index.ts";
 import { handleRequest } from "#routes";
-import { priceCheckout } from "#shared/checkout-pricing.ts";
+import { priceCheckout } from "#shared/checkout/pricing.ts";
 import {
   PACKAGE_SELECT_PREFIX,
   SELECT_PREFIX,
   START_DATE_FIELD,
-} from "#shared/order-select.ts";
-import { assembleCheckoutMetadata } from "#shared/payment-helpers.ts";
-import type { CheckoutIntent } from "#shared/payments.ts";
-import { stripePaymentProvider } from "#shared/stripe-provider.ts";
+} from "#shared/order/select.ts";
+import { stripePaymentProvider } from "#shared/stripe/provider.ts";
 import { openAttendeeEditor } from "#test/specs/support/e2e-actions.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import {

@@ -8,7 +8,6 @@
  * that is not a field list — the attendee-status checkboxes — still fits.
  */
 
-import { siteAllowsAdminPost } from "#features/app/action-availability.ts";
 import type { GuideSectionId } from "#features/guide/anchors.ts";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
@@ -18,7 +17,7 @@ import type {
   AdminPathParams,
   AdminRecordDestinationId,
 } from "#shared/admin-surface/ids.ts";
-import { adminPath, adminPattern } from "#shared/admin-surface.ts";
+import { adminPath, adminPattern } from "#shared/admin-surface/index.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { renderFields } from "#shared/forms/rendering.tsx";
 import type { FieldValues } from "#shared/forms/values.ts";
@@ -39,11 +38,11 @@ import { ActionButton } from "#templates/components/actions.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { FormSections } from "#templates/components/aggregate-sections.tsx";
 import { HeadedContent } from "#templates/components/prose-heading.tsx";
+import { SurfaceLink } from "#templates/components/surface-link.tsx";
 import {
   translatedTableColumn,
   translatedTableHeader,
 } from "#templates/components/translated-table-column.ts";
-import type { AdminSession } from "#types";
 
 /** The catalog key of each list and create page label. The resource key
  *  supplies every key: `<resource>.add.heading`, `<resource>.add.submit`,
@@ -141,23 +140,22 @@ export const writableNameColumn = <TEntity,>(
   header: translatedTableHeader("common.name"),
 });
 
-/** A "Name" column whose text links to the row's edit page at `route`. The
- *  edit page refuses read-only mode, so that mode shows bare text. */
-export const editNameColumn = <
+/** A "Name" column whose text links to the row's admin route when the
+ *  viewer's surface allows it, and shows bare text otherwise. */
+export const destinationNameColumn = <
   Id extends AdminRecordDestinationId,
   TEntity extends { id: number; name: string },
 >(
   route: Id,
 ): TableColumn<TEntity> =>
-  translatedTableColumn("common.name", (entity) =>
-    !siteAllowsAdminPost(route) ? (
-      entity.name
-    ) : (
-      <a href={adminPath(route, { id: entity.id } as AdminPathParams<Id>)}>
-        {entity.name}
-      </a>
-    ),
-  );
+  translatedTableColumn("common.name", (entity) => (
+    <SurfaceLink
+      params={{ id: entity.id } as AdminPathParams<Id>}
+      route={route}
+    >
+      {entity.name}
+    </SurfaceLink>
+  ));
 
 /** A table column whose link opens a row's admin page even in read-only mode. */
 export const recordLinkColumn = <TEntity, Id extends AdminRecordDestinationId>(
@@ -184,7 +182,6 @@ export const deleteLinkColumn = <TEntity,>(
  *  order that the record list route passes them. */
 export type AdminListPage<TEntity> = (
   entities: TEntity[],
-  session: AdminSession,
   success?: string,
   error?: string,
 ) => string;
@@ -194,7 +191,7 @@ export interface AdminResourcePages<
   TRow = TEntity,
 > {
   listPage: AdminListPage<TRow>;
-  newPage: (session: AdminSession, error?: string) => string;
+  newPage: (error?: string) => string;
 }
 
 /** The page that each facet builds. */
@@ -263,7 +260,7 @@ export const defineAdminResourcePages = <
 ): ResourcePagesOf<Config, TEntity, TRow> => {
   const label = (name: PageLabel): string => pageLabel(config.resource, name);
   const newPath = `${config.basePath}/new`;
-  const listPage: AdminListPage<TRow> = (rows, session, success, error) => {
+  const listPage: AdminListPage<TRow> = (rows, success, error) => {
     const { add, empty, extraActions, guide, ...list } =
       config.list as ResourceList<TRow>;
     const actions =
@@ -281,14 +278,13 @@ export const defineAdminResourcePages = <
       guide,
       list: { ...list, empty, items: rows },
       route: config.route,
-      session,
       title: label("listTitle"),
     });
   };
 
   // The create page marks the create link in the nav when a section's
   // sub-nav holds one.
-  const newPage = (session: AdminSession, error?: string): string =>
+  const newPage = (error?: string): string =>
     renderAdminPageSpec({
       body: (
         <HeadedContent heading={label("addHeading")}>
@@ -306,7 +302,6 @@ export const defineAdminResourcePages = <
       ),
       flash: { error },
       route: navEntryAtOrNull(newPath) ?? config.route,
-      session,
       title: label("addTitle"),
     });
   return {
@@ -349,6 +344,5 @@ export const pageRenders = <TEntity extends { id: number }, TRow>(
 ) => ({
   renderList: (...args: Parameters<AdminListPage<TRow>>) =>
     getPages().listPage(...args),
-  renderNew: (session: AdminSession, error?: string) =>
-    getPages().newPage(session, error),
+  renderNew: (error?: string) => getPages().newPage(error),
 });

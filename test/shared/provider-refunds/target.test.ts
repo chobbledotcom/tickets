@@ -5,12 +5,12 @@ import { queryAll } from "#db/client.ts";
 import { paymentReferenceIndex } from "#db/payment-reference-store.ts";
 import { sql } from "#db/sql.ts";
 import { refundCallbackReplayIndex } from "#payment/refund-request-identity.ts";
-import { REFUND_OBSERVATION_DELAY_MS } from "#shared/provider-refunds/state.ts";
 import {
   type ProviderRefundDependencies,
   type ProviderRefundTarget,
   requestProviderRefund,
-} from "#shared/provider-refunds.ts";
+} from "#shared/provider-refunds/index.ts";
+import { REFUND_OBSERVATION_DELAY_MS } from "#shared/provider-refunds/state.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { chargeMoney, foundCharge } from "#test-utils/payment-state.ts";
 import {

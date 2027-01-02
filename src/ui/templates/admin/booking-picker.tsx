@@ -5,14 +5,14 @@
  * into the shared admin modal and fills the list from `/admin/bookings/options`.
  */
 
-import { t } from "#i18n";
 import {
   BOOKING_OPTION_KINDS,
   BOOKING_PICKER_ID,
   BOOKING_PICKER_NOTES,
   BOOKING_PICKER_TITLE_COPY,
   type BookingPickerNote,
-} from "#shared/booking-embed.ts";
+} from "#booking/embed.ts";
+import { t } from "#i18n";
 import { PickerNotes, PickerTemplate } from "#templates/admin/image-picker.tsx";
 
 const bookingPickerNotes = (): Record<BookingPickerNote, string> => ({

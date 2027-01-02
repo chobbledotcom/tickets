@@ -1,7 +1,7 @@
 // effects: pure
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 
 /** The price line a product card shows: the "from" prefix for a
  *  pay-what-you-want listing, and nothing when the listing is free. */

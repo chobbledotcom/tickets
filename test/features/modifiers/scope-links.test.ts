@@ -3,7 +3,6 @@ import { expect } from "@std/expect";
 import { beforeEach, describe, it } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
 import {
-  getAllModifiers,
   modifierAnswerIdsPart,
   modifierGroups,
   modifierListings,
@@ -15,6 +14,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { seedQuestion } from "#test-utils/db-helpers/question-seeds.ts";
+import { getAllModifiers } from "#test-utils/modifiers.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 import { enableFeature } from "#test-utils/settings.ts";

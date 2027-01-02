@@ -1,11 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { Alias } from "#scripts/check-imports/rules.ts";
-import {
-  importCycles,
-  modulesOf,
-  type SourceFile,
-} from "#test/scripts/code-quality/import-cycles.ts";
+import { importCycles, modulesOf, type SourceFile } from "./import-cycles.ts";
 
 const ALIASES: Alias[] = [
   { name: "#shared/", target: "./src/shared/" },

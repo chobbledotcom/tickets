@@ -2,15 +2,15 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { setFlashContext, setFlashFormId } from "#shared/flash-context.ts";
+import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import {
   entityPageView,
   renderSection,
   type SummaryRow,
 } from "#templates/admin/entity-pages.tsx";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
@@ -158,7 +158,6 @@ describe("entityPageView", () => {
         rows: [{ labelKey: "common.name", value: "Jane" }],
       },
     ],
-    session: OWNER_SESSION,
     tabs: [
       {
         active: true,
@@ -174,8 +173,11 @@ describe("entityPageView", () => {
     title: "Attendee: Jane",
   };
 
+  const pageView = (v: Parameters<typeof entityPageView>[0]): string =>
+    withOwnerRole(() => entityPageView(v));
+
   it("renders title, banner, tab strip, and the sections in order", () => {
-    const html = entityPageView(view);
+    const html = pageView(view);
     expectIncludesAll(html, [
       "<h1>Attendee: Jane</h1>",
       '<output class="warning">note</output>',
@@ -187,7 +189,7 @@ describe("entityPageView", () => {
   });
 
   it("renders proseExtra inside the prose block, right after the h1", () => {
-    const html = entityPageView({
+    const html = pageView({
       ...view,
       proseExtra: Raw({ html: '<p><a href="/add-note">Add a note</a></p>' }),
     });
@@ -202,7 +204,7 @@ describe("entityPageView", () => {
   });
 
   it("pins the header block across view transitions via .entity-header", () => {
-    const html = entityPageView(view);
+    const html = pageView(view);
     // The header carries the view-transition-name hook so the entity title
     // holds still while only the panel beneath the tabs transitions.
     assertStringIncludes(html, '<div class="prose entity-header">');
@@ -211,7 +213,7 @@ describe("entityPageView", () => {
   it("renders flanking nav beside the h1, never inside it", () => {
     // The pager links' aria-labels must not reach the heading: a
     // screen-reader walking by headings hears the record's name alone.
-    const html = entityPageView({
+    const html = pageView({
       ...view,
       titleNav: {
         after: Raw({ html: '<a href="/next" aria-label="Next">→</a>' }),
@@ -230,7 +232,7 @@ describe("entityPageView", () => {
   });
 
   it("marks only the active tab with aria-current=page", () => {
-    const html = entityPageView(view);
+    const html = pageView(view);
     expectIncludesAll(html, [
       '<a aria-current="page" class="active" href="/admin/attendees/5">Overview</a>',
       '<a href="/admin/attendees/5/edit">Edit</a>',
@@ -238,13 +240,13 @@ describe("entityPageView", () => {
   });
 
   it("uses link semantics, never ARIA tablist", () => {
-    const html = entityPageView(view);
+    const html = pageView(view);
     assert(!html.includes("tablist"));
     assert(!html.includes('role="tab"'));
   });
 
   it("groups the page and each tab section with the shared spacing components", () => {
-    const html = entityPageView({
+    const html = pageView({
       ...view,
       sections: [
         ...view.sections,
@@ -262,7 +264,7 @@ describe("entityPageView", () => {
   });
 
   it("a section that renders nothing is dropped, not left as an empty group", () => {
-    const html = entityPageView({
+    const html = pageView({
       ...view,
       sections: [
         // An actions section with no actions renders null…
@@ -278,19 +280,39 @@ describe("entityPageView", () => {
     expect((html.match(/class="page-block"/g) ?? []).length).toBe(1);
   });
 
-  it("a form-scoped flash waits outside the page, not inside its regions", async () => {
-    const scoped = await withRequestContext(() => {
-      // A redirect targeted a form, so the flash belongs to that form — the
-      // page must leave it for the layout's backstop above the page regions.
-      setFlashContext({ success: "Saved." });
-      setFlashFormId("entity-edit");
-      return entityPageView(view);
+  it("renders an unconsumed request flash inside the admin page below the nav", async () => {
+    const scoped = await withRequestContext(() => pageView(view), {
+      flash: { success: "Saved." },
+      formId: "entity-edit",
     });
     assertStringIncludes(scoped, "Saved.");
-    // The backstop renders before the admin nav; a page-level render would
-    // sit inside the page regions, below it.
-    expect(scoped.indexOf('role="alert">Saved.')).toBeLessThan(
+    expect(scoped.indexOf('role="alert">Saved.')).toBeGreaterThan(
       scoped.indexOf('class="admin-nav-group"'),
+    );
+    expect((scoped.match(/Saved\./g) ?? []).length).toBe(1);
+  });
+
+  it("places a targeted request flash inside the matching entity CsrfForm", async () => {
+    const scoped = await withRequestContext(
+      () =>
+        pageView({
+          ...view,
+          sections: [
+            {
+              html: CsrfForm({
+                action: "/admin/attendees/5/edit",
+                children: Raw({ html: "<p>Edit fields</p>" }),
+                id: "entity-edit",
+              }),
+              kind: "custom",
+            },
+          ],
+        }),
+      { flash: { success: "Saved." }, formId: "entity-edit" },
+    );
+    expect((scoped.match(/Saved\./g) ?? []).length).toBe(1);
+    expect(scoped.indexOf('role="alert">Saved.')).toBeGreaterThan(
+      scoped.indexOf('id="entity-edit"'),
     );
   });
 });

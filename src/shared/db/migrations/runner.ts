@@ -4,8 +4,8 @@
  */
 
 import { errorMessage } from "#shared/error-message.ts";
-import { collectItemsAsync } from "#shared/fp-cells.ts";
-import { logDebug } from "#shared/logger.ts";
+import { collectItemsAsync } from "#shared/fp/cells.ts";
+import { logDebug } from "#shared/logger/index.ts";
 import { retryWithBackoff } from "#shared/retry.ts";
 import {
   BUNNY_SUBREQUEST_LIMIT,

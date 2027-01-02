@@ -1,10 +1,10 @@
 import { assert } from "@std/assert";
 import { groups } from "#db/groups.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { listingNamed } from "#test/specs/support/listings.ts";
-import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import type { Group } from "#types";
+import { listingNamed } from "./listings.ts";
+import type { TicketsWorld } from "./world.ts";
 
 /** Find a group by name from the live group set. Returns `undefined` when no
  *  group with that name exists. Searches the cache rather than remembering an

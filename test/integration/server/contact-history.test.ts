@@ -5,10 +5,13 @@ import { getContactRecord, hashEmail } from "#db/contact-preferences.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectHtml, expectStatus } from "#test-utils/assertions.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
-import { adminFormPost, adminGet } from "#test-utils/session.ts";
+import {
+  adminFormPost,
+  adminGet,
+  withTestSession,
+} from "#test-utils/session.ts";
 
 /** Sits beside the story `@story:attendees.the-record-kept-about-someone`:
  * these own the a11y markup, read-only guard, full-field overwrite, and
@@ -44,7 +47,6 @@ describeWithEnv("server (/admin/history/:hmac)", { db: true }, () => {
 
   describe("POST", () => {
     it("overwrites the counts and note, redirecting back to the editor", async () => {
-      const pk = await getTestPrivateKey();
       const hash = await hashEmail("saveme@example.com");
       const param = base64ToBase64Url(hash);
       const { response } = await adminFormPost(`/admin/history/${param}`, {
@@ -62,7 +64,7 @@ describeWithEnv("server (/admin/history/:hmac)", { db: true }, () => {
         "Contact record saved",
       )(response);
 
-      const record = await getContactRecord(hash, pk);
+      const record = await withTestSession(() => getContactRecord(hash));
       expect(record.publicBookingCount).toBe(11);
       expect(record.adminBookingCount).toBe(3);
       expect(record.contactCount).toBe(7);
@@ -73,14 +75,13 @@ describeWithEnv("server (/admin/history/:hmac)", { db: true }, () => {
     });
 
     it("coerces blank/negative counters to zero", async () => {
-      const pk = await getTestPrivateKey();
       const hash = await hashEmail("coerce@example.com");
       await adminFormPost(`/admin/history/${base64ToBase64Url(hash)}`, {
         adminBookingCount: "-5",
         publicBookingCount: "",
         visits: "4",
       });
-      const record = await getContactRecord(hash, pk);
+      const record = await withTestSession(() => getContactRecord(hash));
       expect(record.publicBookingCount).toBe(0);
       expect(record.adminBookingCount).toBe(0);
       expect(record.visits).toBe(4);

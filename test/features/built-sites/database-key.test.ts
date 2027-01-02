@@ -10,8 +10,8 @@ import {
   findBuiltSiteByIdPrimary,
   updateBuiltSite,
 } from "#features/built-sites/db.ts";
-import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
-import { bunnyDbProvider } from "#shared/bunny-db.ts";
+import { bunnyCdnApi } from "#shared/bunny/cdn.ts";
+import { bunnyDbProvider } from "#shared/bunny/db.ts";
 import { DATABASE_KEY_PAUSE_SECONDS } from "#shared/database-key-rotation.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";

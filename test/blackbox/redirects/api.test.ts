@@ -9,13 +9,9 @@ import * as v from "valibot";
 import { t } from "#i18n";
 import type { Api } from "#test/blackbox/api.ts";
 import { expectRefusedApiWrites } from "#test/blackbox/record-pages.ts";
-import {
-  addRedirect,
-  sentFrom,
-  shopWith,
-} from "#test/blackbox/redirects/support.ts";
 import { openApi } from "#test/blackbox/seed.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { addRedirect, sentFrom, shopWith } from "./support.ts";
 
 const PATH = "/api/admin/redirects";
 

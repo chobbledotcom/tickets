@@ -102,11 +102,8 @@ describeWithEnv("servicing §8 — calendar, groups & feeds", { db: true }, () =
   });
 
   it("kind lookups return an empty map for an empty attendee id list", async () => {
-    const links = await readTestPart(
-      attendeeLinksPart([], () => {
-        throw new Error("An empty log must not ask for a key");
-      }),
-    );
+    // Runs outside withTestSession: succeeds only when no key is requested.
+    const links = await readTestPart(attendeeLinksPart([]));
     expect(links).toEqual({ kinds: new Map(), names: new Map() });
   });
 

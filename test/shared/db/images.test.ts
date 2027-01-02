@@ -4,8 +4,8 @@ import { describe, it } from "@std/testing/bdd";
 import { executeBatch, queryAll, withTransaction } from "#db/client.ts";
 import {
   addPageImageUrls,
-  addTicketPageImageUrls,
   imageUrlsFor,
+  ticketPageImageUrlsPart,
 } from "#db/image-urls.ts";
 import {
   appendImageToItem,
@@ -14,9 +14,9 @@ import {
   getImagesByIds,
   getImagesForItem,
   getImageUsesForImage,
-  getListingImage,
   imageLinks,
   insertImageRecord,
+  listingImagePart,
   setImagesForItem,
   setItemsForImage,
 } from "#db/images.ts";
@@ -27,7 +27,7 @@ import { itemLinkTargets } from "#shared/item-links/target.ts";
 import {
   currentRequestStore,
   getPageImageUrls,
-} from "#shared/request-context.ts";
+} from "#shared/request/context.ts";
 import { nonEmptyString } from "#shared/validation/string.ts";
 import { insertBrokenImage } from "#test-utils/admin-images.ts";
 import { expectEncryptedAtRest } from "#test-utils/assertions.ts";
@@ -43,6 +43,7 @@ import {
   projectionCases,
 } from "#test-utils/image-projections.ts";
 import { expectQueryRows } from "#test-utils/query-rows.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 import type { Image } from "#types";
 
@@ -214,7 +215,7 @@ describeWithEnv("db > images", { db: true }, () => {
     });
 
     it("returns empty image fields for an item without an image", async () => {
-      expect(await getListingImage(9999)).toEqual({
+      expect(await readTestPart(listingImagePart(9999))).toEqual({
         imageAltText: "",
         imageThumbUrl: "",
         imageUrl: "",
@@ -402,6 +403,9 @@ describeWithEnv("db > images", { db: true }, () => {
         (a, b) => a[0] - b[0],
       );
 
+    const loadTicketImages = (
+      page: Parameters<typeof ticketPageImageUrlsPart>[0],
+    ) => readTestPart(ticketPageImageUrlsPart(page));
     it("writes one ticket page's references into the request's page-image slot", async () => {
       const poster = await makeImage("Poster");
       const kit = await makeImage("Kit");
@@ -409,9 +413,8 @@ describeWithEnv("db > images", { db: true }, () => {
       const dune = await makeImage("Dune");
       const anchor = await makeImage("Anchor");
       const beacon = await makeImage("Beacon");
-
       await withRequestContext(async () => {
-        await addTicketPageImageUrls({
+        await loadTicketImages({
           footer: `![Beacon](img#${beacon.id})`,
           groupDescription: `![Coast](img#${coast.id})`,
           listings: [
@@ -430,7 +433,6 @@ describeWithEnv("db > images", { db: true }, () => {
           ],
           terms: `![Dune](img#${dune.id})`,
         });
-
         expect(slotEntries()).toEqual([
           [poster.id, "/image/poster.webp"],
           [kit.id, "/image/kit.webp"],
@@ -448,7 +450,7 @@ describeWithEnv("db > images", { db: true }, () => {
 
       await withRequestContext(async () => {
         await addPageImageUrls([`![Poster](img#${poster.id})`]);
-        await addTicketPageImageUrls({
+        await loadTicketImages({
           listings: [],
           packages: [{ description: `![Anchor](img#${anchor.id})` }],
           questions: [],
@@ -463,7 +465,7 @@ describeWithEnv("db > images", { db: true }, () => {
 
     it("writes an empty slot when no text names an image", async () => {
       await withRequestContext(async () => {
-        await addTicketPageImageUrls({
+        await loadTicketImages({
           listings: [{ listing: { description: null } }],
           packages: [{ description: "plain words only" }],
           questions: [],
@@ -475,7 +477,7 @@ describeWithEnv("db > images", { db: true }, () => {
 
     it("stays silent outside a request", async () => {
       await addPageImageUrls(["![Poster](img#1)"]);
-      await addTicketPageImageUrls({
+      await loadTicketImages({
         listings: [],
         packages: [{ description: "![Anchor](img#2)" }],
         questions: [],

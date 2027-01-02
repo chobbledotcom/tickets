@@ -6,7 +6,9 @@
 
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
-import { adminPath } from "#shared/admin-surface.ts";
+import { currentSurfaceAllows } from "#shared/admin-surface/context.ts";
+import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
+import { adminRecordPath } from "#shared/admin-surface/index.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { dataPageRenderer } from "#templates/admin/admin-page-spec.tsx";
@@ -24,34 +26,34 @@ export type ExternalSourceEntry = {
   source: ExternalSource;
 };
 
-/** The site's word for each kind of record a link can name. */
-const RECORD_KIND: Record<ExternalSourceLink["linkType"], string> = {
-  attendee: "Customer",
-  group: "Group",
-  listing: "Listing",
-  review: "Review",
+type ExternalRecordTarget = {
+  readonly destination: AdminDestinationId;
+  readonly label: string;
 };
 
-/** The admin page of the record a link names. */
-const recordPath = (link: ExternalSourceLink): string => {
-  if (link.linkType === "attendee") {
-    return adminPath("attendee", { attendeeId: link.linkId });
-  }
-  if (link.linkType === "group") {
-    return adminPath("group", { id: link.linkId });
-  }
-  if (link.linkType === "review") {
-    return adminPath("reviewEdit", { id: link.linkId });
-  }
-  return adminPath("listing", { id: link.linkId });
+/** The site's word and admin route for each kind of record a link can name. */
+/* jscpd:ignore-start -- static data, not code */
+const RECORD_TARGETS: Record<
+  ExternalSourceLink["linkType"],
+  ExternalRecordTarget
+> = {
+  attendee: { destination: "attendee", label: "Customer" },
+  group: { destination: "group", label: "Group" },
+  listing: { destination: "listing", label: "Listing" },
+  review: { destination: "reviewEdit", label: "Review" },
 };
+/* jscpd:ignore-end */
 
-/** The record a link names, opening its own admin page. */
-const recordLink = (link: ExternalSourceLink): Child => (
-  <a href={recordPath(link)}>
-    {`${RECORD_KIND[link.linkType]} ${link.linkId}`}
-  </a>
-);
+/** Link to a record's admin page when the active surface allows it. */
+const recordLink = (link: ExternalSourceLink): Child => {
+  const { destination, label } = RECORD_TARGETS[link.linkType];
+  const text = `${label} ${link.linkId}`;
+  return currentSurfaceAllows(destination) ? (
+    <a href={adminRecordPath(destination, link.linkId)}>{text}</a>
+  ) : (
+    text
+  );
+};
 
 /** The address the source's pattern gives this link, or the site's word for a
  *  record the other system has not named yet. */

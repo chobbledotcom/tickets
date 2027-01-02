@@ -6,7 +6,7 @@ import { KIND } from "#accounting/kinds.ts";
 import { transfersByAccount } from "#accounting/queries.ts";
 import { getServicingCosts } from "#features/servicing/cost-legs.ts";
 import { sortedNumbers } from "#fp";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import { checkAdminPage } from "#test/blackbox/admin-reads/shop.ts";
 import { loggedIn } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

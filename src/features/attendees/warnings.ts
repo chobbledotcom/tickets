@@ -16,7 +16,6 @@ import {
 } from "#db/attendees/plan-sale-rows.ts";
 import { readPage } from "#db/fill-together.ts";
 import { listingChildren } from "#db/listing-parents.ts";
-import { getAllListings } from "#db/listings/records.ts";
 import { attendeeNotesPart } from "#db/notes/queries.ts";
 import { paymentReferenceIdsPart } from "#db/payment-references.ts";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
@@ -31,8 +30,8 @@ import {
   requiredMapValue,
   unique,
 } from "#fp";
-import { mapMapValues } from "#shared/fp-records.ts";
-import { isIncompletePayment } from "#shared/incomplete-payment.ts";
+import { isIncompletePayment } from "#payment/incomplete.ts";
+import { mapMapValues } from "#shared/fp/records.ts";
 import type { Attendee, Listing } from "#types";
 import type { KeyedLineAnswerRow } from "./line-answers.ts";
 
@@ -184,20 +183,20 @@ const warningIds = <Key extends string, Row extends Record<Key, number>>(
   key: Key,
 ) => unique(rows.map((row) => row[key]));
 
-type ListScope =
-  | { kind: "browser"; listings: readonly WarningListing[] }
+type ListScope = { listings: readonly WarningListing[] } & (
+  | { kind: "browser" }
   | {
       kind: "roster";
       listingId: number;
       orders: TicketPair[];
       questions: QuestionWithAnswers[];
-    };
+    }
+);
 
 /** The browser supplies whole orders. A roster must also check the buyer's
  * other listings, but only for the people on the selected date. */
 export const loadAttendeeListDetails = async (
   attendees: readonly BrowserWarningLine[],
-  privateKey: CryptoKey,
   scope: ListScope,
 ) => {
   const people = byId(attendees);
@@ -208,12 +207,7 @@ export const loadAttendeeListDetails = async (
       : mapNotNullish((line: BrowserWarningLine) =>
           line.quantity > 0 ? linePair(line) : null,
         )(attendees);
-  const listings =
-    scope.kind === "browser"
-      ? scope.listings
-      : booked.length
-        ? await getAllListings()
-        : [];
+  const { listings } = scope;
   const planIds = listings
     .filter((item) => item.assignBuiltSite)
     .map((item) => item.id);
@@ -237,11 +231,8 @@ export const loadAttendeeListDetails = async (
       { questions: scope.kind === "roster" ? scope.questions : [] },
       scope.kind === "roster" ? [scope.listingId] : [],
       attendeeIds,
-      privateKey,
     ),
-    systemNotes: attendeeNotesPart(attendeeIds, () =>
-      Promise.resolve(privateKey),
-    ),
+    systemNotes: attendeeNotesPart(attendeeIds),
   };
   const { childIdsByParent, questionData, systemNotes, ...facts } =
     await readPage({

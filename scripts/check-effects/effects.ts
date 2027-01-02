@@ -21,10 +21,10 @@ export const EFFECT_ROOTS: Readonly<Record<EffectName, readonly string[]>> = {
     "#db/database-client.ts",
     "#shared/fetch.ts",
     "#shared/sentry-sdk.ts",
-    "#shared/storage.ts",
-    "#shared/stripe.ts",
+    "#shared/storage/index.ts",
+    "#shared/stripe/index.ts",
     "#shared/turso-api.ts",
-    "#shared/update.ts",
+    "#shared/update/index.ts",
     "#shared/uptime-kuma/socket.ts",
   ],
 };

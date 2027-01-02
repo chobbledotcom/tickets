@@ -13,7 +13,7 @@ import {
   isValidAppleSigningPair,
   signManifest,
 } from "#shared/apple-wallet/cms.ts";
-import { createManifest, sha1Hex } from "#shared/apple-wallet.ts";
+import { createManifest, sha1Hex } from "#shared/apple-wallet/index.ts";
 import {
   generateGoogleTestCreds,
   generateTestCerts,

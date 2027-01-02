@@ -9,9 +9,9 @@
 
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
-import type { EmailConfig } from "#shared/email.ts";
-import { sendEmailReport } from "#shared/email-ok.ts";
-import { ErrorCode, logError } from "#shared/logger.ts";
+import type { EmailConfig } from "#shared/email/index.ts";
+import { sendEmailReport } from "#shared/email/ok.ts";
+import { ErrorCode, logError } from "#shared/logger/index.ts";
 import type { ValidEmail } from "#shared/validation/email.ts";
 
 export type MessageResult = "sent" | "failed" | "unknown";
@@ -55,7 +55,7 @@ export const buildMessageText = (body: MessageBody, intro: string): string => {
  * neither is configured. Returned config carries the envelope `fromAddress`. */
 export const resolveMessageEmailConfig =
   async (): Promise<EmailConfig | null> => {
-    const { getActiveEmailConfig } = await import("#shared/email.ts");
+    const { getActiveEmailConfig } = await import("#shared/email/index.ts");
     const config = getActiveEmailConfig();
     if (!config) {
       logError({

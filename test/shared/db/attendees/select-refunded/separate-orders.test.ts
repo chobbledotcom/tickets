@@ -11,7 +11,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
-import { createPaidListing } from "#test/features/admin/refunds-helpers.ts";
+import { createPaidListing } from "#test/features/refunds/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { postListingSale } from "#test-utils/ledger.ts";

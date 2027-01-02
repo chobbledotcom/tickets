@@ -22,6 +22,7 @@ import { type SqlStatement, sql, sqlName } from "#db/sql.ts";
 import { insertInto, update } from "#db/write.ts";
 import { type Money, sameMoney } from "#payment/money.ts";
 import type { TaggedPaymentReference } from "#payment/provider-reference.ts";
+import { PAYMENT_PROVIDERS } from "#payment/providers.ts";
 import {
   type RefundAuthorityState,
   readRefundAuthorityState,
@@ -30,7 +31,6 @@ import {
   refundStateMirror,
   writeRefundAuthorityState,
 } from "#payment/refund-authority-state.ts";
-import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
 import { requireValue } from "#shared/required-value.ts";
 
 export type RefundAuthorityRow = {

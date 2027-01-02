@@ -6,16 +6,16 @@
 import { logActivity } from "#db/activity-log.ts";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
+import { existingPaymentProviderState } from "#payment/existing-provider.ts";
 import {
   checkSubdomainAvailable,
   registerBunnySubdomain,
   validateCustomDomain,
-} from "#shared/bunny-cdn.ts";
+} from "#shared/bunny/cdn.ts";
 import { isBunnyCdnEnabled, isBunnyDnsEnabled } from "#shared/config.ts";
-import { DOMAIN_PATTERN } from "#shared/embed-hosts.ts";
-import { existingPaymentProviderState } from "#shared/existing-payment-provider.ts";
-import type { FormParams } from "#shared/form-data.ts";
-import { fail } from "#shared/response.ts";
+import { DOMAIN_PATTERN } from "#shared/embed/hosts.ts";
+import type { FormParams } from "#shared/forms/data.ts";
+import { fail } from "#shared/response/index.ts";
 import { settingsPagePath } from "#shared/settings/pages.ts";
 import {
   type ErrorPageFn,

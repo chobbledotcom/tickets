@@ -1,6 +1,6 @@
 // effects: pure
-import type { FormParams } from "#shared/form-data.ts";
-import { idSet } from "#shared/fp-records.ts";
+import type { FormParams } from "#shared/forms/data.ts";
+import { idSet } from "#shared/fp/records.ts";
 
 /** From a form's number-array `field`, keep only the ids that belong to an
  * `allowed` option, so a crafted form cannot link an id that is not offered. */

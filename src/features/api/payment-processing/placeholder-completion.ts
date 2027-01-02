@@ -23,7 +23,7 @@ import type { PaymentBooksChange } from "#payment/row-transitions.ts";
 import {
   type RefundAuthorityReceipt,
   recordProviderRefunds,
-} from "#shared/provider-refunds.ts";
+} from "#shared/provider-refunds/index.ts";
 import { recordPlaceholderRefund } from "#shared/refund-ledger/placeholder.ts";
 
 /** The durable facts that name one placeholder's money work — every one

@@ -1,8 +1,8 @@
 import { filter } from "#fp";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
-import { formatCurrency } from "#shared/currency.ts";
-import { formatDateRangeLabel } from "#shared/date-labels.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
+import { formatDateRangeLabel } from "#shared/dates/labels.ts";
 import { prefixedBoxName } from "#shared/forms/prefixed-name.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { TableColumn } from "#shared/tables/column.ts";

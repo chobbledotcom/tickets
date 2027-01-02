@@ -29,7 +29,7 @@ import {
 } from "#features/api/payment-processing/rejected-target.ts";
 import { completedAtOf } from "#payment/refund-authority-state.ts";
 import type { SessionRejection } from "#payment/validated-session.ts";
-import { recordProviderRefunds } from "#shared/provider-refunds.ts";
+import { recordProviderRefunds } from "#shared/provider-refunds/index.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { checkoutIntent, checkoutItem } from "#test-utils/checkout-items.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

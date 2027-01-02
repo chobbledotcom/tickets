@@ -6,7 +6,7 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { ADMIN_SURFACE, oneServedPath } from "#shared/admin-surface.ts";
+import { ADMIN_SURFACE, oneServedPath } from "#shared/admin-surface/index.ts";
 import { createApp, inProcess, type Page } from "#test/blackbox/driver.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 

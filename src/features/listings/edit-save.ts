@@ -25,10 +25,11 @@ import {
 } from "#features/admin/entity-write-tab.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
-import { entityReturnPath } from "#shared/admin-pages.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import { entityReturnPath } from "#shared/admin/pages.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { getListingAggregateFields } from "#templates/fields/aggregate.ts";
-import type { AdminSession, Listing, ListingWithCount } from "#types";
+import type { Listing, ListingWithCount } from "#types";
 import { listingPage } from "./page.ts";
 import { listingEditPanel } from "./page-management-panels.ts";
 import { processUploadsAndRedirect } from "./uploads.ts";
@@ -122,12 +123,11 @@ export const handleListingEditSuccess = async (
  * input.
  */
 export const parseAggregatesForRole = (
-  session: AdminSession,
   form: FormParams,
 ):
   | { ok: true; input: ListingAggregateValues | null }
   | { ok: false; error: string } =>
-  session.adminLevel === "editor"
+  currentAdminSurface().adminLevel === "editor"
     ? { input: null, ok: true }
     : parseEditableAggregateForm<ListingAggregateValues>(
         form,

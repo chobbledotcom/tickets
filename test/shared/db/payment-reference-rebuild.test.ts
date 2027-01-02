@@ -5,11 +5,10 @@ import { execute, queryOne } from "#db/client.ts";
 import { getRefundPaymentReferences } from "#db/payment-references.ts";
 import { sql } from "#db/sql.ts";
 import {
-  countLegacyPaymentReferences,
+  legacyPaymentReferenceCountPart,
   legacyPaymentReferencePage,
   rebuildLegacyPaymentReferences,
 } from "#features/migrate/db.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   bookLegacyPaidAttendee,
@@ -22,7 +21,12 @@ import {
   expectProcessedPaymentReference,
   taggedPaymentReference,
 } from "#test-utils/processed-payments.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
+import { withTestSession } from "#test-utils/session.ts";
 import { bookTaggedWithBlankIndex } from "#test-utils/tagged-payment-rows.ts";
+
+const countLegacyPaymentReferences = () =>
+  readTestPart(legacyPaymentReferenceCountPart());
 
 describeWithEnv("db > legacy payment reference rebuild", { db: true }, () => {
   test("a legacy payment is refused before the rebuild and refundable after", async () => {
@@ -30,27 +34,25 @@ describeWithEnv("db > legacy payment reference rebuild", { db: true }, () => {
       "sess_old_release",
       "pi_old_release",
     );
-    const privateKey = await getTestPrivateKey();
-
-    const before = await getRefundPaymentReferences(
-      [{ currentPaymentId: attendee.payment_id, id: attendee.id }],
-      privateKey,
+    const before = await withTestSession(() =>
+      getRefundPaymentReferences([
+        { currentPaymentId: attendee.payment_id, id: attendee.id },
+      ]),
     );
     expect(before.get(attendee.id)).toEqual({ kind: "legacy_unindexed" });
+    const stated = await statedForEveryRow("stripe");
     expect(
-      await rebuildLegacyPaymentReferences(
-        await statedForEveryRow("stripe"),
-        privateKey,
-      ),
+      await withTestSession(() => rebuildLegacyPaymentReferences(stated)),
     ).toEqual({
       rebuilt: 1,
       remaining: 0,
       unqualifiedAttendees: 0,
     });
 
-    const references = await getRefundPaymentReferences(
-      [{ currentPaymentId: attendee.payment_id, id: attendee.id }],
-      privateKey,
+    const references = await withTestSession(() =>
+      getRefundPaymentReferences([
+        { currentPaymentId: attendee.payment_id, id: attendee.id },
+      ]),
     );
     expect(references.get(attendee.id)).toEqual({
       kind: "complete",
@@ -66,7 +68,6 @@ describeWithEnv("db > legacy payment reference rebuild", { db: true }, () => {
       attendee.id,
       "sess_old_release",
       taggedPaymentReference("pi_old_release"),
-      privateKey,
     );
   });
 
@@ -109,12 +110,9 @@ describeWithEnv("db > legacy payment reference rebuild", { db: true }, () => {
       sql`UPDATE attendees SET pii_payment_session_id = 'sess_pointed' WHERE id = ${pointed.id}`,
     );
 
-    const privateKey = await getTestPrivateKey();
+    const stated = await statedForEveryRow("stripe");
     expect(
-      await rebuildLegacyPaymentReferences(
-        await statedForEveryRow("stripe"),
-        privateKey,
-      ),
+      await withTestSession(() => rebuildLegacyPaymentReferences(stated)),
     ).toEqual({
       rebuilt: 2,
       remaining: 0,
@@ -125,7 +123,6 @@ describeWithEnv("db > legacy payment reference rebuild", { db: true }, () => {
       tagged.id,
       "sess_tagged_blank",
       taggedPaymentReference("pi_tagged_blank", "square"),
-      privateKey,
     );
     expect(await provenancePointerOf(pointed.id)).toBe("sess_pointed");
   });
@@ -139,28 +136,25 @@ describeWithEnv("db > legacy payment reference rebuild", { db: true }, () => {
       "sess_mixed_sq",
       "pi_mixed_sq",
     );
-    const privateKey = await getTestPrivateKey();
-
     expect(
-      await rebuildLegacyPaymentReferences(
-        new Map([
-          ["sess_mixed_st", "stripe"],
-          ["sess_mixed_sq", "square"],
-        ]),
-        privateKey,
+      await withTestSession(() =>
+        rebuildLegacyPaymentReferences(
+          new Map([
+            ["sess_mixed_st", "stripe"],
+            ["sess_mixed_sq", "square"],
+          ]),
+        ),
       ),
     ).toEqual({ rebuilt: 2, remaining: 0, unqualifiedAttendees: 0 });
     await expectProcessedPaymentReference(
       stripeRow.attendee.id,
       "sess_mixed_st",
       taggedPaymentReference("pi_mixed_st", "stripe"),
-      privateKey,
     );
     await expectProcessedPaymentReference(
       squareRow.attendee.id,
       "sess_mixed_sq",
       taggedPaymentReference("pi_mixed_sq", "square"),
-      privateKey,
     );
   });
 
@@ -171,7 +165,7 @@ describeWithEnv("db > legacy payment reference rebuild", { db: true }, () => {
     );
 
     await expect(
-      rebuildLegacyPaymentReferences(new Map(), await getTestPrivateKey()),
+      withTestSession(() => rebuildLegacyPaymentReferences(new Map())),
     ).rejects.toThrow("no stated provider for payment session sess_unstated");
 
     expect(await countLegacyPaymentReferences()).toBe(1);
@@ -184,22 +178,20 @@ describeWithEnv("db > legacy payment reference rebuild", { db: true }, () => {
       name: "Kept Tag",
       paymentId: "pi_kept_tag",
     });
-    const privateKey = await getTestPrivateKey();
-    expect(await legacyPaymentReferencePage(privateKey)).toEqual([
+    expect(await withTestSession(() => legacyPaymentReferencePage())).toEqual([
       expect.objectContaining({
         alreadyTagged: true,
         paymentSessionId: "sess_kept_tag",
       }),
     ]);
 
-    expect(await rebuildLegacyPaymentReferences(new Map(), privateKey)).toEqual(
-      { rebuilt: 1, remaining: 0, unqualifiedAttendees: 0 },
-    );
+    expect(
+      await withTestSession(() => rebuildLegacyPaymentReferences(new Map())),
+    ).toEqual({ rebuilt: 1, remaining: 0, unqualifiedAttendees: 0 });
     await expectProcessedPaymentReference(
       tagged.id,
       "sess_kept_tag",
       taggedPaymentReference("pi_kept_tag", "square"),
-      privateKey,
     );
   });
 
@@ -214,12 +206,13 @@ describeWithEnv("db > legacy payment reference rebuild", { db: true }, () => {
     );
 
     await expect(
-      rebuildLegacyPaymentReferences(
-        new Map([
-          ["sess_broken_row", "stripe"],
-          ["sess_good_row", "stripe"],
-        ]),
-        await getTestPrivateKey(),
+      withTestSession(() =>
+        rebuildLegacyPaymentReferences(
+          new Map([
+            ["sess_broken_row", "stripe"],
+            ["sess_good_row", "stripe"],
+          ]),
+        ),
       ),
     ).rejects.toThrow("is not owner-key encrypted");
 

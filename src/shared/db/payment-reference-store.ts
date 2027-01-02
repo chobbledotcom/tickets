@@ -17,6 +17,7 @@ import {
   readPaymentReference,
   type TaggedPaymentReference,
 } from "#payment/provider-reference.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { PaymentProviderSchema } from "#types";
 
 /** The two columns that must always be written together. */
@@ -78,25 +79,26 @@ export const storePaymentReference = async (
   index: await paymentReferenceIndex(reference),
 });
 
-const paymentReferencePlaintextFrom = (
+const paymentReferencePlaintextFrom = async (
   stored: string,
-  privateKey: CryptoKey,
   context: string,
 ): Promise<string> => {
   if (!stored.startsWith(HYBRID_PREFIX)) {
     throw new Error(`${context} is not owner-key encrypted`);
   }
-  return decryptWithOwnerKey(stored as OwnerKeyEncrypted, privateKey);
+  return decryptWithOwnerKey(
+    stored as OwnerKeyEncrypted,
+    await requireRequestPrivateKey(),
+  );
 };
 
 /** Decrypt one owner-key value and parse its tagged or untagged identity. */
 export const loadPaymentReference = async (
   stored: string,
-  privateKey: CryptoKey,
   context: string,
 ): Promise<PaymentReference> =>
   readPaymentReference(
-    await paymentReferencePlaintextFrom(stored, privateKey, context),
+    await paymentReferencePlaintextFrom(stored, context),
     context,
   );
 
@@ -120,20 +122,17 @@ export type IndexedPaymentReferenceSource = {
 /** Decrypt one processed-payment row's stored reference. */
 export const loadRowPaymentReference = async (
   row: IndexedPaymentReferenceSource,
-  privateKey: CryptoKey,
 ): Promise<PaymentReference> =>
   loadPaymentReference(
     row.payment_reference,
-    privateKey,
     "processed_payments.payment_reference",
   );
 
 /** Decrypt a row reference and verify any index it already carries. */
 export const loadIndexedPaymentReference = async (
   row: IndexedPaymentReferenceSource,
-  privateKey: CryptoKey,
 ): Promise<{ readonly index: string; readonly payment: PaymentReference }> => {
-  const payment = await loadRowPaymentReference(row, privateKey);
+  const payment = await loadRowPaymentReference(row);
   const index = await paymentReferenceIndex(payment);
   if (
     row.payment_reference_index !== "" &&

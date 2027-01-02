@@ -57,7 +57,7 @@ const MemberQuantitySchema = numberWhere(
 
 /** One package member's write body. The server lifts a missing price to null
  *  and a missing quantity to one, so both keys can be absent. */
-const PackageMemberSchema = v.object(
+const PackageMemberSchema = v.strictObject(
   {
     day_prices: v.optional(MemberDayPricesSchema),
     listing_id: positiveIntegerSchema(

@@ -12,8 +12,13 @@ import {
 } from "#db/attendees/capacity/checks.ts";
 import { dateToStartEnd } from "#db/attendees/capacity/range.ts";
 import { capacityConditionFor } from "#db/capacity.ts";
-import { executeBatchWithResults, queryAll } from "#db/client.ts";
-import { knownPart, projectPageRows, readPart } from "#db/fill-together.ts";
+import { executeBatchWithResults } from "#db/client.ts";
+import {
+  knownPart,
+  type PagePart,
+  projectPageRows,
+  readPart,
+} from "#db/fill-together.ts";
 import { abortUnless } from "#db/guarded-writes.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { among, and, or, valued, whereTail } from "#db/select/expression.ts";
@@ -31,7 +36,7 @@ import {
   CANCELLABLE_STATUSES,
   isCancellable,
 } from "#payment/subscription-machine-spec.ts";
-import type { AttendeeUpdateFailureReason } from "#shared/attendee-failures.ts";
+import type { AttendeeUpdateFailureReason } from "#shared/attendees/failures.ts";
 import { objectMetadata } from "#shared/object-tag.ts";
 import type { StoredBooking } from "./booking-review.ts";
 import {
@@ -122,16 +127,25 @@ export type AttendeeEditWork = {
     guard: "changed" | "capacity" | "protected",
   ) => Promise<never>;
 };
-/** Read all current listing_attendees rows for an attendee, with line keys. */
-export const loadExistingLines = async (
+/** Page part for all current listing_attendees rows of an attendee. */
+export const existingLinesPart = (
   attendeeId: number,
-): Promise<ExistingLine[]> => {
-  const read = sql`SELECT id, ${LISTING_ATTENDEE_ROW_COLS}
-     FROM listing_attendees WHERE attendee_id = ${attendeeId}
-     ORDER BY start_at, listing_id`;
-  const rows = await runWithPrimaryReads(() => queryAll<StoredBooking>(read));
-  return rows.map((booking) => ({ booking, key: lineKeyFromBooking(booking) }));
-};
+): PagePart<ExistingLine[]> =>
+  projectPageRows(
+    typedSql<RowsStatement<StoredBooking>>(
+      sql`SELECT id, ${LISTING_ATTENDEE_ROW_COLS}
+       FROM listing_attendees WHERE attendee_id = ${attendeeId}
+       ORDER BY start_at, listing_id`,
+    ),
+    (rows) =>
+      rows.map((booking) => ({ booking, key: lineKeyFromBooking(booking) })),
+  );
+
+/** Read all current listing_attendees rows for an attendee, with line keys. */
+export const loadExistingLines = (
+  attendeeId: number,
+): Promise<ExistingLine[]> =>
+  runWithPrimaryReads(() => readPart(existingLinesPart(attendeeId)));
 
 /** The form keeps the original slot key even when the date changes. */
 export const lineKeyFromBooking = (booking: BookingSlotColumns): string =>

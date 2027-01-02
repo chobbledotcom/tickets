@@ -92,6 +92,8 @@ describe("findImportIssues", () => {
       { name: "#features/", target: "./src/features/" },
       { name: "#payment/", target: "./src/shared/payment/" },
       { name: "#templates/", target: "./src/ui/templates/" },
+      { name: "#test/", target: "./test/" },
+      { name: "#test-utils/", target: "./test/test-utils/" },
     ];
     const folderMessages = (file: string, source: string) =>
       findImportIssues(file, source, FOLDER_ALIASES).map(
@@ -117,6 +119,23 @@ describe("findImportIssues", () => {
           "#templates/components/b.tsx",
           "./b.tsx",
         ],
+        [
+          "test/features/tickets/routes.test.ts",
+          "#test/features/tickets/helpers.ts",
+          "./helpers.ts",
+        ],
+        [
+          "test/features/api/payment-processing/items/budget.test.ts",
+          "#test/features/api/payment-processing/items/helpers.ts",
+          "./helpers.ts",
+        ],
+        [
+          "test/blackbox/bookings/a.test.ts",
+          "#test/blackbox/bookings/b.ts",
+          "./b.ts",
+        ],
+        ["test/shared/stock/a.test.ts", "#test/shared/stock/b.ts", "./b.ts"],
+        ["test/specs/support/a.ts", "#test/specs/support/b.ts", "./b.ts"],
       ] as const) {
         expect(
           folderMessages(file, `import { a } from "${specifier}";\n`),
@@ -153,6 +172,25 @@ describe("findImportIssues", () => {
           'import { b } from "#db/attendees/capacity/b.ts";\n',
         ],
         ["src/a.ts", 'import { b } from "#shared/b.ts";\n'],
+        [
+          "test/features/tickets/routes.test.ts",
+          'import { a } from "#test/features/invoices/helpers.ts";\n',
+        ],
+        [
+          "test/features/tickets/routes.test.ts",
+          'import { a } from "#test/features/tickets/sub/helpers.ts";\n',
+        ],
+        [
+          "test/features/tickets/routes.test.ts",
+          'import { a } from "#test-utils/db.ts";\n',
+        ],
+        ["test/shared/a.test.ts", 'import { a } from "#test/shared/b.ts";\n'],
+        ["test/test-utils/a.ts", 'import { a } from "#test-utils/b.ts";\n'],
+        [
+          "test/blackbox/a.test.ts",
+          'import { a } from "#test/blackbox/b.ts";\n',
+        ],
+        ["test/a.test.ts", 'import { a } from "#test/b.ts";\n'],
       ] as const) {
         expect(folderMessages(file, source)).toEqual([]);
       }

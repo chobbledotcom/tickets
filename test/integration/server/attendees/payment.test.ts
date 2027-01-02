@@ -6,8 +6,8 @@ import { moveTickets } from "#db/attendees/update.ts";
 import { getNotesFor } from "#db/notes/queries.ts";
 import { attendeeNotes } from "#db/notes/target.ts";
 import { settings } from "#db/settings.ts";
-import { paymentsApi } from "#shared/payments.ts";
-import { createRefundableAttendee } from "#test/features/admin/refunds-helpers.ts";
+import { paymentsApi } from "#payment/index.ts";
+import { createRefundableAttendee } from "#test/features/refunds/helpers.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
@@ -20,7 +20,6 @@ import {
   refreshPaymentAsStripe,
   setupListingAndAttendee,
 } from "#test-utils/attendees/helpers.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import { dropAttendeeBookings } from "#test-utils/db-helpers/booking-shapes.ts";
@@ -229,9 +228,9 @@ describeWithEnv(
         // The "no manual refund needed" note belongs to a quantity-0
         // placeholder only. A normal booking has sale legs as well as payment
         // legs, so it must not pick up the placeholder's note.
-        const notes = await getNotesFor(
-          attendeeNotes(attendee.id),
-          await getTestPrivateKey(),
+        const { withTestSession } = await import("#test-utils/session.ts");
+        const notes = await withTestSession(() =>
+          getNotesFor(attendeeNotes(attendee.id)),
         );
         expect(
           notes.some((note) => note.note.includes("Refund confirmed")),

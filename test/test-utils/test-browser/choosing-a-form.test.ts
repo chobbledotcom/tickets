@@ -1,14 +1,14 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { pageRoot } from "#test-utils/test-browser/page.ts";
+import { TestBrowser } from "#test-utils/test-browser.ts";
+import { postedPathBrowser, setupFormSubmit, useHandler } from "./helpers.ts";
+import { pageRoot } from "./page.ts";
 import {
   selectedEntries,
   selectForm,
   selectForRequest,
   wayToPost,
-} from "#test-utils/test-browser/pressing.ts";
-import { TestBrowser } from "#test-utils/test-browser.ts";
-import { postedPathBrowser, setupFormSubmit, useHandler } from "./helpers.ts";
+} from "./pressing.ts";
 
 describe("TestBrowser choosing which form a press belongs to", () => {
   it("refuses a page that renders no form at all", async () => {

@@ -2,10 +2,10 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import { buildTicketListing } from "#booking/model.ts";
-import { detectIframeMode } from "#shared/request-context.ts";
-import { ticketPage } from "#templates/public/reservations/ticket-page.tsx";
+import { ticketPage } from "#features/public/reservations/ticket-page.tsx";
+import { ticketViewPage } from "#features/tickets/templates.tsx";
+import { detectIframeMode } from "#shared/request/context.ts";
 import { renderListingImage } from "#templates/public/shared.tsx";
-import { ticketViewPage } from "#templates/tickets.tsx";
 import {
   registerPublicTemplateHooks,
   ticketListing,
@@ -89,20 +89,23 @@ describeWithEnv(
       });
     });
 
-    it("renders a group image in the ticket header", () => {
-      const html = ticketPage({
-        baseUrl: "https://tickets.example",
-        groupImage: {
-          imageAltText: "Camp kit display",
-          imageThumbUrl: "camp-kit-thumb.webp",
-          imageUrl: "camp-kit.webp",
-        },
-        groupName: "Camp Kit",
-        listings: [
-          buildTicketListing(testListingWithCount(), false, undefined),
-        ],
-        slugs: ["camp-kit"],
-      });
+    it("renders a group image in the ticket header", async () => {
+      const html = await withRequestContext(
+        () =>
+          ticketPage({
+            groupImage: {
+              imageAltText: "Camp kit display",
+              imageThumbUrl: "camp-kit-thumb.webp",
+              imageUrl: "camp-kit.webp",
+            },
+            groupName: "Camp Kit",
+            listings: [
+              buildTicketListing(testListingWithCount(), false, undefined),
+            ],
+            slugs: ["camp-kit"],
+          }),
+        { baseUrl: "https://tickets.example" },
+      );
 
       expectIncludesAll(html, [
         "/image/camp-kit.webp",
@@ -143,7 +146,8 @@ describeWithEnv(
             imageUrl: "listing-img.jpg",
           });
           const html = renderSingleListing(listing);
-          assert(!html.includes("listing-img.jpg"));
+          assert(!html.includes('class="listing-image"'));
+          assert(!html.includes("<img"));
         });
       });
     });

@@ -2,7 +2,7 @@ import { expect } from "@std/expect";
 import { beforeEach, describe, it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
 import { settings } from "#db/settings.ts";
-import type { WebhookEvent } from "#shared/payments.ts";
+import type { WebhookEvent } from "#payment/index.ts";
 import { verifySquareWebhookSignature } from "#shared/square/webhook.ts";
 import { createTestDb, resetDb } from "#test-utils/db.ts";
 import { describeSquare } from "#test-utils/square/harness.ts";

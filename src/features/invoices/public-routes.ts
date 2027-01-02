@@ -1,8 +1,11 @@
 /** Public invoice share page: GET /invoice/:token. */
 
+import {
+  notFoundResponse,
+  publicPageResponse,
+} from "#features/http/response.ts";
+import type { PathMethodRoute } from "#features/http/types.ts";
 import { applyNoindex } from "#features/public/types.ts";
-import { notFoundResponse, publicPageResponse } from "#features/response.ts";
-import type { PathMethodRoute } from "#features/types.ts";
 import { signBalanceToken } from "#shared/balance-link.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { getSharedInvoiceOrNull } from "./db.ts";

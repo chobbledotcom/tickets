@@ -129,3 +129,20 @@ export const pickListIdsParam = (
   labelKey: string,
 ): v.GenericSchema<string[] | undefined, number[]> =>
   repeatedParam(PositiveIntSchema, pickListError(labelKey));
+
+/** Validate a parameter with `schema` when `shown` is true, or refuse any
+ *  submitted value as an unshown field and yield `undefined` when false. */
+export const whenFieldShown = <Out>(
+  shown: boolean,
+  schema: ParamFieldSchema<Out>,
+): ParamFieldSchema<Out | undefined> =>
+  shown
+    ? schema
+    : v.pipe(
+        ParamValuesSchema,
+        v.check(
+          (values) => values.length === 0,
+          t("fields.validation.unshown_field"),
+        ),
+        v.transform(() => undefined),
+      );

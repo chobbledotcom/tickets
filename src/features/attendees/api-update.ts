@@ -13,12 +13,14 @@
 import { insertIfNewStatements } from "#accounting/rows.ts";
 import {
   existingByKeyMap,
-  loadExistingLines,
+  existingLinesPart,
 } from "#db/attendees/atomic-update.ts";
+import { readWhenPresent } from "#db/fill-together.ts";
+import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
-import { ADMIN_API } from "#features/auth.ts";
-import { jsonResponse } from "#features/response.ts";
-import type { RouteHandlerFn } from "#features/router.ts";
+import { ADMIN_API } from "#features/auth/index.ts";
+import { jsonResponse } from "#features/http/response.ts";
+import type { RouteHandlerFn } from "#features/http/router.ts";
 import { nowIso } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { answerParsed, apiEntityGate } from "#shared/rest/crud-parsers.ts";
@@ -31,7 +33,7 @@ import {
 } from "./api-update-parse.ts";
 import { type AttendeeEditFailure, saveAttendeeEdit } from "./edit-save.ts";
 import { newReceiptLegs } from "./receipt-replay.ts";
-import { loadCurrentCustomerOrNull } from "./route-helpers.ts";
+import { customerPart, loadCurrentCustomerOrNull } from "./route-helpers.ts";
 
 /** What a caller reads when an update is not saved. */
 const REFUSALS: Record<AttendeeEditFailure, string> = {
@@ -52,9 +54,12 @@ const REFUSALS: Record<AttendeeEditFailure, string> = {
 const loadAttendeeToUpdate = async (
   attendeeId: number,
 ): Promise<AttendeeToUpdate | null> => {
-  const customer = await loadCurrentCustomerOrNull(attendeeId);
-  if (customer === null) return null;
-  return { ...customer, existing: await loadExistingLines(attendeeId) };
+  const loaded = await runWithPrimaryReads(() =>
+    readWhenPresent(customerPart(attendeeId), {
+      existing: existingLinesPart(attendeeId),
+    }),
+  );
+  return loaded ? { ...loaded.primary, existing: loaded.existing } : null;
 };
 
 /** Save a validated update and answer with the stored attendee. */

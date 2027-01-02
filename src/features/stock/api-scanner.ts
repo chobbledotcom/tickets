@@ -9,11 +9,12 @@ import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
 import { inspectWarehouseRecord } from "#db/stock/scanner-inspect.ts";
 import { moveStockItem } from "#db/stock/scanner-ops.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
-import { withAuth } from "#features/auth.ts";
-import { jsonResponse } from "#features/response.ts";
-import type { RouteHandlerFn } from "#features/router.ts";
+import { withAuth } from "#features/auth/index.ts";
+import { jsonResponse } from "#features/http/response.ts";
+import type { RouteHandlerFn } from "#features/http/router.ts";
 import { t } from "#i18n";
-import { adminApiIdParam } from "#shared/admin-api-resources.ts";
+import { adminApiIdParam } from "#shared/admin-api/resources.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import {
   oneOfRule,
   readApiParams,
@@ -34,7 +35,7 @@ import {
   wireMoveOverloadConflict,
 } from "#shared/stock/wire.ts";
 import { PositiveIntSchema } from "#shared/validation/number.ts";
-import { type AdminSession, isStaffRole } from "#types";
+import { isStaffRole } from "#types";
 import { stockRowBodyRoute } from "./api-links.ts";
 import {
   StockItemMoveResponseSchema,
@@ -57,10 +58,9 @@ const wireInspectResponse = serializeWire(WarehouseInspectResponseSchema);
 
 const wireInspectedRecord = (
   inspected: NonNullable<Awaited<ReturnType<typeof inspectWarehouseRecord>>>,
-  session: Pick<AdminSession, "adminLevel">,
 ) => {
+  const staff = isStaffRole(currentAdminSurface().adminLevel);
   if (inspected.kind === "stock_item") {
-    const staff = isStaffRole(session.adminLevel);
     return wireInspectResponse({
       accessories: inspected.accessories,
       allowedEvents: inspected.allowedEvents.filter((event) =>
@@ -76,9 +76,7 @@ const wireInspectedRecord = (
   }
   const capacity = wireLocationCapacity(inspected.capacity);
   return wireInspectResponse({
-    allowedEvents: isStaffRole(session.adminLevel)
-      ? inspected.allowedEvents
-      : [],
+    allowedEvents: staff ? inspected.allowedEvents : [],
     capacity,
     expectedItems: inspected.expectedItems,
     kind: "stock_location",
@@ -135,14 +133,14 @@ export const handleStockItemMove: RouteHandlerFn = stockRowBodyRoute(
 
 /** `GET /api/admin/warehouse/inspect?kind=stock_item|stock_location&id=:id`. */
 export const handleWarehouseInspect: RouteHandlerFn = (request) =>
-  withAuth(request, recordJsonPolicy("stockScanner"), (session) =>
+  withAuth(request, recordJsonPolicy("stockScanner"), () =>
     answerParsed(
       parseInspectQuery(new URL(request.url).searchParams),
       async ({ id, kind }) => {
         const record = await inspectWarehouseRecord(kind, id);
         return record === null
           ? apiErrorResponse("Stock record not found", 404)
-          : jsonResponse(wireInspectedRecord(record, session));
+          : jsonResponse(wireInspectedRecord(record));
       },
     ),
   );

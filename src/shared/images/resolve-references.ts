@@ -4,7 +4,7 @@
  * plain-text outputs read away from the site (bulk emails and syndication feeds).
  */
 
-import { rewriteImageDestinations } from "#shared/markdown.ts";
+import { rewriteImageDestinations } from "#shared/markdown/index.ts";
 import { shortFormImageId } from "./short-form.ts";
 
 /** Prefix every root-relative image path with the site origin. External

@@ -1,9 +1,9 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { addReview, withReviews } from "#test/blackbox/reviews/support.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createLink, createSource } from "#test-utils/external-sources.ts";
 import { featureSetting, useSetting } from "#test-utils/settings.ts";
+import { addReview, withReviews } from "./support.ts";
 
 describeWithEnv("external review links", { db: true }, () => {
   useSetting(featureSetting("externalSources"));

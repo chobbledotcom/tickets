@@ -11,7 +11,7 @@ import type {
   SubscriptionPlan,
   SubscriptionStatus,
 } from "#features/subscriptions/plan.ts";
-import type { AttendeeCreationFailureReason } from "#shared/attendee-failures.ts";
+import type { AttendeeCreationFailureReason } from "#shared/attendees/failures.ts";
 import type { PendingNotificationFlag } from "#shared/attendees/notification-flags.ts";
 import type { Attendee, ContactFields, ContactInfo } from "#types";
 

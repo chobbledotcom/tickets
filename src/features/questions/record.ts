@@ -12,14 +12,14 @@ import {
 } from "#db/question-types.ts";
 import { deleteQuestion } from "#db/questions/delete.ts";
 import {
-  getAllQuestionsWithAnswerTotals,
+  allQuestionsWithAnswerTotalsPart,
   getQuestionWithAnswerTotalsOnPrimary,
   questionWithAnswerTotalsPart,
 } from "#db/questions/queries.ts";
 import { type QuestionInput, questionsOrder } from "#db/questions/tables.ts";
 import { tables } from "#db/select/tables.ts";
 import { t } from "#i18n";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import { defineRecord, type RecordShapeOf } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { QUESTION_FIELDS } from "./fields.ts";
@@ -56,11 +56,14 @@ export const questionRule = (
   return okResult({ ...input, answerLevel: stored.answerLevel, displayType });
 };
 
+/* jscpd:ignore-start -- static data, not code */
 export const questionRecord = defineRecord<
   RecordShapeOf<Question, QuestionInput, QuestionWithAnswerTotals>
 >()({
+  allPart: allQuestionsWithAnswerTotalsPart,
   api: ADMIN_API_RESOURCES.questions,
   fields: QUESTION_FIELDS,
+  loadAfterWrite: getQuestionWithAnswerTotalsOnPrimary,
   logName: (input) => input.text,
   nameField: "text",
   nameLabel: "questions.name_label",
@@ -68,12 +71,9 @@ export const questionRecord = defineRecord<
   onDelete: (id) => deleteQuestion(id),
   onePart: questionWithAnswerTotalsPart,
   order: questionsOrder,
-  reads: {
-    all: getAllQuestionsWithAnswerTotals,
-    onePrimary: getQuestionWithAnswerTotalsOnPrimary,
-  },
   rule: questionRule,
   saveLanding: "question",
   surface: "questions",
   table: tables.questions,
 });
+/* jscpd:ignore-end */

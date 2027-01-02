@@ -7,7 +7,7 @@ import { logisticsAgents } from "#features/logistics/agents-db.ts";
 import {
   bookingAssignmentKey,
   clearLogisticsAgentReferences,
-  getLogisticsAssignmentsForAttendees,
+  logisticsAssignmentsForAttendeesPart,
   logisticsAssignmentsPart,
   setLogisticsAssignments,
 } from "#features/logistics/db.ts";
@@ -109,11 +109,13 @@ describeWithEnv("db logistics assignments", { db: true }, () => {
     expect(await readFlag()).toBe(0);
   });
 
-  it("getLogisticsAssignmentsForAttendees returns [] for no ids", async () => {
-    expect(await getLogisticsAssignmentsForAttendees([])).toEqual([]);
+  it("logisticsAssignmentsForAttendeesPart returns [] for no ids", async () => {
+    expect(
+      await readTestPart(logisticsAssignmentsForAttendeesPart([])),
+    ).toEqual([]);
   });
 
-  it("getLogisticsAssignmentsForAttendees returns one row per booking", async () => {
+  it("logisticsAssignmentsForAttendeesPart returns one row per booking", async () => {
     const drop = await records.logistics_agents.insert({ name: "Drop" });
     const { attendeeId, listingId } = await newAttendee();
     await setLogisticsAssignments(
@@ -132,7 +134,9 @@ describeWithEnv("db logistics assignments", { db: true }, () => {
       ]),
     );
 
-    const rows = await getLogisticsAssignmentsForAttendees([attendeeId]);
+    const rows = await readTestPart(
+      logisticsAssignmentsForAttendeesPart([attendeeId]),
+    );
     expect(rows).toEqual([
       {
         attendeeId,

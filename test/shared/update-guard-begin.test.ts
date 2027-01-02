@@ -3,8 +3,8 @@ import { describe, it } from "@std/testing/bdd";
 import {
   UpdatePageCheckError,
   waitForBeginPropagation,
-} from "#shared/update-guard.ts";
-import { SiteNotActivatedError } from "#shared/update-page-markers.ts";
+} from "#shared/update/guard.ts";
+import { SiteNotActivatedError } from "#shared/update/page-markers.ts";
 import { fakeClock, page } from "#test-utils/_shared-site-update.ts";
 
 /** Run a begin wait whose every page check fails with `failure`, on a

@@ -1,5 +1,5 @@
 // effects: pure
-import { formatDateLabel } from "#shared/date-labels.ts";
+import { formatDateLabel } from "#shared/dates/labels.ts";
 
 export const formatBookableDays = (days: string[]): string => days.join(", ");
 

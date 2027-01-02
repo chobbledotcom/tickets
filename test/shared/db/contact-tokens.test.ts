@@ -17,7 +17,6 @@ import {
   readBookingTokens,
   seedOrderActivity,
 } from "#test-utils/contact-tokens.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import {
   type Contact,
   type ContactCounts,
@@ -35,6 +34,7 @@ import {
   createTestAttendeeDirect,
 } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { withTestSession } from "#test-utils/session.ts";
 
 /** The hash of the channel a contact names: the email when it has one. */
 const contactHash = async ({ email, phone }: Contact): Promise<string> =>
@@ -60,26 +60,23 @@ const syncToken = (
   ticketToken: string,
   before: Contact,
   after: Contact,
-  privateKey: CryptoKey,
   hasBooking = true,
   firstRealBooking = false,
 ): Promise<void> =>
-  syncAttendeeContactTokens({
-    after,
-    before,
-    firstRealBooking,
-    hasBooking,
-    privateKey,
-    source: "admin",
-    ticketToken,
-  });
+  withTestSession(() =>
+    syncAttendeeContactTokens({
+      after,
+      before,
+      firstRealBooking,
+      hasBooking,
+      source: "admin",
+      ticketToken,
+    }),
+  );
 
 /** The tokens a contact row holds, as the stored order. */
-const readContact = async (
-  contact: Contact,
-  privateKey: CryptoKey,
-): Promise<Token[]> =>
-  readBookingTokens(await contactHash(contact), privateKey);
+const readContact = async (contact: Contact): Promise<Token[]> =>
+  readBookingTokens(await contactHash(contact));
 
 const tokenBlobFor = async (hash: string): Promise<string> =>
   (
@@ -92,18 +89,20 @@ const firstMarkerFrom = (blob: string): string =>
   blob.split("\n")[0]!.split("\t")[0]!;
 
 /** Assert the booking counts one contact row holds. */
-const expectCounts = async (
-  { admin, contact, public: publicCount }: ContactCounts,
-  privateKey: CryptoKey,
-): Promise<void> => {
-  const record = await getContactRecord(await contactHash(contact), privateKey);
+const expectCounts = async ({
+  admin,
+  contact,
+  public: publicCount,
+}: ContactCounts): Promise<void> => {
+  const record = await withTestSession(async () =>
+    getContactRecord(await contactHash(contact)),
+  );
   expect(record.publicBookingCount).toBe(publicCount);
   expect(record.adminBookingCount).toBe(admin);
 };
 
 describeWithEnv("storedBookingSource", { db: true }, () => {
   it("reads the source the booking stored", async () => {
-    const privateKey = await getTestPrivateKey();
     await seedOrderActivity(
       "sourced@example.com",
       "07700 900001",
@@ -113,51 +112,39 @@ describeWithEnv("storedBookingSource", { db: true }, () => {
     await seedOrderActivity("walkin@example.com", "", "admin", "ADMTOKEN1");
 
     expect(
-      await storedBookingSource(
-        "sourced@example.com",
-        "07700 900001",
-        "PUBTOKEN1",
-        privateKey,
+      await withTestSession(() =>
+        storedBookingSource("sourced@example.com", "07700 900001", "PUBTOKEN1"),
       ),
     ).toBe("public");
     expect(
-      await storedBookingSource(
-        "walkin@example.com",
-        "",
-        "ADMTOKEN1",
-        privateKey,
+      await withTestSession(() =>
+        storedBookingSource("walkin@example.com", "", "ADMTOKEN1"),
       ),
     ).toBe("admin");
   });
 
   it("reads a phone-only contact", async () => {
-    const privateKey = await getTestPrivateKey();
     await seedOrderActivity("", "07700 900002", "admin", "PHONETOKEN1");
 
     expect(
-      await storedBookingSource("", "07700 900002", "PHONETOKEN1", privateKey),
+      await withTestSession(() =>
+        storedBookingSource("", "07700 900002", "PHONETOKEN1"),
+      ),
     ).toBe("admin");
   });
 
   it("answers null when no contact holds the token", async () => {
-    const privateKey = await getTestPrivateKey();
     await seedOrderActivity("gone@example.com", "", "public", "GONETOKEN1");
 
     // The contact's other tokens answer nothing for a different booking.
     expect(
-      await storedBookingSource(
-        "gone@example.com",
-        "",
-        "OTHERTOKEN1",
-        privateKey,
+      await withTestSession(() =>
+        storedBookingSource("gone@example.com", "", "OTHERTOKEN1"),
       ),
     ).toBeNull();
     expect(
-      await storedBookingSource(
-        "nobody@example.com",
-        "",
-        "GONETOKEN1",
-        privateKey,
+      await withTestSession(() =>
+        storedBookingSource("nobody@example.com", "", "GONETOKEN1"),
       ),
     ).toBeNull();
   });
@@ -166,9 +153,8 @@ describeWithEnv("storedBookingSource", { db: true }, () => {
 describeWithEnv("contact-tokens", { db: true }, () => {
   it("order activity splits the count by source, leaving outreach stats intact", async () => {
     const contact = emailOnly("bookings@example.com");
-    const pk = await getTestPrivateKey();
     const hash = await contactHash(contact);
-    await recordContacts([hash], "Newsletter", pk);
+    await withTestSession(() => recordContacts([hash], "Newsletter"));
     for (const [source, token] of [
       ["public", "tok-pub-1"],
       ["public", "tok-pub-2"],
@@ -177,7 +163,7 @@ describeWithEnv("contact-tokens", { db: true }, () => {
       await recordLine(contact, source, token);
     }
 
-    const record = await getContactRecord(hash, pk);
+    const record = await withTestSession(() => getContactRecord(hash));
     expect(record.publicBookingCount).toBe(2);
     expect(record.adminBookingCount).toBe(1);
     expect(record.contactCount).toBe(1);
@@ -188,14 +174,13 @@ describeWithEnv("contact-tokens", { db: true }, () => {
   const expectOrderActivity = async (
     activity: OrderActivityCase,
   ): Promise<void> => {
-    const pk = await getTestPrivateKey();
     for (const [contact, { source, token }] of activity.bookings) {
       await recordLine(contact, source, token);
     }
     for (const [contact, tokens] of activity.reads ?? []) {
-      expect(await readContact(contact, pk)).toEqual(tokens);
+      expect(await readContact(contact)).toEqual(tokens);
     }
-    if (activity.counts) await expectCounts(activity.counts, pk);
+    if (activity.counts) await expectCounts(activity.counts);
     const [left, right] = activity.markers ?? [];
     if (left && right) {
       expect(
@@ -209,15 +194,13 @@ describeWithEnv("contact-tokens", { db: true }, () => {
   }
 
   it("reads no booking tokens for a missing contact", async () => {
-    const pk = await getTestPrivateKey();
     expect(
-      await readBookingTokens(await hashEmail("nobody@example.com"), pk),
+      await readBookingTokens(await hashEmail("nobody@example.com")),
     ).toEqual([]);
   });
 
   /** Seed one sync case, run its move, then assert each read and the blob. */
   const expectSync = async (syncCase: SyncCase): Promise<void> => {
-    const pk = await getTestPrivateKey();
     if (syncCase.seedUnreadable) {
       await storeUnreadableLine(await contactHash(syncCase.from));
     }
@@ -228,11 +211,10 @@ describeWithEnv("contact-tokens", { db: true }, () => {
       syncCase.token,
       syncCase.from,
       syncCase.to,
-      pk,
       syncCase.hasBooking,
     );
     for (const [contact, tokens] of syncCase.reads) {
-      expect(await readContact(contact, pk)).toEqual(tokens);
+      expect(await readContact(contact)).toEqual(tokens);
     }
     const { blob, counts } = syncCase;
     if (blob) {
@@ -240,7 +222,7 @@ describeWithEnv("contact-tokens", { db: true }, () => {
         blob.blob,
       );
     }
-    if (counts) await expectCounts(counts, pk);
+    if (counts) await expectCounts(counts);
   };
 
   for (const syncCase of syncCases) {
@@ -249,12 +231,11 @@ describeWithEnv("contact-tokens", { db: true }, () => {
 
   it("syncAttendeeContactTokens does not recreate an erased unchanged contact", async () => {
     const contact = emailOnly("erased-token@example.com");
-    const pk = await getTestPrivateKey();
     const hash = await contactHash(contact);
     await recordLine(contact, "public", "tok-erased");
     expect(await forgetContact(hash)).toBe(1);
 
-    await syncToken("tok-erased", contact, contact, pk);
+    await syncToken("tok-erased", contact, contact);
 
     expect(
       await queryOne<{ contact_hash: string }>(
@@ -265,25 +246,18 @@ describeWithEnv("contact-tokens", { db: true }, () => {
 
   it("syncAttendeeContactTokens adds to an unchanged contact whose last token moved away", async () => {
     const contact = emailOnly("emptied-token@example.com");
-    const pk = await getTestPrivateKey();
     await recordLine(contact, "public", "tok-moved");
-    await syncToken(
-      "tok-moved",
-      contact,
-      emailOnly("moved-to@example.com"),
-      pk,
-    );
+    await syncToken("tok-moved", contact, emailOnly("moved-to@example.com"));
     expect(await tokenBlobFor(await contactHash(contact))).toBe("");
 
-    await syncToken("tok-kept", contact, contact, pk);
+    await syncToken("tok-kept", contact, contact);
 
-    expect(await readContact(contact, pk)).toEqual([
+    expect(await readContact(contact)).toEqual([
       { source: "admin", token: "tok-kept" },
     ]);
   });
 
   it("a real create appends the new attendee's ticket token", async () => {
-    const pk = await getTestPrivateKey();
     const listing = await createTestListing({ maxAttendees: 5, name: "Tok" });
     const attendee = await bookTestAttendee(
       [{ listingId: listing.id }],
@@ -291,12 +265,11 @@ describeWithEnv("contact-tokens", { db: true }, () => {
       "real-token@example.com",
     );
     expect(
-      await readBookingTokens(await hashEmail("real-token@example.com"), pk),
+      await readBookingTokens(await hashEmail("real-token@example.com")),
     ).toEqual([{ source: "public", token: attendee.ticket_token }]);
   });
 
   it("a no-quantity create does not append a ticket token", async () => {
-    const pk = await getTestPrivateKey();
     const listing = await createTestListing({ maxAttendees: 5, name: "None" });
     await createTestAttendeeDirect(
       listing.id,
@@ -305,7 +278,7 @@ describeWithEnv("contact-tokens", { db: true }, () => {
       0,
     );
     expect(
-      await readBookingTokens(await hashEmail("noqty-token@example.com"), pk),
+      await readBookingTokens(await hashEmail("noqty-token@example.com")),
     ).toEqual([]);
   });
 });

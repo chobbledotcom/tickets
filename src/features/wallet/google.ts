@@ -4,13 +4,13 @@
  */
 
 import { settingsRead } from "#db/settings/read.ts";
-import { notFoundResponse } from "#features/response.ts";
+import { notFoundResponse } from "#features/http/response.ts";
 import {
   createTokenRoute,
   tokenOutcomeFromResponse,
   WALLET_CACHE_CONTROL,
 } from "#features/tickets/token-utils.ts";
-import { buildGoogleWalletUrl } from "#shared/google-wallet.ts";
+import { buildGoogleWalletUrl } from "#shared/wallets/google-wallet.ts";
 import { withPassData } from "./index.ts";
 
 /** Handle GET /gwallet/:token — redirect to Google Wallet save URL */

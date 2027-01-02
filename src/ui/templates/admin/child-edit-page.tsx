@@ -10,11 +10,10 @@
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
-import type { IdRow } from "#shared/ordered-list.ts";
+import type { IdRow } from "#shared/ordered-lists/index.ts";
 import type { ReorderColumnOptions } from "#shared/tables/column.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
-import type { AdminSession } from "#types";
 
 /** Build the edit-page renderer for one ordered text child type. Derives the
  *  edit and delete paths from the ordered-list spec, and reads heading, save
@@ -34,8 +33,6 @@ export const childEditPage =
   (
     parent: Parent,
     row: IdRow & { text: string },
-    session: AdminSession,
-    error: string | undefined,
     slots: { after?: Child; extraFields?: Child } = {},
   ): string => {
     const base = spec.list.column(parent.id).path(row);
@@ -67,9 +64,7 @@ export const childEditPage =
           </p>
         </>
       ),
-      flash: { error },
       route: spec.route,
-      session,
       title: t(`${spec.prefix}.title`),
     });
   };

@@ -3,8 +3,8 @@
 import { StockBookingSection } from "#features/attendees/detail.tsx";
 import { mapNotNullish } from "#fp";
 import { t } from "#i18n";
-import type { AdminDestinationId } from "#shared/admin-surface.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { AdminDestinationId } from "#shared/admin-surface/index.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import type {
   ImpactOrder,
@@ -24,7 +24,6 @@ import {
   labelColumn,
   translatedTableColumn,
 } from "#templates/components/translated-table-column.ts";
-import type { AdminSession } from "#types";
 import { stockCountColumn } from "./shared-templates.tsx";
 
 const changesTable = defineTable<ImpactOrder["changes"][number]>([
@@ -73,7 +72,6 @@ type ImpactPage = {
   impact: LinkReview;
   returnPath: string;
   route: AdminDestinationId;
-  session: AdminSession;
 };
 
 const changeLabels = {
@@ -137,6 +135,5 @@ export const stockImpactPage = (page: ImpactPage): string =>
     body: reviewBody(page),
     guide: "warehouse",
     route: page.route,
-    session: page.session,
     title: t("stock.impact.heading"),
   });

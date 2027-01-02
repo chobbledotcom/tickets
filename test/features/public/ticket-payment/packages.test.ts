@@ -10,7 +10,7 @@ import {
 import { setGroupPackageMembers, setListingGroups } from "#db/groups.ts";
 import { settings } from "#db/settings.ts";
 import { ticketGalleryTarget } from "#features/public/ticket-payment.ts";
-import type { CheckoutItem } from "#shared/payments.ts";
+import type { CheckoutItem } from "#payment/index.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createTestGroup,

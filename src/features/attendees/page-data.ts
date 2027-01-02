@@ -22,12 +22,11 @@ import {
   type PagePart,
   readPart,
   whenPart,
+  withAlongside,
 } from "#db/fill-together.ts";
-import { packagePathsPart } from "#db/groups.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
 import {
   allListingsPart,
-  getAllListings,
   requireListingsWithCountsByIds,
 } from "#db/listings/records.ts";
 import type { RefundPaymentReferenceSet } from "#db/payment-references.ts";
@@ -37,10 +36,9 @@ import { attendeeLogisticsPart } from "#features/logistics/attendee-logistics.ts
 import { refundWorkRemains } from "#features/refunds/candidates.ts";
 import { attendeeStatusesPart } from "#features/statuses/db.ts";
 import { byId, fieldById, filter, requiredMapValue } from "#fp";
-import { BLANK_CONTACT_INFO, pickContactInfo } from "#shared/contact-info.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import { BLANK_CONTACT_INFO, pickContactInfo } from "#shared/contact/info.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { groupToNestedMap } from "#shared/nested-map.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { taxSavePlanPart } from "#shared/tax/save.ts";
 import type { Attendee, ListingWithCount } from "#types";
 import { bookingWarningsPart } from "./booking-warnings.ts";
@@ -94,18 +92,17 @@ export const withRefundOffer = (
 export const loadAttendeeForEdit = async (
   id: number,
 ): Promise<LoadedAttendee | null> => {
-  const key = await requireRequestPrivateKey();
-  const record = await readPart(attendeeCorePart(id, key));
+  const record = await readPart(attendeeCorePart(id));
   return record === null ? null : withRefundOffer(record);
 };
 
 /** Listings to render rows for: every active listing, plus any inactive listing
  * the attendee already books. The existing inactive registration then still
  * shows its quantity and can be edited. Active first, then inactive-booked. */
-export const getRenderListings = async (
+export const selectRenderListings = (
+  all: ListingWithCount[],
   existing: ExistingLine[],
-): Promise<ListingWithCount[]> => {
-  const all = await getAllListings();
+): ListingWithCount[] => {
   const active = filter((l: ListingWithCount) => l.active)(all);
   const bookedIds = new Set(existingListingIds(existing));
   const inactiveBooked = filter(
@@ -123,9 +120,6 @@ export type PackagePath = {
   memberListingIds: number[];
   memberPrices: Map<number, number>;
 };
-
-export const loadPackagePaths = (): Promise<PackagePath[]> =>
-  readPart(packagePathsPart());
 
 /** The packages each listing can book through, with each path's price
  * override. The parser validates a blank line's chosen path against this map
@@ -408,7 +402,6 @@ export const buildTemplateDataPart = ({
             order.depositPaid,
           )
         : null,
-      currency: settingsRead.currency,
       hasDailyListings: parsed.lines.some(
         (l) => l.listing?.listingType === "daily",
       ),
@@ -428,12 +421,10 @@ export const buildTemplateDataPart = ({
       topWarnings: warnings.top,
     }),
   );
-  return {
-    ...part,
-    alongside: addPageImageUrls(
-      options.questions.map((question) => question.text),
-    ),
-  };
+  return withAlongside(
+    part,
+    addPageImageUrls(options.questions.map((question) => question.text)),
+  );
 };
 
 export const buildTemplateData = (

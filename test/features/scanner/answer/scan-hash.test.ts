@@ -6,9 +6,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { scopeAttendees } from "#features/scanner/answer.ts";
-import { groupDoor, scanAtDoor } from "#test/features/scanner/support.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { bookTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import {
   bookedScanAnswer,
   type DoorAnswer,
@@ -19,7 +16,10 @@ import {
   expectPlacesTaken,
   expectScanAnswer,
   strangerAtAnotherDoor,
-} from "#test-utils/door-scan.ts";
+} from "#test/features/scanner/door-scan-helpers.ts";
+import { groupDoor, scanAtDoor } from "#test/features/scanner/support.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { bookTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { withTestSession } from "#test-utils/session.ts";
 import {
   deliverDigest,

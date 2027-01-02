@@ -12,7 +12,7 @@ import {
   RegistrationDeliveryError,
   type RegistrationPackageFacts,
 } from "#shared/registration-package-facts.ts";
-import { initSentry } from "#shared/sentry.ts";
+import { initSentry } from "#shared/sentry/index.ts";
 import {
   runWithSubrequestBudget,
   withSubrequestAllowance,

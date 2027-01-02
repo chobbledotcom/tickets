@@ -7,8 +7,8 @@ import {
   bunnyCdnApi,
   checkSubdomainAvailable,
   registerBunnySubdomain,
-} from "#shared/bunny-cdn.ts";
-import { buildSubdomainRecordName } from "#shared/bunny-dns.ts";
+} from "#shared/bunny/cdn.ts";
+import { buildSubdomainRecordName } from "#shared/bunny/dns.ts";
 import {
   resetEffectiveDomain,
   setEffectiveDomainForTest,

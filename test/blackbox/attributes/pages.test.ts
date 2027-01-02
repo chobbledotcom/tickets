@@ -6,12 +6,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
-import {
-  ADMIN_ATTRIBUTES,
-  ATTRIBUTES,
-  AttributeEnvelope,
-  addAttribute,
-} from "#test/blackbox/attributes/support.ts";
 import { expectOrder } from "#test/blackbox/record-pages.ts";
 import { addListing, openApi } from "#test/blackbox/seed.ts";
 import {
@@ -25,6 +19,12 @@ import {
 } from "#test/blackbox/settings.ts";
 import { expectIncludesAll, inputNamed } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import {
+  ADMIN_ATTRIBUTES,
+  ATTRIBUTES,
+  AttributeEnvelope,
+  addAttribute,
+} from "./support.ts";
 
 describeWithEnv("blackbox > admin attributes", { db: true }, () => {
   it("runs HTML list, create with feature auto-enable, edit, and delete", async () => {

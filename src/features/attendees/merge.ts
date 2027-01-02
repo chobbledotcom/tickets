@@ -4,24 +4,26 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import { decryptAttendeeOrNull } from "#db/attendees/pii.ts";
-import { getAttendeeRaw, mergeBookingsPart } from "#db/attendees/queries.ts";
+import {
+  getAttendeeRaw,
+  mergeBookingsByIdsPart,
+} from "#db/attendees/queries.ts";
 import { updateAttendeePII } from "#db/attendees/update.ts";
 import type { TxScope } from "#db/client.ts";
 import { syncAttendeeContactTokens } from "#db/contact-tokens.ts";
-import { readPage, readPart } from "#db/fill-together.ts";
+import { readPart } from "#db/fill-together.ts";
 import { orRefusal } from "#db/payment-admit-move.ts";
 import {
   type AttendeeRouteParams,
   createEntityHandler,
-} from "#features/entity.ts";
-import { errorRedirect, redirect } from "#features/response.ts";
-import { formGuardAt } from "#features/route-gates.ts";
-import { filter, map, pipe } from "#fp";
+} from "#features/http/entity.ts";
+import { errorRedirect, redirect } from "#features/http/response.ts";
+import { formGuardAt } from "#features/http/route-gates.ts";
+import { filter, map, pipe, requiredMapValue } from "#fp";
 import { t } from "#i18n";
-import { contactInfoFrom } from "#shared/contact-info.ts";
-import type { FormParams } from "#shared/form-data.ts";
-import type { ParamsRoute } from "#shared/response-steps.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { contactInfoFrom } from "#shared/contact/info.ts";
+import type { FormParams } from "#shared/forms/data.ts";
+import type { ParamsRoute } from "#shared/response/steps.ts";
 import type { Attendee } from "#types";
 import { validateAttendeeMergeDecision } from "./merge-diff-rules.ts";
 import { applyAttendeeMerge } from "./merge-engine.ts";
@@ -40,9 +42,8 @@ import type {
 const loadMergeTarget = async (
   attendeeId: number,
 ): Promise<Attendee | null> => {
-  const pk = await requireRequestPrivateKey();
   const raw = await getAttendeeRaw(attendeeId);
-  return decryptAttendeeOrNull(raw, pk);
+  return decryptAttendeeOrNull(raw);
 };
 
 type MergeSummary = Awaited<ReturnType<typeof applyAttendeeMerge>>["summary"];
@@ -89,7 +90,6 @@ const updateTargetPiiFromDecision = async (
       before: { email: target.email, phone: target.phone },
       firstRealBooking: false,
       hasBooking: true,
-      privateKey: await requireRequestPrivateKey(),
       source: "admin",
       ticketToken: target.ticket_token,
     },
@@ -199,7 +199,6 @@ const applyMergeDecisions = async (
   const result = await applyAttendeeMerge({
     decision,
     diff,
-    privateKey: await requireRequestPrivateKey(),
     sourceId: source.id,
     targetId: attendeeId,
     // The merged PII writes with the merge, so its failure rolls the delete back.
@@ -229,14 +228,17 @@ const mergeHandler = createEntityHandler<AttendeeRouteParams, Attendee>(
 
 /** Handle POST /admin/attendees/:attendeeId/merge — validate + apply decisions */
 export const handleMergePost: ParamsRoute<AttendeeRouteParams> = mergeHandler(
-  async (target, _session, form) => {
+  async (target, form) => {
     const input = await validateMergePostInput(target.id, form);
     if (!input.ok) return input.response;
     const { source, sourceToken } = input;
-    const bookings = await readPage({
-      sourceBookings: mergeBookingsPart(source.id),
-      targetBookings: mergeBookingsPart(target.id),
-    });
+    const bookingsByAttendee = await readPart(
+      mergeBookingsByIdsPart([target.id, source.id]),
+    );
+    const bookings = {
+      sourceBookings: requiredMapValue(bookingsByAttendee, source.id),
+      targetBookings: requiredMapValue(bookingsByAttendee, target.id),
+    };
     const diff = await buildMergeDiffFor(target, source, bookings);
     const decision = parseMergeDecisionForm(form, diff);
     // Show the current preview with the reason that the merge stopped.

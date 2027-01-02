@@ -13,7 +13,6 @@ import { t } from "#i18n";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -22,6 +21,7 @@ import {
   adminGet,
   createTestEditorSession,
   postFormAs,
+  withTestSession,
 } from "#test-utils/session.ts";
 
 /** One record kind the note routes serve, and how a test makes and addresses
@@ -62,7 +62,7 @@ const expectNotes = async (
   texts: string[],
 ): Promise<void> => {
   const target: NoteTarget = noteTargets.of(kind.entity)(id);
-  const notes = await getNotesFor(target, await getTestPrivateKey());
+  const notes = await withTestSession(() => getNotesFor(target));
   expect(notes.map((note) => note.note)).toEqual(texts);
 };
 

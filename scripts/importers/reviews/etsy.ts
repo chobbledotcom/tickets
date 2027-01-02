@@ -33,8 +33,8 @@ import { nullishField } from "#scripts/read-json.ts";
 import {
   type AdminApiTransport,
   adminApiChildCreate,
-} from "#shared/admin-api-client.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api/client.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import type { ItemLinkOption } from "#shared/item-links/target.ts";
 import { parseOrThrow } from "#shared/validation/parse.ts";
 import { isRating } from "#shared/validation/rating.ts";

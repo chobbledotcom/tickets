@@ -4,7 +4,7 @@
 
 import type { AddressLookupSetting } from "#shared/address-lookup/types.ts";
 import type { EmailContent } from "#templates/email/shared.ts";
-import type { PaymentProviderType, Theme } from "#types";
+import type { PaymentProviderType } from "#types";
 
 /** @unread-fields schema-driven: settingsForm reads state fields through each
  * form definition, including the wallet and SMS gateway forms. */
@@ -38,7 +38,6 @@ export type AdvancedSettingsPageState = {
   googleWalletIssuerId: string;
   googleWalletServiceAccountEmail: string;
   hostGoogleWalletLabel: string;
-  theme: Theme;
   listingColumnOrder: string;
   attendeeColumnOrder: string;
   existingPaymentProvider: PaymentProviderType | null;

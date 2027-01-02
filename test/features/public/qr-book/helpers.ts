@@ -5,9 +5,9 @@ import {
   type CheckoutIntent,
   type CheckoutSessionResult,
   paymentsApi,
-} from "#shared/payments.ts";
-import { buildQrBookPayload, signQrBookToken } from "#shared/qr-token.ts";
-import { stripePaymentProvider } from "#shared/stripe-provider.ts";
+} from "#payment/index.ts";
+import { buildQrBookPayload, signQrBookToken } from "#shared/qr/token.ts";
+import { stripePaymentProvider } from "#shared/stripe/provider.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { stubCheckout } from "#test-utils/checkout.ts";
 import { mockProviderType } from "#test-utils/mocks.ts";

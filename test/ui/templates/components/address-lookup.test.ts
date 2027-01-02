@@ -11,7 +11,7 @@ import { afterEach, describe, it } from "@std/testing/bdd";
 import { CONFIG_KEYS, settings } from "#db/settings.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { renderField, renderFields } from "#shared/forms/rendering.tsx";
-import { storedListingFields } from "#shared/listing-fields.ts";
+import { storedListingFields } from "#shared/listings/fields.ts";
 import { renderAddressLookupPanel } from "#templates/components/address-lookup.tsx";
 import { getAddAttendeeFields } from "#templates/fields/add-attendee.ts";
 import { getTicketFields } from "#templates/fields/ticket.ts";

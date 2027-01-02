@@ -10,11 +10,6 @@ import { it } from "@std/testing/bdd";
 import { resetI18nForTest } from "#i18n";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import {
-  ADMIN_QUESTIONS,
-  API_QUESTIONS,
-  addAnswerApi,
-} from "#test/blackbox/questions/support.ts";
-import {
   expectAbsentAll,
   expectFlashRefusals,
   expectOrder,
@@ -35,6 +30,7 @@ import {
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
+import { ADMIN_QUESTIONS, API_QUESTIONS, addAnswerApi } from "./support.ts";
 
 const DISPLAY_TYPE_ERROR =
   "Display as must be radio buttons, a select box, or free text";

@@ -2,10 +2,9 @@ import {
   defineAdminRoutes,
   recordRoutes,
 } from "#features/admin/route-tables.ts";
-import { htmlResponse } from "#features/response.ts";
-import { getFlash } from "#shared/flash-context.ts";
-import { orderedListRoutes } from "#shared/ordered-list-routes.ts";
-import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { htmlResponse } from "#features/http/response.ts";
+import { ORDERED_LISTS } from "#shared/ordered-lists/lists.ts";
+import { orderedListRoutes } from "#shared/ordered-lists/routes.ts";
 import { formFieldsInput } from "#shared/rest/field-reads.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { attendeeStatusPage } from "./admin-page.ts";
@@ -57,27 +56,20 @@ const reassignChoice = async (
 const pages = recordPages(statusRecord, {
   deleteInput: (form) => form.getOptionalInt("reassignStatusId") ?? undefined,
   form: getStatusForm(),
-  renderCreateError: async (session, form, error) =>
+  renderCreateError: async (form, error) =>
     htmlResponse(
-      statusPages.listPage(
-        await statusRecord.getAll(),
-        session,
-        undefined,
-        error,
-        form,
-      ),
+      statusPages.listPage(await statusRecord.getAll(), undefined, error, form),
       400,
     ),
-  renderDelete: async (status, session, error) => {
+  renderDelete: async (status, error) => {
     const prospects = await statusDeleteProspects(status.id);
     const retire = prospects.blocker
       ? { blocked: attendeeStatusDeleteMessage(prospects.blocker) }
       : await reassignChoice(status.id, prospects.others);
-    return retireStatusDeletePage(status, retire, session, error);
+    return retireStatusDeletePage(status, retire, error);
   },
   renderEditError: attendeeStatusPage.renderEditError,
-  renderList: (statuses, session, success) =>
-    statusPages.listPage(statuses, session, success, getFlash().error),
+  renderList: (statuses) => statusPages.listPage(statuses),
   singular: "Status",
   toInput: statusInput,
   updateSavePath: (id) => `/admin/settings/statuses/${id}`,

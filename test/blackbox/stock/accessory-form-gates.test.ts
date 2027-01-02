@@ -2,6 +2,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { addBooking } from "#test/blackbox/seed.ts";
 import { boxText, toggleFeature } from "#test/blackbox/settings.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
 import {
   addBulkItem,
   addItem,
@@ -11,8 +12,7 @@ import {
   link,
   PATH,
   stockRoom,
-} from "#test/blackbox/stock/items.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
+} from "./items.ts";
 
 describeWithEnv("accessory forms", { db: true }, () => {
   it("refuses old forms and both confirmations when Warehouse is off", async () => {

@@ -18,12 +18,13 @@ import { apiErrorResponse } from "#features/api/cors.ts";
 import { toApiAttendee } from "#features/attendees/api-create.ts";
 import { listingAttributeOptions } from "#features/attributes/db.ts";
 import { categoryListingLinks } from "#features/categories/db.ts";
-import { jsonResponse } from "#features/response.ts";
-import type { RouteHandlerFn, RouteParams } from "#features/router.ts";
+import { jsonResponse } from "#features/http/response.ts";
+import type { RouteHandlerFn, RouteParams } from "#features/http/router.ts";
 import { mapById } from "#fp";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import { snakeCaseKeys } from "#shared/column-names.ts";
-import { withoutKey } from "#shared/fp-records.ts";
-import { toggleListingActive } from "#shared/listings-actions.ts";
+import { withoutKey } from "#shared/fp/records.ts";
+import { toggleListingActive } from "#shared/listings/actions.ts";
 import type {
   CreateListingBody,
   UpdateListingBody,
@@ -44,7 +45,6 @@ import type {
 import { apiEntityGate, withApiEntity } from "#shared/rest/crud-parsers.ts";
 import { recordApi, recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { okResult, type Result } from "#shared/result.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import type { AdminListing, ListingWithCount } from "#types";
 import { bodyToCreateInput, bodyToUpdateInput } from "./api-body.ts";
 import {
@@ -111,18 +111,15 @@ const listingHydration: RecordHydration<
       group_ids: groups.get(row.id) ?? [],
     }))(rows),
   part: (ids) =>
-    combinePageParts(
-      {
-        categories: categoryListingLinks.categoriesByItemWhenEnabledPart(ids),
-        groups: listingGroups.idsByKeyPart(ids),
-        options: whenPart(
-          settingsRead.features.attributes,
-          () => listingAttributeOptions.idsByKeyPart(ids),
-          new Map<number, number[]>(),
-        ),
-      },
-      (values) => values,
-    ),
+    combinePageParts({
+      categories: categoryListingLinks.categoriesByItemWhenEnabledPart(ids),
+      groups: listingGroups.idsByKeyPart(ids),
+      options: whenPart(
+        settingsRead.features.attributes,
+        () => listingAttributeOptions.idsByKeyPart(ids),
+        new Map<number, number[]>(),
+      ),
+    }),
 };
 
 /** One listing as every admin endpoint answers with it: the stored fields,
@@ -157,12 +154,9 @@ const handleListingAttendees: RouteHandlerFn = (request, { listingId }) =>
     "Listing",
     async (result) =>
       jsonResponse({
-        attendees: (
-          await decryptAttendees(
-            result.attendeesRaw,
-            await requireRequestPrivateKey(),
-          )
-        ).map(toApiAttendee),
+        attendees: (await decryptAttendees(result.attendeesRaw)).map(
+          toApiAttendee,
+        ),
       }),
     listingStaffPolicy,
   );
@@ -200,8 +194,8 @@ export const apiHandlers = recordApi(listingRecord, {
   },
   hydrate: listingHydration,
   // The features tell a caller which listing keys this site takes.
-  listExtras: (session) => ({
-    admin_level: session.adminLevel,
+  listExtras: () => ({
+    admin_level: currentAdminSurface().adminLevel,
     currency: settingsRead.currency,
     features: siteFeatures(),
   }),
@@ -211,9 +205,9 @@ export const apiHandlers = recordApi(listingRecord, {
    *  both: the stored webhook receives attendee PII, and its URL can carry
    *  credentials or query tokens. Every answer leaves out the keys whose
    *  feature is off. */
-  projectResponse: (full, session) => {
+  projectResponse: (full) => {
     const row = withoutHiddenKeys(LISTING_WRITE_KEYS, full);
-    if (session.adminLevel !== "editor") return row;
+    if (currentAdminSurface().adminLevel !== "editor") return row;
     const {
       cost: _cost,
       income: _income,

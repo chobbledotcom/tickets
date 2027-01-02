@@ -3,7 +3,7 @@ import type { BookingStock } from "#db/stock/booking-stock.ts";
 import { byId, sumOf, uniqueBy } from "#fp";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
-import { adminPath } from "#shared/admin-surface.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import type { NeededItem, NeededPool } from "#shared/stock/kit-counts.ts";
 import type { TableColumn } from "#shared/tables/column.ts";

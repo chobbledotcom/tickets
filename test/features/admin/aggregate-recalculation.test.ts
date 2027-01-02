@@ -7,7 +7,7 @@ import {
   selectedRecalculationFields,
 } from "#features/admin/aggregate-recalculation.ts";
 import { parseFlashValue } from "#shared/cookies.ts";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 
@@ -141,21 +141,21 @@ describe("createRecalculatePageRenderer", () => {
   it("renders the snapshot and success response", async () => {
     const render = createRecalculatePageRenderer(
       (entity: { id: number }) => Promise.resolve(`snapshot-${entity.id}`),
-      (entity, snapshot, session: string, error, success) =>
-        [entity.id, snapshot, session, error, success].join("|"),
+      (entity, snapshot, error, success) =>
+        [entity.id, snapshot, error, success].join("|"),
     );
-    const response = await render({ id: 3 }, "owner", undefined, "Saved.");
+    const response = await render({ id: 3 }, undefined, "Saved.");
 
     expect(response.status).toBe(200);
-    expect(await response.text()).toBe("3|snapshot-3|owner||Saved.");
+    expect(await response.text()).toBe("3|snapshot-3||Saved.");
   });
 
   it("uses status 400 when rendering an error", async () => {
     const render = createRecalculatePageRenderer(
       () => Promise.resolve("snapshot"),
-      (_entity: string, _snapshot, _session: string, error) => error ?? "",
+      (_entity: string, _snapshot, error) => error ?? "",
     );
-    const response = await render("entity", "owner", "Choose a field");
+    const response = await render("entity", "Choose a field");
 
     expect(response.status).toBe(400);
     expect(await response.text()).toBe("Choose a field");

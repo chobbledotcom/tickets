@@ -5,6 +5,14 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { createApp, inProcess } from "#test/blackbox/driver.ts";
+import {
+  addListing,
+  loggedInWithFeatures,
+  openApi,
+  openShop,
+} from "#test/blackbox/seed.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
 import {
   assignListing,
   childOf,
@@ -15,15 +23,7 @@ import {
   shopWithCategory,
   shopWithListing,
   topLevel,
-} from "#test/blackbox/categories/support.ts";
-import { createApp, inProcess } from "#test/blackbox/driver.ts";
-import {
-  addListing,
-  loggedInWithFeatures,
-  openApi,
-  openShop,
-} from "#test/blackbox/seed.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
+} from "./support.ts";
 
 describeWithEnv("public categories and navigation", { db: true }, () => {
   it("shows active public listings without the generic All listings heading", async () => {

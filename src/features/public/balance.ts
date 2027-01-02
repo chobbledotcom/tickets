@@ -11,16 +11,16 @@ import {
   type OrderSummary,
   storedOrderSummaryPart,
 } from "#db/attendees/balance.ts";
-import { readPart } from "#db/fill-together.ts";
-import { withCsrfForm } from "#features/csrf.ts";
+import { readWhenPresent } from "#db/fill-together.ts";
+import { withCsrfForm } from "#features/http/csrf.ts";
+import { publicPageResponse } from "#features/http/response.ts";
+import type { PathMethodRoute } from "#features/http/types.ts";
 import { runCheckoutFlow } from "#features/public/ticket-payment.ts";
-import { publicPageResponse } from "#features/response.ts";
-import type { PathMethodRoute } from "#features/types.ts";
 import { t } from "#i18n";
+import type { CheckoutIntent } from "#payment/index.ts";
 import { verifyBalanceToken } from "#shared/balance-link.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
-import { orderLineItems } from "#shared/order-line-items.ts";
-import type { CheckoutIntent } from "#shared/payments.ts";
+import { orderLineItems } from "#shared/order/line-items.ts";
 import { NO_TAX } from "#shared/tax/types.ts";
 import {
   balanceInvalidPage,
@@ -43,15 +43,16 @@ const withOutstanding = async (
 ): Promise<Response> => {
   const payload = await verifyBalanceToken(token);
   if (!payload) return publicPageResponse(balanceInvalidPage);
-  const order = storedOrderSummaryPart(payload.a);
-  const state = await readPart(balanceStatePart(payload.a), order.reads);
-  if (!state) return publicPageResponse(balanceInvalidPage);
+  const loaded = await readWhenPresent(balanceStatePart(payload.a), {
+    summary: storedOrderSummaryPart(payload.a),
+  });
+  if (!loaded) return publicPageResponse(balanceInvalidPage);
+  const { primary: state, summary } = loaded;
   // Any attendee who still owes money can pay it online — the balance to
   // collect is what is outstanding, whatever status the booking sits in.
   if (state.remainingBalance <= 0) {
     return publicPageResponse(balanceSettledPage);
   }
-  const summary = await order.rows();
   // Publicly payable only when the attendee has ≥1 real (quantity > 0) line to
   // pay into — a no-quantity-only attendee cannot be paid into a ghost. The
   // checkbox save and merge writers already clear such a balance. This guards
@@ -117,7 +118,7 @@ const handleBalancePost = (
           special_instructions: "",
           taxPolicy: NO_TAX,
         };
-        return runCheckoutFlow("balance", request, intent, () =>
+        return runCheckoutFlow("balance", intent, () =>
           publicPageResponse(balanceInvalidPage),
         );
       }),

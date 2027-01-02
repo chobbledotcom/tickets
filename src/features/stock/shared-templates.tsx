@@ -3,7 +3,7 @@
 import { t } from "#i18n";
 import { type Child, SafeHtml } from "#jsx/jsx-runtime.ts";
 import type { AdminRecordDestinationId } from "#shared/admin-surface/ids.ts";
-import { adminPath } from "#shared/admin-surface.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
 import type { Field } from "#shared/forms/field.ts";
 import type { FieldValues } from "#shared/forms/values.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";

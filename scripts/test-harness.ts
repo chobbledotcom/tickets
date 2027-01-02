@@ -4,7 +4,7 @@
  * Both the full runner (`run-tests.ts`) and the focused runner
  * (`run-test-files.ts`) need the same environment before any test can import
  * the app: the static client assets must be present (the app reads them at
- * module load, see src/features/assets.ts) and stripe-mock must be running
+ * module load, see src/features/app/assets.ts) and stripe-mock must be running
  * with STRIPE_MOCK_HOST/PORT exported. This module owns that lifecycle so a
  * fresh checkout can run either runner without manual preparation. The assets
  * are only rebuilt when their sources changed, so a repeat run pays nothing

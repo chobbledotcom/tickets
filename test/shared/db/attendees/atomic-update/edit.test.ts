@@ -6,11 +6,11 @@ import {
 } from "#db/attendees/atomic-update.ts";
 import { getAttendeeOrNull } from "#db/attendees/queries.ts";
 import { moveTickets } from "#db/attendees/update.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import { dailyListingBooked } from "#test-utils/db-helpers/capacity-fixtures.ts";
 import { createDailyTestListing } from "#test-utils/db-helpers/listings.ts";
+import { withTestSession } from "#test-utils/session.ts";
 import {
   addLine,
   bookForEdit,
@@ -51,9 +51,8 @@ describeWithEnv(
       await keepQuantity({ attendee, blob, existing, listing })(2);
 
       // PII changed
-      const updated = await getAttendeeOrNull(
-        attendee.id,
-        await getTestPrivateKey(),
+      const updated = await withTestSession(() =>
+        getAttendeeOrNull(attendee.id),
       );
       expect(updated!.name).toBe("After");
       expect(updated!.email).toBe("after@example.com");
@@ -225,9 +224,8 @@ describeWithEnv(
       // the PII (name/email) is unchanged.
       await expectRawCounts([[listing1, 1]]);
       expect((await getAttendeesRaw(listing2.id))[0]!.quantity).toBe(2);
-      const reloaded = await getAttendeeOrNull(
-        attendee.id,
-        await getTestPrivateKey(),
+      const reloaded = await withTestSession(() =>
+        getAttendeeOrNull(attendee.id),
       );
       expect(reloaded!.name).toBe("Before");
       expect(reloaded!.email).toBe("before@example.com");

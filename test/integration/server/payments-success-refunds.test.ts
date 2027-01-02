@@ -5,7 +5,7 @@ import { spy, stub } from "@std/testing/mock";
 import { assignListingsToGroup } from "#db/groups/membership/package-writes.ts";
 import { records } from "#db/record-table.ts";
 import { handleRequest } from "#routes";
-import { stripeApi } from "#shared/stripe.ts";
+import { stripeApi } from "#shared/stripe/index.ts";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { fillSoleCapacityListing } from "#test-utils/db-helpers/attendee-payments.ts";

@@ -9,7 +9,7 @@ import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { DEMO_HOLIDAY_NAMES } from "#shared/demo/samples.ts";
-import { todayInTz } from "#shared/timezone.ts";
+import { todayInTz } from "#shared/timezone/index.ts";
 import type { App } from "#test/blackbox/driver.ts";
 import { expectRefusedForm } from "#test/blackbox/record-pages.ts";
 import { openApi } from "#test/blackbox/seed.ts";

@@ -11,26 +11,6 @@ import {
   READ_ONLY_ENV,
   toggleFeature,
 } from "#test/blackbox/settings.ts";
-import { checkOut, directCheckout } from "#test/blackbox/stock/handover.ts";
-import { disableBeforeWrite, placeHold } from "#test/blackbox/stock/holds.ts";
-import {
-  addBulkItem,
-  addItem,
-  historyOf,
-  itemBody,
-  link,
-  listedItems,
-  PATH,
-  savedItem,
-  stockRoom,
-} from "#test/blackbox/stock/items.ts";
-import { moveLocation } from "#test/blackbox/stock/locations.ts";
-import {
-  reserve,
-  stockAction,
-  stockBooking,
-  unitBooking,
-} from "#test/blackbox/stock/reservations.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -44,6 +24,26 @@ import {
   selectedEntries,
   selectForm,
 } from "#test-utils/test-browser/pressing.ts";
+import { checkOut, directCheckout } from "./handover.ts";
+import { disableBeforeWrite, placeHold } from "./holds.ts";
+import {
+  addBulkItem,
+  addItem,
+  historyOf,
+  itemBody,
+  link,
+  listedItems,
+  PATH,
+  savedItem,
+  stockRoom,
+} from "./items.ts";
+import { moveLocation } from "./locations.ts";
+import {
+  reserve,
+  stockAction,
+  stockBooking,
+  unitBooking,
+} from "./reservations.ts";
 
 const attendeeApi = "/api/admin/attendees";
 

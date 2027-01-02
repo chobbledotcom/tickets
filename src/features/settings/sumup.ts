@@ -5,8 +5,8 @@
 
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
-import { providerCurrencyBlock } from "#shared/payment-providers.ts";
-import { sumupApi } from "#shared/sumup.ts";
+import { providerCurrencyBlock } from "#payment/providers.ts";
+import { sumupApi } from "#shared/sumup/index.ts";
 import { connectionTest, sumupConnectionAnswer } from "./connection-lines.ts";
 import { defineProviderCredentialsRoute } from "./provider-credentials.ts";
 

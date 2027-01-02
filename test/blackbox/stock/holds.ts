@@ -1,8 +1,8 @@
 import { sql } from "#db/sql.ts";
 import { stockHoldApi } from "#features/stock/api-schema.ts";
 import { type Api, expectJson } from "#test/blackbox/api.ts";
-import type { Row } from "#test/blackbox/stock/items.ts";
 import { writeBeforeTransaction } from "#test-utils/db-helpers/stub-transaction.ts";
+import type { Row } from "./items.ts";
 
 export const disableBeforeWrite = () =>
   writeBeforeTransaction(

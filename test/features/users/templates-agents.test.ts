@@ -7,8 +7,8 @@ import {
   UserAgentsPanel,
 } from "#features/users/templates.tsx";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import type { LogisticsAgent } from "#types";
@@ -29,11 +29,14 @@ const agentUser = (agentNames: string[]): DisplayUser => ({
   username: "driver",
 });
 
+const newUserPage = (agents: LogisticsAgent[] | null): string =>
+  withOwnerRole(() => adminUserNewPage(agents));
+
 describe("adminUserNewPage agent selector", () => {
   beforeAll(setupAdminPageTest);
 
   it("renders the agent checkboxes when agents exist", () => {
-    const html = adminUserNewPage(OWNER_SESSION, AGENTS);
+    const html = newUserPage(AGENTS);
     expectIncludesAll(html, [
       "<legend>Assigned logistics agents</legend>",
       'name="agentIds"',
@@ -46,12 +49,12 @@ describe("adminUserNewPage agent selector", () => {
   });
 
   it("renders the agent checkboxes for a single agent", () => {
-    const html = adminUserNewPage(OWNER_SESSION, [{ id: 1, name: "Van 1" }]);
+    const html = newUserPage([{ id: 1, name: "Van 1" }]);
     expectIncludesAll(html, ['name="agentIds"', "Van 1"]);
   });
 
   it("omits the selector when there are no agents", () => {
-    const html = adminUserNewPage(OWNER_SESSION, []);
+    const html = newUserPage([]);
     assert(!html.includes("Assigned logistics agents"));
   });
 });
@@ -110,7 +113,7 @@ describe("adminUsersPage agent rows", () => {
 
   it("shows assigned agent names and links to the manage page for agent users", () => {
     const users: DisplayUser[] = [agentUser(["Van 1", "Van 2"])];
-    const html = adminUsersPage(users, OWNER_SESSION, { inviteLink: "" });
+    const html = withOwnerRole(() => adminUsersPage(users, { inviteLink: "" }));
     expectIncludesAll(html, [
       "Van 1, Van 2",
       // The edit-agents link moved to the per-user manage page.
@@ -121,7 +124,7 @@ describe("adminUsersPage agent rows", () => {
 
   it("shows a placeholder when an agent user has no agents", () => {
     const users: DisplayUser[] = [agentUser([])];
-    const html = adminUsersPage(users, OWNER_SESSION, { inviteLink: "" });
+    const html = withOwnerRole(() => adminUsersPage(users, { inviteLink: "" }));
     assertStringIncludes(html, "No agents assigned");
   });
 });

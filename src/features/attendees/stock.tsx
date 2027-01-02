@@ -16,8 +16,8 @@ import {
 } from "#features/stock/shared-templates.tsx";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
-import { adminPath } from "#shared/admin-surface.ts";
-import { getFlash, getFlashFormId } from "#shared/flash-context.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
+import { getFlash, getFlashFormId } from "#shared/flash/context.ts";
 import { requestFlash } from "#shared/forms/flash.tsx";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { itemAt } from "#shared/required-value.ts";

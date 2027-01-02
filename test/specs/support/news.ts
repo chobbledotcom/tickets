@@ -1,17 +1,14 @@
 /** News posts: the owner writes and removes them, a visitor reads them. */
 
+import type { TestBrowser } from "#test-utils/test-browser.ts";
 import {
   makesRecordThroughForm,
   openAsNewcomer,
   recordPageUnder,
   type TakesOneThingDown,
   takesDownFromList,
-} from "#test/specs/support/browser.ts";
-import {
-  requiredWorldValue,
-  type TicketsWorld,
-} from "#test/specs/support/world.ts";
-import type { TestBrowser } from "#test-utils/test-browser.ts";
+} from "./browser.ts";
+import { requiredWorldValue, type TicketsWorld } from "./world.ts";
 
 const makesPost = makesRecordThroughForm({
   button: "Create News Post",

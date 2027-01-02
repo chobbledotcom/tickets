@@ -13,7 +13,7 @@
  */
 
 import * as v from "valibot";
-import { formatMinorUnits } from "#shared/currency-format.ts";
+import { formatMinorUnits } from "#shared/currency/format.ts";
 import { assessBillRows, type BillRow } from "#shared/manual-add-bill.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { TaxPolicySchema } from "#shared/tax/types.ts";

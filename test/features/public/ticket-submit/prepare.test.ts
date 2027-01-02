@@ -18,6 +18,7 @@ import {
   prepareOrder,
   singleListingThankYouUrl,
 } from "#features/public/ticket-submit/prepare.ts";
+import { hiddenPackageWithMember } from "#test/features/public/hidden-package.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import { createHiddenPackageGroup } from "#test-utils/db-helpers/groups.ts";
@@ -27,7 +28,6 @@ import {
   createTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import { createQuestionWithAnswer } from "#test-utils/db-helpers/questions.ts";
-import { hiddenPackageWithMember } from "#test-utils/hidden-package.ts";
 import {
   oneListingTicketContext,
   prepareTestOrder,

@@ -3,7 +3,7 @@ import { queryAll } from "#db/client.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { updateListing } from "#db/listings/records.ts";
 import { sql } from "#db/sql.ts";
-import type { stripeApi } from "#shared/stripe.ts";
+import type { stripeApi } from "#shared/stripe/index.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { signMeta } from "#test-utils/factories.ts";

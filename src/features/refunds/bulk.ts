@@ -2,28 +2,27 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import { decryptPiiBlob } from "#db/attendees/pii.ts";
+import { readWhenPresent } from "#db/fill-together.ts";
 import {
-  getListingWithCount,
   getListingWithCountPrimary,
+  listingWithCountPart,
 } from "#db/listings/records.ts";
 import { verifyOrRedirect } from "#features/admin/confirmation.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import type { ListingRouteParams } from "#features/attendees/route-helpers.ts";
 import { adminRefundAllAttendeesPage } from "#features/attendees/templates.tsx";
-import { applyFlash } from "#features/csrf.ts";
-import { entityFormById } from "#features/entity.ts";
-import { htmlResponse, notFoundResponse } from "#features/response.ts";
-import { pageGuardRun } from "#features/route-gates.ts";
+import { entityFormById } from "#features/http/entity.ts";
+import { htmlResponse, notFoundResponse } from "#features/http/response.ts";
+import { pageGuardRun } from "#features/http/route-gates.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
-import type { FormParams } from "#shared/form-data.ts";
-import { fail, ok } from "#shared/response.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import type { FormParams } from "#shared/forms/data.ts";
+import { fail, ok } from "#shared/response/index.ts";
 import type { ListingWithCount } from "#types";
 import {
-  getRefundAllSummary,
   loadRefundAllBatch,
   type RefundAllSummary,
+  refundAllSummaryPart,
 } from "./bulk-candidates.ts";
 import { getRefundCandidates } from "./candidates.ts";
 import {
@@ -49,39 +48,33 @@ const handleAdminRefundAllGet = (
   request: Request,
   { id }: ListingRouteParams,
 ): Promise<Response> =>
-  pageGuardRun("/admin/listing/:id/refund-all", request, async (session) => {
-    const listing = await getListingWithCount(id);
-    if (listing === null) return notFoundResponse();
-    const flash = applyFlash(request);
-    const summary = await getRefundAllSummary(id);
+  pageGuardRun("/admin/listing/:id/refund-all", request, async () => {
+    const loaded = await readWhenPresent(listingWithCountPart(id), {
+      summary: refundAllSummaryPart(id),
+    });
+    if (loaded === null) return notFoundResponse();
+    const { primary: listing, summary } = loaded;
     const blocker = refundAllBlockerMessage(summary.blockedBy);
     const { total } = summary;
     return total === 0
       ? htmlResponse(
-          adminRefundAllAttendeesPage(
-            listing,
-            {
-              count: 0,
-              flash: flash.error,
-              kind: "unavailable",
-              reason: t("error.no_attendees_to_refund"),
-            },
-            session,
-          ),
+          adminRefundAllAttendeesPage(listing, {
+            count: 0,
+            kind: "unavailable",
+            reason: t("error.no_attendees_to_refund"),
+          }),
           400,
         )
       : htmlResponse(
           adminRefundAllAttendeesPage(
             listing,
             blocker === null
-              ? { count: total, flash: flash.error, kind: "available" }
+              ? { count: total, kind: "available" }
               : {
                   count: total,
-                  flash: flash.error,
                   kind: "unavailable",
                   reason: blocker,
                 },
-            session,
           ),
         );
   });
@@ -252,13 +245,12 @@ const processRefundAll = async (
   const batch = await loadRefundAllBatch(listing.id);
   const blocker = refundAllBlockerMessage(batch.blockedBy);
   if (blocker !== null) return fail(refundAllUrl, blocker);
-  const privateKey = await requireRequestPrivateKey();
   const loaded = await getRefundCandidates(
     await Promise.all(
       batch.attendees.map(async (attendee) => ({
         id: attendee.id,
         payment_id: (
-          await decryptPiiBlob(attendee.pii_blob, privateKey, {
+          await decryptPiiBlob(attendee.pii_blob, {
             paidListing: true,
           })
         ).payment_id,
@@ -267,7 +259,6 @@ const processRefundAll = async (
         refunded: attendee.refunded,
       })),
     ),
-    privateKey,
   );
   if (loaded.kind !== "complete") {
     return fail(refundAllUrl, refundReferenceProblemMessage(loaded));
@@ -303,7 +294,7 @@ const processRefundAll = async (
 
 const handleAdminRefundAllPost = entityFormById(
   "/admin/listing/:id/refund-all",
-  async (id, _session, form) => {
+  async (id, form) => {
     const listing = await getListingWithCountPrimary(id);
     return listing === null
       ? notFoundResponse()

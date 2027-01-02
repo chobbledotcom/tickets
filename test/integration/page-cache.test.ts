@@ -194,7 +194,7 @@ describeWithEnv("page content cache", { db: true }, () => {
 
   describe("cache stats after invalidation", () => {
     it("settings cache reports 0 entries after invalidation", async () => {
-      const { getAllCacheStats } = await import("#shared/cache-registry.ts");
+      const { getAllCacheStats } = await import("#shared/cache/registry.ts");
 
       // Load settings to populate cache
       const { settings: s } = await import("#db/settings.ts");

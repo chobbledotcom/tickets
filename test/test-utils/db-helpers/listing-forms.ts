@@ -1,7 +1,7 @@
 import { assert } from "@std/assert";
 import { settings } from "#db/settings.ts";
-import { toMajorUnits } from "#shared/currency.ts";
-import { showUseDefaultsToggle } from "#shared/listing-defaults.ts";
+import { toMajorUnits } from "#shared/currency/index.ts";
+import { showUseDefaultsToggle } from "#shared/listings/defaults.ts";
 import {
   LISTING_FIELDS,
   type ListingInput,

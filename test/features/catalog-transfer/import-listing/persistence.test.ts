@@ -13,14 +13,16 @@ import { records } from "#db/record-table.ts";
 import { writeRowInTransaction } from "#db/row-write.ts";
 import { sql, sqlLiteral } from "#db/sql.ts";
 import { TransactionValidationError } from "#db/transaction.ts";
-import { importCatalog } from "#features/catalog-transfer/import.ts";
 import { t } from "#i18n";
 import {
   generateUniqueListingSlug,
   validateListingInput,
-} from "#shared/listings-actions.ts";
+} from "#shared/listings/actions.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { requireEntityImport } from "#test-utils/catalog-import.ts";
+import {
+  importCatalogAsOwner,
+  requireEntityImport,
+} from "#test-utils/catalog-import.ts";
 import { importRefusal } from "#test-utils/catalog-import-refusal.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
@@ -28,7 +30,7 @@ import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { testListingInput } from "#test-utils/factories.ts";
 
 const importedId = async (blob: unknown): Promise<number> => {
-  const result = await importCatalog(blob);
+  const result = await importCatalogAsOwner(blob);
   if (!result.ok) throw new Error(result.error);
   return requireEntityImport(result).id;
 };
@@ -72,7 +74,7 @@ describeWithEnv("catalog import persistence", { db: true }, () => {
   it("refuses package-only values when a listing joins a regular group", async () => {
     const group = await createTestGroup({ name: "Ordinary group" });
     const message = importRefusal(
-      await importCatalog({
+      await importCatalogAsOwner({
         groups: [
           {
             dayPrices: { 1: 200 },
@@ -120,7 +122,7 @@ describeWithEnv("catalog import persistence", { db: true }, () => {
   it("refuses package values for a group whose package flag is omitted", async () => {
     const member = await createTestListing({ name: "Ordinary member" });
     const message = importRefusal(
-      await importCatalog({
+      await importCatalogAsOwner({
         group: { name: "Imported ordinary group" },
         kind: "group",
         members: [{ listing: member.name, packagePrice: 400, quantity: 3 }],
@@ -143,7 +145,7 @@ describeWithEnv("catalog import persistence", { db: true }, () => {
     expect(await validateListingInput(standardInput)).toBeNull();
 
     const [imported, standardWrite] = await Promise.allSettled([
-      importCatalog({
+      importCatalogAsOwner({
         groups: [{ group: group.name }],
         kind: "listing",
         listing: customListing("Concurrent daily"),
@@ -191,7 +193,7 @@ describeWithEnv("catalog import persistence", { db: true }, () => {
     );
 
     await expect(
-      importCatalog({
+      importCatalogAsOwner({
         kind: "listing",
         listing: { maxAttendees: 1, name: "Rejected write" },
         version: 1,
@@ -211,7 +213,7 @@ describeWithEnv("catalog import persistence", { db: true }, () => {
          END`,
     );
 
-    const result = await importCatalog({
+    const result = await importCatalogAsOwner({
       group: { name: "Rejected imported group" },
       kind: "group",
       members: [{ listing: first.name }, { listing: second.name }],
@@ -239,7 +241,7 @@ describeWithEnv("catalog import persistence", { db: true }, () => {
       countRows("group_listings"),
     ]);
 
-    const result = await importCatalog({
+    const result = await importCatalogAsOwner({
       group: { name: "Vanishing member group" },
       kind: "group",
       members: [{ listing: member.name }],

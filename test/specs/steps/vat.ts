@@ -15,7 +15,6 @@ import { openAttendeeEditor } from "#test/specs/support/e2e-actions.ts";
 import { emailFor } from "#test/specs/support/emails.ts";
 import { listingIdNamed } from "#test/specs/support/listings.ts";
 import {
-  minorUnits,
   sellPlacesAt,
   timesProviderWasAsked,
 } from "#test/specs/support/money.ts";
@@ -24,6 +23,7 @@ import {
   attendeeLegsOfKind,
   incomeOf,
   legsOfKind,
+  minorUnits,
   owedBy,
   sumOfAllBalances,
   worldBalance,

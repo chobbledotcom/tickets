@@ -28,10 +28,9 @@ import {
 } from "#features/attendees/page-data.ts";
 import { customerReservationsPart } from "#features/attendees/reservation-data.ts";
 import { requiredMapValue } from "#fp";
-import type { FormParams } from "#shared/form-data.ts";
-import { idSet } from "#shared/fp-records.ts";
+import type { FormParams } from "#shared/forms/data.ts";
+import { idSet } from "#shared/fp/records.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import {
   type AttendeeLogisticsTabData,
   attendeeLogisticsPart,
@@ -91,7 +90,7 @@ const intervalBounds = (intervals: DayRange[]) => {
  * bounded to the whole booked span, then filtered to the actual windows. An
  * attendee booked only in a gap between this attendee's bookings never
  * appears. */
-const otherAttendeesPart = (entity: LoadedAttendee, privateKey: CryptoKey) => {
+const otherAttendeesPart = (entity: LoadedAttendee) => {
   const intervals = bookedIntervals(entity);
   if (!intervals.length)
     return knownPart<AttendeeLogisticsTabData["others"]>([]);
@@ -100,9 +99,7 @@ const otherAttendeesPart = (entity: LoadedAttendee, privateKey: CryptoKey) => {
   const ids = overlappingIdQueries(id, start, end);
   return combinePageParts(
     {
-      attendeeNames: attendeeNamesPart(ids.attendees, () =>
-        Promise.resolve(privateKey),
-      ),
+      attendeeNames: attendeeNamesPart(ids.attendees),
       listingNames: namesByIdsPart(tables.listings, ids.listings),
       rows: overlappingBookingsPart(id, start, end),
     },
@@ -132,14 +129,11 @@ const logisticsTabPart = async (
   errors: LogisticsFormErrors,
   form?: FormParams,
 ) => {
-  const [lines, privateKey] = await Promise.all([
-    storedFormLines(entity),
-    requireRequestPrivateKey(),
-  ]);
+  const lines = await storedFormLines(entity);
   return combinePageParts(
     {
       logistics: attendeeLogisticsPart(lines, entity.attendee),
-      others: otherAttendeesPart(entity, privateKey),
+      others: otherAttendeesPart(entity),
       reservations: customerReservationsPart(entity),
     },
     ({ logistics, others, reservations }): AttendeeLogisticsTabData => ({

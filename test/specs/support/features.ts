@@ -9,8 +9,9 @@ import { t } from "#i18n";
 import {
   ADMIN_FEATURES,
   type AdminFeatureDefinition,
-} from "#shared/admin-features.ts";
+} from "#shared/admin/features.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
+import type { TestBrowser } from "#test-utils/test-browser.ts";
 import {
   adminPageHtmlAt,
   articleOutOf,
@@ -20,17 +21,16 @@ import {
   openAdminPage,
   rememberBrowser,
   tableRowContaining,
-} from "#test/specs/support/browser.ts";
-import { copyLoaded } from "#test/specs/support/copy.ts";
-import { fillInAndSend } from "#test/specs/support/form-controls.ts";
+} from "./browser.ts";
+import { copyLoaded } from "./copy.ts";
+import { fillInAndSend } from "./form-controls.ts";
 import {
   type ActOnTheStory,
   keepWhatTheyWereTold,
   type StoryJourney,
   scenarioEnv,
   type TicketsWorld,
-} from "#test/specs/support/world.ts";
-import type { TestBrowser } from "#test-utils/test-browser.ts";
+} from "./world.ts";
 
 const SETTINGS_PATH = "/admin/settings/features";
 

@@ -12,7 +12,7 @@
  */
 
 import { t } from "#i18n";
-import type { AdminFeatureKey } from "#shared/admin-features.ts";
+import type { AdminFeatureKey } from "#shared/admin/features.ts";
 import type { ChoiceOptions } from "#shared/forms/field.ts";
 import { firstOf } from "#shared/required-value.ts";
 

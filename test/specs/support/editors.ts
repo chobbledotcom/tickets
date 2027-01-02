@@ -10,26 +10,31 @@ import { getAllListings, getListingWithCount } from "#db/listings/records.ts";
 import { t } from "#i18n";
 import type { EvidenceCaptureId } from "#scripts/specs/evidence/declarations.ts";
 import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
-import { toMinorUnits } from "#shared/currency.ts";
+import { toMinorUnits } from "#shared/currency/index.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { expectCanReallySend } from "#test/specs/support/form-controls/rules.ts";
+import { createAttendeeOn } from "#test-utils/db-helpers/attendees.ts";
+import { postListingSale } from "#test-utils/ledger.ts";
+import { enablePublicSite } from "#test-utils/settings.ts";
+import type { TestBrowser } from "#test-utils/test-browser.ts";
+import type { ListingWithCount } from "#types";
 import {
   EDITOR,
   type OpensAPage,
   opensPagesAs,
   savesServedForm,
   withAdminPage,
-} from "#test/specs/support/browser.ts";
-import { sessionCookie } from "#test/specs/support/evidence.ts";
-import { expectCanReallySend } from "#test/specs/support/form-controls/rules.ts";
-import { sendFromButton } from "#test/specs/support/form-controls.ts";
+} from "./browser.ts";
+import { sessionCookie } from "./evidence.ts";
+import { sendFromButton } from "./form-controls.ts";
 import {
   listingIdNamed,
   listingNamed,
   organiserSavesFields,
   saveListingEdit,
   somethingForSale,
-} from "#test/specs/support/listings.ts";
-import { invitedRoleJourney } from "#test/specs/support/staff-accounts.ts";
+} from "./listings.ts";
+import { invitedRoleJourney } from "./staff-accounts.ts";
 import {
   type ActOnOneThing,
   type ChangeOneThing,
@@ -37,12 +42,7 @@ import {
   requiredWorldValue,
   stillThere,
   type TicketsWorld,
-} from "#test/specs/support/world.ts";
-import { createAttendeeOn } from "#test-utils/db-helpers/attendees.ts";
-import { postListingSale } from "#test-utils/ledger.ts";
-import { enablePublicSite } from "#test-utils/settings.ts";
-import type { TestBrowser } from "#test-utils/test-browser.ts";
-import type { ListingWithCount } from "#types";
+} from "./world.ts";
 
 /** Where a listing forwards each booking, names and all. */
 export const OWNERS_ADDRESS = "https://owner.example/bookings";

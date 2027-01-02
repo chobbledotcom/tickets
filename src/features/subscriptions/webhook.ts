@@ -8,9 +8,9 @@
  */
 
 import * as v from "valibot";
+import type { WebhookEvent } from "#payment/index.ts";
 import { ResourceIdSchema } from "#payment/resource-id.ts";
 import type { KindOnly } from "#shared/kind-only.ts";
-import type { WebhookEvent } from "#shared/payments.ts";
 import type { SubscriptionWebhookEvent } from "#shared/stripe/webhook-events.ts";
 import { getLiveRowBySubscriptionIdOrNull } from "./db.ts";
 import { type ReportOutcome, recordStripeReport } from "./record.ts";

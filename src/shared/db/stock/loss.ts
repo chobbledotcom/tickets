@@ -2,6 +2,7 @@
 
 import { pick } from "@std/collections/pick";
 import * as v from "valibot";
+import type { BookingPeriod } from "#booking/timing.ts";
 import { hmacHashSync } from "#crypto/hashing.ts";
 import { constantTimeEqual } from "#crypto/utils.ts";
 import { logActivities } from "#db/activity-log.ts";
@@ -19,11 +20,9 @@ import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { update } from "#db/write.ts";
 import { byId, requiredMapValue, uniqueBy } from "#fp";
-import type { BookingPeriod } from "#shared/booking-timing.ts";
 import { nowIso } from "#shared/now.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
 import { nameActivity } from "#shared/rest/record.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { statusChangeOf } from "#shared/stock/items.ts";
 import {
   analyzeLossImpact,
@@ -41,7 +40,7 @@ import {
   type TrackingMode,
   UNIT_TRACKING_MODE,
 } from "#shared/stock/primitives.ts";
-import { todayDateInTz } from "#shared/timezone.ts";
+import { todayDateInTz } from "#shared/timezone/index.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 import { liveHoldRows } from "./hold-reads.ts";
 import { warehouseReads } from "./holds.ts";
@@ -263,7 +262,7 @@ export const reviewLossForPage = (
       otherRows,
     ).map((r) => ({ id: r.attendeeId, piiBlob: r.piiBlob }));
     const names = contacts.length
-      ? await attendeeNames(contacts, await requireRequestPrivateKey())
+      ? await attendeeNames(contacts)
       : new Map<number, string>();
     const holdsById = byId(holdRows);
     const hydrate = (rows: readonly LossAllocationRow[]): LossOrderView[] =>

@@ -3,7 +3,8 @@
  *  derive from this one list. So do the API check and read, the form read,
  *  and the catalogue transfer. The listing pages keep their own form. */
 
-import { VALID_DAY_NAMES } from "#shared/day-names.ts";
+import { VALID_DAY_NAMES } from "#shared/dates/day-names.ts";
+import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import type {
   FieldSpecs,
   KeyAccess,
@@ -29,7 +30,13 @@ export const LISTING_FIELDS = [
   { key: "customisableDays", kind: "switch" },
   { key: "date", kind: "datetime" },
   { key: "dayPrices", kind: "dayPrices" },
-  { key: "description", kind: "privateText", markdown: true },
+  {
+    key: "description",
+    kind: "privateText",
+    label: "common.description",
+    markdown: true,
+    maxLength: MAX_TEXTAREA_LENGTH,
+  },
   { default: 1, key: "durationDays", kind: "durationDays" },
   { default: "email", key: "fields", kind: "contactFields" },
   { key: "hidden", kind: "switch" },
@@ -38,6 +45,7 @@ export const LISTING_FIELDS = [
     feature: "builder",
     key: "initialSiteMonths",
     kind: "count",
+    max: 120,
     min: 0,
   },
   {
@@ -45,7 +53,12 @@ export const LISTING_FIELDS = [
     key: "listingType",
     kind: "listingType",
   },
-  { key: "location", kind: "privateText" },
+  {
+    key: "location",
+    kind: "privateText",
+    label: "fields.listing.location",
+    maxLength: MAX_INPUT_LENGTH,
+  },
   { key: "maxAttendees", kind: "count", min: 1, required: true },
   { default: 90, key: "maximumDaysAfter", kind: "count", min: 0 },
   { default: 0, key: "maxPrice", kind: "price" },
@@ -58,12 +71,18 @@ export const LISTING_FIELDS = [
     feature: "builder",
     key: "monthsPerUnit",
     kind: "count",
+    max: 24,
     min: 0,
   },
   { key: "name", kind: "name", label: "common.name", required: true },
   { key: "nonTransferable", kind: "switch" },
   { key: "purchaseOnly", kind: "switch" },
-  { key: "bookNowText", kind: "privateText" },
+  {
+    key: "bookNowText",
+    kind: "privateText",
+    label: "fields.listing.book_now_text",
+    maxLength: MAX_INPUT_LENGTH,
+  },
   // A subscription offer: the recurring price each period, and its interval.
   // A price of 0 with no interval means the listing takes no subscriptions.
   {
@@ -78,7 +97,12 @@ export const LISTING_FIELDS = [
     key: "recurringPrice",
     kind: "price",
   },
-  { key: "thankYouUrl", kind: "privateText" },
+  {
+    key: "thankYouUrl",
+    kind: "privateText",
+    label: "fields.listing.thank_you_url",
+    maxLength: MAX_INPUT_LENGTH,
+  },
   { default: 0, key: "unitPrice", kind: "price" },
   // On, the fields the operator's listing defaults cover follow the settings
   // live instead of this row's own values.
@@ -91,7 +115,9 @@ export const LISTING_FIELDS = [
   {
     key: "webhookUrl",
     kind: "privateText",
+    label: "fields.listing.webhook_url",
     lockedFor: ["demo", "editor"],
+    maxLength: MAX_INPUT_LENGTH,
   },
 ] as const satisfies FieldSpecs;
 /* jscpd:ignore-end */

@@ -10,33 +10,25 @@
 
 import { assertArrayIncludes } from "@std/assert";
 import { t } from "#i18n";
-import { openAdminPage } from "#test/specs/support/browser.ts";
-import {
-  type DoorPaths,
-  offeredAt,
-  rememberTicket,
-  scanAt,
-} from "#test/specs/support/door.ts";
 import {
   checkboxValueOffered,
   tickedCheckboxes,
 } from "#test/specs/support/form-controls/reading.ts";
-import { sendOneBox } from "#test/specs/support/form-controls.ts";
-import {
-  listingIdNamed,
-  rememberListing,
-} from "#test/specs/support/listings.ts";
-import {
-  type ReadAboutOneThing,
-  type TicketsWorld,
-  whatWasKeptFor,
-} from "#test/specs/support/world.ts";
 import {
   createMultiBookingAttendee,
   createTestAttendeeDirect,
 } from "#test-utils/db-helpers/attendees.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { openAdminPage } from "./browser.ts";
+import { type DoorPaths, offeredAt, rememberTicket, scanAt } from "./door.ts";
+import { sendOneBox } from "./form-controls.ts";
+import { listingIdNamed, rememberListing } from "./listings.ts";
+import {
+  type ReadAboutOneThing,
+  type TicketsWorld,
+  whatWasKeptFor,
+} from "./world.ts";
 
 /** The world's group doors, keyed by the name the story calls the group. */
 const doorIdNamed = whatWasKeptFor("group_door");

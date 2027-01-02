@@ -7,16 +7,16 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
+  ADMIN_SURFACE,
+  adminDestination,
+  adminPattern,
+} from "#shared/admin-surface/index.ts";
+import {
   ADMIN_SECTIONS,
   type AdminNavEntry,
   SETTINGS_FOOTER_LINKS,
   SETTINGS_NAV_ENTRIES,
 } from "#shared/admin-surface/sections.ts";
-import {
-  ADMIN_SURFACE,
-  adminDestination,
-  adminPattern,
-} from "#shared/admin-surface.ts";
 import {
   SETTINGS_PAGE_KEYS,
   settingsDestinationId,

@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import type { BookingIntent, BookingItem } from "#booking/intent.ts";
 import { setGroupPackageMembers } from "#db/groups.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import {
@@ -8,7 +9,6 @@ import {
   type ValidatedItem,
 } from "#features/api/payment-processing/package-pricing.ts";
 import { loadPaidOrderSnapshot } from "#features/api/payment-processing/snapshot/io.ts";
-import type { BookingIntent, BookingItem } from "#shared/booking-intent.ts";
 import type { RegistrationPackagePricing } from "#shared/registration-package-facts.ts";
 import {
   bookingIntent,

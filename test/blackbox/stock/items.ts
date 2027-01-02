@@ -8,9 +8,9 @@ import type { ResultSet } from "@libsql/client";
 import { expect } from "@std/expect";
 import * as v from "valibot";
 import { t } from "#i18n";
-import { adminApiChildCreate } from "#shared/admin-api-client.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import { stateCell } from "#shared/fp-cells.ts";
+import { adminApiChildCreate } from "#shared/admin-api/client.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
+import { stateCell } from "#shared/fp/cells.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   STOCK_ITEM_FAILURE_STATUS,
@@ -21,14 +21,10 @@ import type { Answer, Api } from "#test/blackbox/api.ts";
 import type { App } from "#test/blackbox/driver.ts";
 import { recordPanel, recordRows } from "#test/blackbox/record-pages.ts";
 import { addListing, createdId } from "#test/blackbox/seed.ts";
-import {
-  addLocation,
-  listedRows,
-  openWarehouse,
-} from "#test/blackbox/stock/locations.ts";
 import { withStockMovementFault } from "#test-utils/db-fault.ts";
 import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
 import { cellText } from "#test-utils/test-browser/parsing.ts";
+import { addLocation, listedRows, openWarehouse } from "./locations.ts";
 
 export const PATH = "/api/admin/stock-items";
 export const LIST = "/admin/stock/items";

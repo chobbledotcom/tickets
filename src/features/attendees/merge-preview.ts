@@ -10,14 +10,14 @@ import {
   knownPart,
   type PagePart,
   projectPart,
+  readPage,
 } from "#db/fill-together.ts";
-import { loadPaymentMoveSnapshot } from "#db/payment-admit-move.ts";
+import { paymentMovePart } from "#db/payment-admit-move.ts";
 import { mapNotNullish } from "#fp";
-import { pickContactInfo } from "#shared/contact-info.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import { pickContactInfo } from "#shared/contact/info.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { prefixedBoxName } from "#shared/forms/prefixed-name.ts";
 import { getSavedFormData } from "#shared/forms/saved-data.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import type { Attendee, ContactInfo } from "#types";
 import { conflictBookingEntries } from "./merge-diff-rules.ts";
 import {
@@ -45,8 +45,7 @@ export const mergeSourcePart = (
   projectPart(mergeCustomerPart(token), async (row) => {
     if (!row) return null;
     const { pii_blob, ...customer } = row;
-    const key = await requireRequestPrivateKey();
-    const pii = await decryptPiiBlob(pii_blob, key);
+    const pii = await decryptPiiBlob(pii_blob);
     return { ...customer, ...pii, ticket_token: pii.ticket_token };
   });
 
@@ -178,13 +177,10 @@ export const parseMergeDecisionForm = (
 });
 
 const mergeSourceDataPart = (token: string) =>
-  combinePageParts(
-    {
-      bookings: mergeBookingsByTokenPart(token),
-      source: mergeSourcePart(token),
-    },
-    ({ bookings, source }) => ({ bookings, source }),
-  );
+  combinePageParts({
+    bookings: mergeBookingsByTokenPart(token),
+    source: mergeSourcePart(token),
+  });
 
 export const mergePanelPart = (
   target: Attendee,
@@ -219,19 +215,18 @@ const mergePreview = async (
   const targetBookings = existing.map(({ booking }) => booking);
   const input = mergeDiffInput(target, source, targetBookings, sourceBookings);
   const diffParts = mergeDiffParts(input);
-  const paymentMove = await loadPaymentMoveSnapshot(
-    [target.id, source.id],
-    Object.values(diffParts).flatMap((part) => part.reads),
-  );
-  const admission = paymentMove.admission.merge;
+  const loaded = await readPage({
+    paymentMove: paymentMovePart([target.id, source.id]),
+    ...diffParts,
+  });
+  const admission = loaded.paymentMove.admission.merge;
   if (admission.kind === "blocked") {
     return AttendeeMergePanel(target, panelSource, token, admission.reason);
   }
-  const [bookingItems, choiceRows] = await Promise.all([
-    diffParts.bookingItems.rows(),
-    diffParts.choices.rows(),
-  ]);
-  const diff = mergeDiffFromParts(input, { bookingItems, choices: choiceRows });
+  const diff = mergeDiffFromParts(input, {
+    bookingItems: loaded.bookingItems,
+    choices: loaded.choices,
+  });
   const saved = getSavedFormData();
   const choices =
     saved?.get("mergeVersion") === diff.version

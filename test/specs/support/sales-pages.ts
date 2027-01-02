@@ -7,9 +7,9 @@
  * them.
  */
 
-import { listingNamed } from "#test/specs/support/listings.ts";
-import type { OrderLine } from "#test/specs/support/public-booking.ts";
-import type { TicketsWorld } from "#test/specs/support/world.ts";
+import { listingNamed } from "./listings.ts";
+import type { OrderLine } from "./public-booking.ts";
+import type { TicketsWorld } from "./world.ts";
 
 /** The page several things are bought from together. */
 export const combinedPath = (lines: OrderLine[]): string =>

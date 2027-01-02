@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { squareApi } from "#shared/square/api.ts";
-import { squarePaymentProvider } from "#shared/square-provider.ts";
+import { squarePaymentProvider } from "#shared/square/provider.ts";
 import { gbp } from "#test-utils/payment-state.ts";
 import {
   withSquareAnswer,

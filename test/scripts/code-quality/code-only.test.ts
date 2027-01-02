@@ -1,11 +1,11 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { codeOnlyCorpus } from "#test/scripts/code-quality/code-only.ts";
+import { codeOnlyCorpus } from "./code-only.ts";
 import {
   importedSymbolsOf,
   isSymbolImported,
   isUsedInSameFile,
-} from "#test/scripts/code-quality/export-usage.ts";
+} from "./export-usage.ts";
 
 const mapOf = (entries: [string, string][]): Map<string, string> =>
   new Map(entries);

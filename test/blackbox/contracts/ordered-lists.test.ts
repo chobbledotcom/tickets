@@ -8,7 +8,7 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { ORDERED_LISTS } from "#shared/ordered-lists/lists.ts";
 import type { Page } from "#test/blackbox/driver.ts";
 import {
   addGroup,

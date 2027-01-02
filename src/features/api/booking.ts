@@ -1,4 +1,5 @@
 import { bookingError } from "#booking/form.ts";
+import { processBooking } from "#booking/index.ts";
 import { quantityBelowMin } from "#booking/model.ts";
 import { anyNonStandaloneChild } from "#db/listing-parents.ts";
 import { apiError } from "#features/api/cors.ts";
@@ -16,13 +17,11 @@ import {
   type ListingBookingBody,
   ListingBookingBodySchema,
 } from "#features/api/request-schemas.ts";
-import { isRegistrationClosed } from "#features/format.ts";
 import { getActiveHolidays } from "#features/holidays/db.ts";
+import { isRegistrationClosed } from "#features/http/format.ts";
 import { parentRequiresChild } from "#features/public/page-listings.ts";
-import { getBaseUrl } from "#features/url.ts";
-import { processBooking } from "#shared/booking.ts";
-import { countsPerDate } from "#shared/capacity-rules.ts";
-import { getAvailableDates } from "#shared/dates.ts";
+import { countsPerDate } from "#shared/capacity/rules.ts";
+import { getAvailableDates } from "#shared/dates/index.ts";
 import { isPaidListing, type ListingWithCount } from "#types";
 
 /** Check a booking's quantity against the listing and resolve its date.
@@ -81,7 +80,7 @@ export const handleBook = withActiveListing(async (request, listing) => {
     // submitted `children` into a multi-item order. Booking the parent
     // alone bypasses the gate.
     if (await parentRequiresChild(listing.id)) {
-      return processParentApiBooking(request, listing, body, quantity, date);
+      return processParentApiBooking(listing, body, quantity, date);
     }
 
     // Customisable-days listings are priced by a chosen day count, which this
@@ -102,14 +101,7 @@ export const handleBook = withActiveListing(async (request, listing) => {
     if (customUnitPrice instanceof Response) return customUnitPrice;
 
     return bookingResultResponse(
-      await processBooking(
-        listing,
-        contact,
-        quantity,
-        date,
-        getBaseUrl(request),
-        customUnitPrice,
-      ),
+      await processBooking(listing, contact, quantity, date, customUnitPrice),
     );
   });
 });

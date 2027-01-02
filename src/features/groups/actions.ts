@@ -29,30 +29,33 @@ import { freshSlugs } from "#db/slug-registry.ts";
 import { createVerifiedFormRoute } from "#features/admin/confirmation.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import { listingAttributeOptions } from "#features/attributes/db.ts";
-import { formPolicyFor } from "#features/auth.ts";
+import { formPolicyFor } from "#features/auth/index.ts";
 import {
   categoryGroupLinks,
   categoryListingLinks,
 } from "#features/categories/db.ts";
+import {
+  errorRedirect,
+  htmlResponse,
+  redirect,
+} from "#features/http/response.ts";
+import { pageGuardRun } from "#features/http/route-gates.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
 import { remapDuplicatedGroupEdges } from "#features/listings/parents.ts";
 import { deactivationOrphanedAddOnError } from "#features/modifiers/add-on-reachability.ts";
-import { errorRedirect, htmlResponse, redirect } from "#features/response.ts";
-import { pageGuardRun } from "#features/route-gates.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
 import { identity, isNotNullish, mapById, requiredMapValue } from "#fp";
 import { t } from "#i18n";
-import { adminDestination, adminPath } from "#shared/admin-surface.ts";
-import { createAuthedFormRoute } from "#shared/app-forms.ts";
+import { adminDestination, adminPath } from "#shared/admin-surface/index.ts";
 import {
   applyNameReplacement,
   computeDayOffset,
   shiftUtcIsoByDays,
 } from "#shared/bulk-replace.ts";
 import { xCount } from "#shared/count-text.ts";
-import { getFlash } from "#shared/flash-context.ts";
+import { createAuthedFormRoute } from "#shared/forms/app.ts";
 import { matchKey } from "#shared/keys.ts";
-import { buildDuplicateListingInput } from "#shared/listings-actions.ts";
-import { sitePlanMemberError } from "#shared/package-membership.ts";
+import { buildDuplicateListingInput } from "#shared/listings/actions.ts";
+import { sitePlanMemberError } from "#shared/packages/membership.ts";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
 import { itemAt } from "#shared/required-value.ts";
 import {
@@ -60,7 +63,7 @@ import {
   NAME_FIELD,
 } from "#shared/rest/field-caps.ts";
 import { sortListings } from "#shared/sort-listings.ts";
-import type { AdminSession, Group, ListingWithCount } from "#types";
+import type { Group, ListingWithCount } from "#types";
 import {
   adminDeactivateGroupPage,
   adminDuplicateGroupPage,
@@ -88,16 +91,14 @@ const groupListingsPage =
     render: (
       group: Group,
       listings: ListingWithCount[],
-      session: AdminSession,
       error?: string,
     ) => string,
   ): GroupActionGet =>
   (request, { id }) =>
-    pageGuardRun(destination, request, (session) =>
+    pageGuardRun(destination, request, () =>
       withGroup(id)(async (group) => {
         const listings = sortListings(await getListingsByGroupId(group.id), []);
-        const flash = getFlash();
-        return htmlResponse(render(group, listings, session, flash.error));
+        return htmlResponse(render(group, listings));
       }),
     );
 

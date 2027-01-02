@@ -11,12 +11,13 @@ import {
   type AdminResourcePagesConfig,
   defineAdminResourcePages,
   deleteLinkColumn,
-  editNameColumn,
+  destinationNameColumn,
   writableNameColumn,
 } from "#templates/admin/resource-pages.tsx";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withAdminRole,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -82,7 +83,7 @@ const listPage = (
   using _env = withEnv({
     READ_ONLY_FROM: readOnly ? "2020-01-01T00:00:00.000Z" : undefined,
   });
-  return pages.listPage(entities, OWNER_SESSION, error, success);
+  return withOwnerRole(() => pages.listPage(entities, error, success));
 };
 
 describe("admin resource page factory", () => {
@@ -112,16 +113,25 @@ describe("admin resource page factory", () => {
     expectIncludesAll(cell, ["/edit/17", "Widget &amp; One"]);
   });
 
-  it("the edit name column links staff and shows bare text when read-only", () => {
-    const column = editNameColumn<"imageEdit", SyntheticResource>("imageEdit");
+  it("the destination name column links allowed roles and shows bare text otherwise", () => {
+    const column = destinationNameColumn<"imageEdit", SyntheticResource>(
+      "imageEdit",
+    );
     expect(typeof column.header === "function" ? column.header() : "").toBe(
       "Name",
     );
-    expect(String(column.cell(entity, undefined, 0, [entity]))).toBe(
-      '<a href="/admin/images/17/edit">Widget &amp; One</a>',
-    );
+    expect(
+      withOwnerRole(() => String(column.cell(entity, undefined, 0, [entity]))),
+    ).toBe('<a href="/admin/images/17/edit">Widget &amp; One</a>');
+    expect(
+      withAdminRole("agent", () =>
+        String(column.cell(entity, undefined, 0, [entity])),
+      ),
+    ).toBe("Widget &amp; One");
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
-    expect(column.cell(entity, undefined, 0, [entity])).toBe("Widget & One");
+    expect(
+      withOwnerRole(() => String(column.cell(entity, undefined, 0, [entity]))),
+    ).toBe("Widget &amp; One");
   });
 
   it("renders the synthetic list schema and writable row link", () => {
@@ -170,7 +180,7 @@ describe("admin resource page factory", () => {
   });
 
   it("renders the create form from the synthetic field callback", () => {
-    const html = pages.newPage(OWNER_SESSION, "Widget name is required.");
+    const html = withOwnerRole(() => pages.newPage("Widget name is required."));
 
     expectIncludesAll(html, [
       'action="/admin/widgets"',
@@ -209,11 +219,13 @@ describe("delete page table", () => {
   });
 
   it("renders every delete detail from the table and the record", () => {
-    const html = recordDeletePage("groupDelete", {
-      args: ({ code }: SyntheticResource) => ({ slug: code }),
-      children: ({ code }) => <p data-delete-extra="true">Code: {code}</p>,
-      name: ({ name }) => name,
-    })(entity, OWNER_SESSION, "Widget did not match.");
+    const html = withOwnerRole(() =>
+      recordDeletePage("groupDelete", {
+        args: ({ code }: SyntheticResource) => ({ slug: code }),
+        children: ({ code }) => <p data-delete-extra="true">Code: {code}</p>,
+        name: ({ name }) => name,
+      })(entity, "Widget did not match."),
+    );
 
     expectIncludesAll(html, [
       'action="/admin/groups/17/delete"',
@@ -230,12 +242,14 @@ describe("delete page table", () => {
   });
 
   it("names a page from its resource keys and escapes only the HTML", () => {
-    const html = recordDeletePage("userDelete", {
-      args: (user: { id: number; level: string; name: string }) => ({
-        level: user.level,
-      }),
-      name: (user) => user.name,
-    })({ id: 4, level: "<owner>", name: "Al & Bo" }, OWNER_SESSION);
+    const html = withOwnerRole(() =>
+      recordDeletePage("userDelete", {
+        args: (user: { id: number; level: string; name: string }) => ({
+          level: user.level,
+        }),
+        name: (user) => user.name,
+      })({ id: 4, level: "<owner>", name: "Al & Bo" }),
+    );
 
     expectIncludesAll(html, [
       "<title>Delete User: Al &amp; Bo</title>",
@@ -248,10 +262,12 @@ describe("delete page table", () => {
   });
 
   it("leaves out the heading and opens with the warning", () => {
-    const html = resourceDeletePage("apiKeyDelete", {
-      name: (apiKey: { id: number; name: string }) => apiKey.name,
-      params: (apiKey) => ({ apiKeyId: apiKey.id }),
-    })({ id: 9, name: "Zapier" }, OWNER_SESSION, "Name does not match.");
+    const html = withOwnerRole(() =>
+      resourceDeletePage("apiKeyDelete", {
+        name: (apiKey: { id: number; name: string }) => apiKey.name,
+        params: (apiKey) => ({ apiKeyId: apiKey.id }),
+      })({ id: 9, name: "Zapier" }, "Name does not match."),
+    );
 
     expectIncludesAll(html, [
       "<title>Delete: Zapier</title>",

@@ -1,6 +1,6 @@
 // effects: pure
-import { dateRange } from "#shared/dates.ts";
-import { epochMsToTzDate } from "#shared/timezone.ts";
+import { dateRange } from "#shared/dates/index.ts";
+import { epochMsToTzDate } from "#shared/timezone/index.ts";
 import {
   type DateString,
   parseDateStringOrThrow,

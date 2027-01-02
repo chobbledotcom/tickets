@@ -8,8 +8,8 @@
 
 import { assert } from "@std/assert";
 import { spy } from "@std/testing/mock";
-import type { SigningCredentials } from "#shared/apple-wallet.ts";
-import type { GoogleWalletCredentials } from "#shared/google-wallet.ts";
+import type { SigningCredentials } from "#shared/apple-wallet/index.ts";
+import type { GoogleWalletCredentials } from "#shared/wallets/google-wallet.ts";
 
 /** Count only private-key operations, not symmetric decryption. */
 export const withRsaDecryptCount = async <T>(run: () => Promise<T>) => {

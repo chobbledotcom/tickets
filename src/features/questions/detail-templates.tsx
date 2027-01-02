@@ -8,13 +8,12 @@
 
 import type { ListingOption } from "#db/listings/catalog.ts";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
-import { siteAllowsAdminPost } from "#features/app/action-availability.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import type { SubmittedValueProps } from "#shared/form-data.ts";
-import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { currentSurfaceAllows } from "#shared/admin-surface/context.ts";
+import type { SubmittedValueProps } from "#shared/forms/data.ts";
+import { ORDERED_LISTS } from "#shared/ordered-lists/lists.ts";
 import { errorFlash } from "#templates/admin/admin-page.tsx";
-import { answerLevelLabel } from "#templates/admin/answer-level.ts";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { CheckboxLabel } from "#templates/components/aggregate-sections.tsx";
 import {
@@ -23,6 +22,7 @@ import {
 } from "#templates/components/linked-items.tsx";
 import { orderedChildSection } from "#templates/components/reorder-list.tsx";
 import { SelectField } from "#templates/components/select-field.tsx";
+import { answerLevelLabel } from "./answer-level.ts";
 import { answerTextForm, getQuestionTextForm } from "./forms.ts";
 
 /** Which listings a question applies to: the assign-to-listings form (or, in
@@ -49,7 +49,7 @@ const QuestionListingAssignment = ({
         .filter((listing) => assignedListingIds.has(listing.id))
         .map((listing) => listing.name)
         .join(", ");
-  if (!siteAllowsAdminPost("questionListings")) {
+  if (!currentSurfaceAllows("questionListings", "POST")) {
     return <p>{listingText}</p>;
   }
   return (

@@ -22,7 +22,7 @@ import {
   type Result,
   tryResultAsync,
 } from "#shared/result.ts";
-import { isNotActivatedPage } from "#shared/update-page-markers.ts";
+import { isNotActivatedPage } from "#shared/update/page-markers.ts";
 
 export type Owner = { password: string; username: string };
 

@@ -7,7 +7,7 @@ import {
   sqlLiteral,
   typedSql,
 } from "#db/sql.ts";
-import { ADMIN_FEATURES } from "#shared/admin-features.ts";
+import { ADMIN_FEATURES } from "#shared/admin/features.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 
 export const ENABLED_FEATURES_ROW = typedSql<RowsStatement<{ value: string }>>(

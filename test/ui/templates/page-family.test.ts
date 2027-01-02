@@ -4,15 +4,15 @@ import { settings } from "#db/settings.ts";
 import { joinErrorPage } from "#features/join/templates.tsx";
 import { buildForest, buildNavModel } from "#features/site-pages/core.ts";
 import type { TargetMap } from "#features/site-pages/types.ts";
+import { ticketViewPage } from "#features/tickets/templates.tsx";
 import { t } from "#i18n";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { AdminPage } from "#templates/admin/admin-page-spec.tsx";
 import { SuccessCompletePage } from "#templates/components/success-complete-page.tsx";
 import { type PublicNavProps, publicPage } from "#templates/public/shared.tsx";
-import { ticketViewPage } from "#templates/tickets.tsx";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { testTokenEntry } from "#test-utils/factories.ts";
 import { Window } from "#test-utils/happy-dom.ts";
@@ -74,13 +74,14 @@ const guideExampleSelectors = (): string[] => {
 /** An admin page with the shared navigation. */
 const adminDocument = () =>
   documentFor(
-    String(
-      AdminPage({
-        active: "/admin/",
-        children: "",
-        session: OWNER_SESSION,
-        title: "Admin",
-      }),
+    withOwnerRole(() =>
+      String(
+        AdminPage({
+          active: "/admin/",
+          children: "",
+          title: "Admin",
+        }),
+      ),
     ),
   );
 

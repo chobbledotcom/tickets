@@ -1,12 +1,12 @@
 /** Default PagePart, collection, and row read resolvers for `buildRecord`. */
 
 import { type PagePart, readPart } from "#db/fill-together.ts";
+import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { recordsOf } from "#db/record-table.ts";
 import type { TableHandle, TableWithId } from "#db/select/tables.ts";
 import type {
   FullRowOf,
   ListRowOf,
-  RecordActor,
   RecordShape,
   RecordSpec,
 } from "./record-contract.ts";
@@ -30,37 +30,32 @@ export const resolveRecordReads = <Shape extends RecordShape>(
   spec: RecordSpec<Shape, (keyof FullRowOf<Shape> & string) | undefined>,
   declaresNo: (what: string) => () => never,
 ) => {
-  const allPart = defaultPart<() => PagePart<ListRowOf<Shape>[]>>(
+  const declaredAllPart = defaultPart<() => PagePart<ListRowOf<Shape>[]>>(
     spec.allPart,
-    spec.getAll !== undefined || spec.reads?.all !== undefined,
+    spec.getAll !== undefined,
     spec.table,
     (table) => () => recordsOf(table).allPart(),
   );
+  const allPart = declaredAllPart ?? declaresNo("collection read");
+  const hasCustomOne = spec.onePart !== undefined || spec.load !== undefined;
   const onePart = defaultPart<
-    (id: number, actor?: RecordActor) => PagePart<FullRowOf<Shape> | null>
+    (id: number) => PagePart<FullRowOf<Shape> | null>
   >(
     spec.onePart,
-    spec.load !== undefined || spec.reads?.one !== undefined,
+    spec.load !== undefined,
     spec.table,
     (table) => (id: number) => recordsOf(table).onePart(id),
   );
-  const getAll =
-    spec.getAll ??
-    spec.reads?.all ??
-    (allPart === undefined
-      ? declaresNo("collection read")
-      : () => readPart(allPart()));
+  const getAll = spec.getAll ?? (() => readPart(allPart()));
   const load =
     spec.load ??
-    spec.reads?.one ??
     (onePart === undefined
       ? declaresNo("load read")
-      : (id: number, actor?: RecordActor) => readPart(onePart(id, actor)));
+      : (id: number) => readPart(onePart(id)));
   const loadAfterWrite =
     spec.loadAfterWrite ??
-    spec.reads?.onePrimary ??
-    (spec.table === undefined
-      ? load
+    (spec.table === undefined || hasCustomOne
+      ? (id: number) => runWithPrimaryReads(() => load(id))
       : defaultPrimaryLoad<FullRowOf<Shape>>(spec.table));
   return { allPart, getAll, load, loadAfterWrite, onePart };
 };

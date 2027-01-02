@@ -9,12 +9,12 @@ import {
   combinePageParts,
   type PagePart,
   projectPart,
-  readPage,
+  readWhenPresent,
+  withAlongside,
 } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { groups } from "#db/groups.ts";
 import {
-  hydrateListingLinks,
   listingChildren,
   nonStandaloneChildIdsPart,
 } from "#db/listing-parents.ts";
@@ -25,6 +25,7 @@ import {
 } from "#db/listings/aggregates.ts";
 import { rosterCustomerParts } from "#db/listings/attendees.ts";
 import {
+  allListingsPart,
   listingWithCountPart,
   storedListingPart,
 } from "#db/listings/records.ts";
@@ -33,7 +34,6 @@ import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { deleteAllStaleReservations } from "#db/processed-payments.ts";
 import { listingChoiceAnswersPart } from "#db/questions/attendee-answers/reads.ts";
 import { listingQuestionsPart } from "#db/questions/queries.ts";
-import { settingsRead } from "#db/settings/read.ts";
 import { listingNoteFeature } from "#features/admin/catalog-notes.ts";
 import {
   type EntityBannerPart,
@@ -46,15 +46,12 @@ import {
   type ListingPublicPageState,
   listingPublicPageState,
 } from "#features/public/page-listings.ts";
-import { getEffectiveDomain } from "#shared/config.ts";
-import { parseIsoDateParam } from "#shared/dates.ts";
-import { listingLedgerHref } from "#shared/ledger-links.ts";
-import { resolveListingDate } from "#shared/listing-defaults.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { byId, requiredMapValue } from "#fp";
+import { parseIsoDateParam } from "#shared/dates/index.ts";
+import { resolveListingDate } from "#shared/listings/defaults.ts";
 import {
   type Category,
   type Group,
-  isOwnerRole,
   isPaidListing,
   type ListingWithCount,
 } from "#types";
@@ -95,26 +92,17 @@ export const getListingAndGroups = async (
   selectedCategoryIds: number[] | undefined;
   selectedGroupIds: number[];
 } | null> => {
-  const { allGroups, categories, selectedGroupIds, stored, totals } =
-    await runWithPrimaryReads(() =>
-      readPage({
-        allGroups: groups.allPart(),
-        categories: categoryListingLinks.choicesWhenEnabledPart(listingId),
-        selectedGroupIds: listingGroups.idsPart(listingId),
-        stored: storedListingPart(listingId),
-        totals: listingAggregatePart(listingId),
-      }),
-    );
+  const loaded = await runWithPrimaryReads(() =>
+    readWhenPresent(storedListingPart(listingId), {
+      allGroups: groups.allPart(),
+      categories: categoryListingLinks.choicesWhenEnabledPart(listingId),
+      selectedGroupIds: listingGroups.idsPart(listingId),
+      totals: listingAggregatePart(listingId),
+    }),
+  );
+  if (loaded === null) return null;
   // Do not pre-fill the stale date that a daily listing can still store.
-  const listing = stored === null ? null : resolveListingDate(stored);
-  return listing
-    ? listingEditFields(listing, {
-        allGroups,
-        categories,
-        selectedGroupIds,
-        totals,
-      })
-    : null;
+  return listingEditFields(resolveListingDate(loaded.primary), loaded);
 };
 
 export type LoadedListing = {
@@ -144,49 +132,43 @@ export const listingPageEntityPart = (
  * system_notes SQL. Staff batch their note read into Stage 1. */
 export const listingBannerPart: EntityBannerPart<LoadedListing> = async (
   id,
-  ctx,
 ) => {
   const deleteHref = listingNoteFeature.page.noteDeleteUrl;
   return projectPart(
-    await staffNotesPart("listing", id, ctx.session),
-    ({ isOwner, notes }) =>
+    await staffNotesPart("listing", id),
+    (notes) =>
       ({ listing }) =>
-        ListingBanner({ active: listing.active, deleteHref, isOwner, notes }),
+        ListingBanner({ active: listing.active, deleteHref, notes }),
   );
 };
 
 /** Overview needs counts for the whole listing but names only for notes. */
-const overviewDetailsPart = (id: number) => ({
-  ...combinePageParts(
-    {
+const overviewDetailsPart = (id: number) =>
+  withAlongside(
+    combinePageParts({
       activity: listingActivityPreviewPart(id),
       attendeeAnswerMap: listingChoiceAnswersPart(id),
       groupContext: listingGroupPart(id, null),
       moneyTotals: listingMoneyTotalsPart(emptyRange, [id]),
-      notes: listingNotesPart(id, requireRequestPrivateKey),
+      notes: listingNotesPart(id),
       questions: listingQuestionsPart(id),
       statsFor: listingOverviewStatsPart(id),
       totals: listingAggregatePart(id),
-    },
-    (details) => details,
-  ),
-  alongside: deleteAllStaleReservations(),
-});
+    }),
+    deleteAllStaleReservations(),
+  );
 
 export const listingOverviewPanel = panelPart<
   LoadedListing,
   Awaited<ReturnType<ReturnType<typeof overviewDetailsPart>["rows"]>>
->(overviewDetailsPart, (details, { listing, publicPage }, { session }) => {
+>(overviewDetailsPart, (details, { listing, publicPage }) => {
   const { attendeeAnswerMap, notes, questions, statsFor, totals, ...rest } =
     details;
-  const isOwner = isOwnerRole(session.adminLevel);
   const paid = isPaidListing(listing);
   return ListingOverviewPanel({
     ...rest,
     ...notes,
     aggregateRecalculation: compareListingAggregates(listing, totals),
-    allowedDomain: getEffectiveDomain(),
-    isOwner,
     listing,
     publicPage,
     questionData: { attendeeAnswerMap, questions },
@@ -196,20 +178,17 @@ export const listingOverviewPanel = panelPart<
       details.moneyTotals.grossSales,
       paid,
     ),
-    ...(isOwner ? { ledgerHref: listingLedgerHref(listing.id) } : {}),
   });
 });
 
 const rosterDetailsPart = (id: number, date: string | null) =>
-  combinePageParts(
-    {
-      children: listingChildren.idsByKeyPart([id]),
-      groupContext: listingGroupPart(id, date),
-      ...rosterCustomerParts(id),
-      questions: listingQuestionsPart(id),
-    },
-    (data) => data,
-  );
+  combinePageParts({
+    allListings: allListingsPart(),
+    children: listingChildren.idsByKeyPart([id]),
+    groupContext: listingGroupPart(id, date),
+    ...rosterCustomerParts(id),
+    questions: listingQuestionsPart(id),
+  });
 
 /** Build the Attendees (roster) tab: the filtered attendee table plus the
  *  failed-payments split-out and the quick add-attendee form. */
@@ -220,37 +199,33 @@ export const listingRosterPanel = panelPart<
   (id, { query }) =>
     rosterDetailsPart(id, parseIsoDateParam(query.get("date"))),
   async (
-    { groupContext, orders, questions, raw },
+    { allListings, children, groupContext, orders, questions, raw },
     { listing },
-    { query, session },
+    { query },
   ) => {
-    const privateKey = await requireRequestPrivateKey();
-    const ids = [listing.id];
     const { controls, state } = rosterSelection(listing, query);
     const setup = { ...controls, dates: dateOptionsFor(listing, raw) };
-    const filteredByDate = await openRosterDay(raw, state.date, privateKey);
+    const filteredByDate = await openRosterDay(raw, state.date);
+    const listingsById = byId(allListings);
+    const childNames = requiredMapValue(children, listing.id).map(
+      (childId) => requiredMapValue(listingsById, childId).name,
+    );
     // The warning and notes summaries include Failed Payments and ignore check-in.
-    const [childrenLinks, details] = await Promise.all([
-      hydrateListingLinks(listingChildren, ids),
-      loadAttendeeListDetails(filteredByDate, privateKey, {
-        kind: "roster",
-        listingId: listing.id,
-        orders,
-        questions,
-      }),
-    ]);
-    const children = childrenLinks.listingsByKey.get(listing.id) ?? [];
+    const details = await loadAttendeeListDetails(filteredByDate, {
+      kind: "roster",
+      listingId: listing.id,
+      listings: allListings,
+      orders,
+      questions,
+    });
     return ListingRosterPanel({
       ...details,
-      allowedDomain: getEffectiveDomain(),
       attendees: filteredByDate,
-      childNames: children.map((child) => child.name),
+      childNames,
       groupContext,
-      isOwner: isOwnerRole(session.adminLevel),
       list: { setup, state },
       listing,
       pairBookings: rosterBookings(raw),
-      phonePrefix: settingsRead.phonePrefix,
     });
   },
 );

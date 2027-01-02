@@ -3,7 +3,7 @@ import { describe, test } from "@std/testing/bdd";
 import { groups } from "#db/groups.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { sitePages } from "#features/site-pages/db.ts";
-import { getAllPageItems } from "#features/site-pages/items-db.ts";
+import { allPageItemsPart } from "#features/site-pages/items-db.ts";
 import {
   BENCHMARK_BOOKING_SLUG,
   BENCHMARK_NAV_PAGES,
@@ -24,6 +24,7 @@ import {
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestSitePage } from "#test-utils/db-helpers/misc.ts";
 import { withEnv } from "#test-utils/env.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import type { SitePageItemType } from "#types";
 
 const completeCatalogueBody = (): string =>
@@ -178,7 +179,7 @@ describeWithEnv("cold-start benchmark seeding", { db: true }, () => {
     expect(visit?.name).toBe(BENCHMARK_NAV_PAGES.visit.name);
     expect(extras?.name).toBe(BENCHMARK_NAV_PAGES.extras.name);
 
-    const items = await getAllPageItems();
+    const items = await readTestPart(allPageItemsPart());
     const idsOnPage = (
       pageId: number | undefined,
       itemType: SitePageItemType,

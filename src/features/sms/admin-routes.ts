@@ -11,20 +11,28 @@ import { defineAdminRoutes } from "#features/admin/route-tables.ts";
  */
 
 import * as v from "valibot";
-import { getAttendeeActivityLog, logActivity } from "#db/activity-log.ts";
+import { attendeeActivityPart, logActivity } from "#db/activity-log.ts";
 import { countRows } from "#db/client.ts";
 import { hashPhone, recordContacts } from "#db/contact-preferences.ts";
-import { withAttendee } from "#features/attendees/route-helpers.ts";
-import { type AuthSession, withAuth } from "#features/auth.ts";
-import { htmlResponse, redirect } from "#features/response.ts";
-import { formPolicyAt, pageGuardRun } from "#features/route-gates.ts";
+import { projectPageRows, readWhenPresent } from "#db/fill-together.ts";
+import { type RowsStatement, sql, typedSql } from "#db/sql.ts";
+import {
+  attendeeForListingPart,
+  withAttendee,
+} from "#features/attendees/route-helpers.ts";
+import { withAuth } from "#features/auth/index.ts";
+import {
+  htmlResponse,
+  notFoundResponse,
+  redirect,
+} from "#features/http/response.ts";
+import { formPolicyAt, pageGuardRun } from "#features/http/route-gates.ts";
 import { t } from "#i18n";
-import { getFlash } from "#shared/flash-context.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { getSavedFormData } from "#shared/forms/saved-data.ts";
-import { bestEffort } from "#shared/logger.ts";
+import { bestEffort } from "#shared/logger/index.ts";
+import { firstOf } from "#shared/required-value.ts";
 import { tryResultAsync } from "#shared/result.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { PositiveIntSchema } from "#shared/validation/number.ts";
 import { parseParams, singleParam } from "#shared/validation/params.ts";
 import { setAttendeePhoneIndexIfEmpty } from "./attendee-phone-index.ts";
@@ -85,45 +93,54 @@ const smsUrl = ({ attendee, listing }: SmsTarget): string =>
 const withSmsTarget = ({ attendee, listing }: SmsTarget) =>
   withAttendee(listing, attendee);
 
-/** Conversation history for an attendee, read from the activity log. */
-const historyFor = async (attendeeId: number): Promise<SmsHistoryItem[]> =>
-  (await getAttendeeActivityLog(attendeeId))
+/** Conversation history for an attendee, extracted from activity-log rows. */
+const smsHistoryOf = (
+  entries: readonly { created: string; message: string }[],
+): SmsHistoryItem[] =>
+  entries
     .filter((e) => e.message.startsWith(SMS_LOG_PREFIX))
     .map((e) => ({ created: e.created, message: e.message }));
 
+const smsQueueCountPart = () =>
+  projectPageRows(
+    typedSql<RowsStatement<{ n: number }>>(
+      sql`SELECT COUNT(*) AS n FROM sms_messages`,
+    ),
+    (rows) => Number(firstOf(rows, "SMS queue count returned no row")[0].n),
+  );
+
 /** GET /admin/sms */
 const handleSmsGet = (request: Request): Promise<Response> =>
-  pageGuardRun("/admin/sms", request, async (session) => {
+  pageGuardRun("/admin/sms", request, async () => {
     const target = parseParams(request, SmsTargetSchema);
-    const flash = getFlash();
-    const queueCount = await countRows("sms_messages");
     const configured = getSmsGatewayConfig() !== null;
 
     if (!target.ok) {
-      return htmlResponse(
-        smsPage(session, { configured, flash, history: [], queueCount }),
-      );
+      const queueCount = await countRows("sms_messages");
+      return htmlResponse(smsPage({ configured, history: [], queueCount }));
     }
 
-    return withSmsTarget(target.value)(async (data) =>
-      htmlResponse(
-        smsPage(session, {
-          configured,
-          draft: smsDraft(target.value),
-          flash,
-          history: await historyFor(target.value.attendee),
-          queueCount,
-          target: data,
-        }),
-      ),
+    const loaded = await readWhenPresent(
+      attendeeForListingPart(target.value.listing, target.value.attendee),
+      {
+        activity: attendeeActivityPart(target.value.attendee),
+        queueCount: smsQueueCountPart(),
+      },
+    );
+    if (loaded === null) return notFoundResponse();
+    return htmlResponse(
+      smsPage({
+        configured,
+        draft: smsDraft(target.value),
+        history: smsHistoryOf(loaded.activity),
+        queueCount: loaded.queueCount,
+        target: loaded.primary,
+      }),
     );
   });
 
 /** Send the composed text to the targeted attendee. */
-const sendSms = (
-  _session: AuthSession,
-  form: FormParams,
-): Promise<Response> => {
+const sendSms = (form: FormParams): Promise<Response> => {
   const target = parseParams(form, SmsTargetSchema);
   if (!target.ok) {
     return Promise.resolve(
@@ -187,11 +204,7 @@ const sendSms = (
     // not report the send as failed. A failure prompt sends the operator to
     // retry, and the retry delivers a duplicate text.
     await bestEffort("SMS contact-history update", async () =>
-      recordContacts(
-        [await hashPhone(phone)],
-        message,
-        await requireRequestPrivateKey(),
-      ),
+      recordContacts([await hashPhone(phone)], message),
     );
     await logActivity(
       `${SMS_LOG_PREFIX} queued for ${data.attendee.name}: ${message}`,

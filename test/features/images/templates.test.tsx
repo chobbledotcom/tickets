@@ -10,15 +10,16 @@ import {
   ItemImagesPanel,
   imageEditBody,
 } from "#features/images/templates.tsx";
-import { IMAGE_ORDERS } from "#shared/ordered-lists.ts";
+import { IMAGE_ORDERS } from "#shared/ordered-lists/lists.ts";
 import { nonEmptyString } from "#shared/validation/string.ts";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { withStorageDisabled, withStorageEnabled } from "#test-utils/mocks.ts";
+import { withRequestContext } from "#test-utils/request-context.ts";
 import type { Image } from "#types";
 
 const image = (id: number, name: string): Image => ({
@@ -65,12 +66,26 @@ const expectThumbnailRule = (html: string, count: number): void =>
 
 /** The image library page for `images`, rendered with file storage on. */
 const libraryPage = (images: Image[]): string =>
-  withStorageEnabled(() => getImagePages().listPage(images, OWNER_SESSION));
+  withStorageEnabled(() =>
+    withOwnerRole(() => getImagePages().listPage(images)),
+  );
 
 /** The full edit page for one image's content, rendered with storage on. */
 const editPage = (content: ImageEditContent): string =>
-  withStorageEnabled(() =>
-    adminImageEditPage({ ...content, session: OWNER_SESSION }),
+  withStorageEnabled(() => withOwnerRole(() => adminImageEditPage(content)));
+
+/** Render the item images panel for one listing under an owner surface. */
+const renderPanel = (allImages: Image[], linkedImages: Image[]): string =>
+  withOwnerRole(() =>
+    String(
+      ItemImagesPanel({
+        action: "/admin/listing/1/images",
+        allImages,
+        linkedImages,
+        reorder: IMAGE_ORDERS.listing.column(1),
+        uploadAction: "/admin/listing/1/images/upload",
+      }),
+    ),
   );
 
 describe("admin image templates", () => {
@@ -90,6 +105,22 @@ describe("admin image templates", () => {
     expect(html).not.toMatch(
       /href="\/admin\/images\/(?:7\/edit|new)"|data-image-edit-id/,
     );
+  });
+
+  it("shows the retry delete link for pending images only when delete is allowed", () => {
+    const pending = { ...image(5, "Pending"), deletePending: true };
+    const normal = libraryPage([pending]);
+    expectIncludesAll(normal, [
+      '<h2 class="image-library-name">Pending</h2>',
+      'href="/admin/images/5/delete"',
+    ]);
+    using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
+    const readOnly = libraryPage([pending]);
+    assertStringIncludes(
+      readOnly,
+      '<h2 class="image-library-name">Pending</h2>',
+    );
+    assert(!readOnly.includes('href="/admin/images/5/delete"'));
   });
 
   it("renders each library image as one real edit link", () => {
@@ -146,9 +177,8 @@ describe("admin image templates", () => {
 
   it("hides the image library table and actions when storage is disabled", () => {
     withStorageDisabled(() => {
-      const html = getImagePages().listPage(
-        [image(8, "Poster")],
-        OWNER_SESSION,
+      const html = withOwnerRole(() =>
+        getImagePages().listPage([image(8, "Poster")]),
       );
       assertStringIncludes(
         html,
@@ -160,32 +190,33 @@ describe("admin image templates", () => {
     });
   });
 
-  it("renders the new image upload form", () => {
-    withStorageEnabled(() => {
-      const html = adminImageNewPage(OWNER_SESSION, "Upload failed");
-      expectIncludesAll(html, [
-        "Upload failed",
-        'action="/admin/images"',
-        'enctype="multipart/form-data"',
-        '<a class="active" href="/admin/images">',
-        '<input maxlength="250" name="name" required type="text">',
-        '<input maxlength="250" name="altText" type="text">',
-        '<input accept="image/jpeg,image/png,image/webp" name="image" type="file">',
-        "/icons.svg#save",
-      ]);
+  const newImageWithError = () =>
+    withRequestContext(() => withOwnerRole(() => adminImageNewPage()), {
+      flash: { error: "Upload failed" },
     });
+
+  it("renders the new image upload form", async () => {
+    const html = await withStorageEnabled(newImageWithError);
+    expectIncludesAll(html, [
+      "Upload failed",
+      'action="/admin/images"',
+      'enctype="multipart/form-data"',
+      '<a class="active" href="/admin/images">',
+      '<input maxlength="250" name="name" required type="text">',
+      '<input maxlength="250" name="altText" type="text">',
+      '<input accept="image/jpeg,image/png,image/webp" name="image" type="file">',
+      "/icons.svg#save",
+    ]);
   });
 
-  it("renders the new image disabled state when storage is disabled", () => {
-    withStorageDisabled(() => {
-      const html = adminImageNewPage(OWNER_SESSION, "Upload failed");
-      expectIncludesAll(html, [
-        "Upload failed",
-        "File storage is not configured.",
-      ]);
-      assert(!html.includes('enctype="multipart/form-data"'));
-      assert(!html.includes('name="image"'));
-    });
+  it("renders the new image disabled state when storage is disabled", async () => {
+    const html = await withStorageDisabled(newImageWithError);
+    expectIncludesAll(html, [
+      "Upload failed",
+      "File storage is not configured.",
+    ]);
+    assert(!html.includes('enctype="multipart/form-data"'));
+    assert(!html.includes('name="image"'));
   });
 
   it("renders one edit body for the full page and the modal", () => {
@@ -196,7 +227,7 @@ describe("admin image templates", () => {
       ],
       selected: new Set<string>(),
     };
-    const body = String(imageEditBody(content));
+    const body = withOwnerRole(() => String(imageEditBody(content)));
     const page = editPage(content);
 
     // The page carries exactly the body the modal loads.
@@ -315,12 +346,14 @@ describe("admin image templates", () => {
   it("renders the edit body without a delete action in read-only mode", () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
     const body = withStorageEnabled(() =>
-      String(
-        imageEditBody({
-          image: image(3, "Poster"),
-          options: [],
-          selected: new Set(),
-        }),
+      withOwnerRole(() =>
+        String(
+          imageEditBody({
+            image: image(3, "Poster"),
+            options: [],
+            selected: new Set(),
+          }),
+        ),
       ),
     );
 
@@ -334,7 +367,7 @@ describe("admin image templates", () => {
 
   it("renders the delete confirmation page", () => {
     const html = withStorageEnabled(() =>
-      adminImageDeletePage(image(2, "Remove me"), OWNER_SESSION, "Nope"),
+      withOwnerRole(() => adminImageDeletePage(image(2, "Remove me"), "Nope")),
     );
     expectIncludesAll(html, [
       "Delete Remove me",
@@ -348,14 +381,9 @@ describe("admin image templates", () => {
 
   it("renders item image storage-disabled state", () =>
     withStorageDisabled(() => {
-      const html = String(
-        ItemImagesPanel({
-          action: "/admin/listing/1/images",
-          allImages: [image(1, "Current"), image(2, "Other")],
-          linkedImages: [image(1, "Current")],
-          reorder: IMAGE_ORDERS.listing.column(1),
-          uploadAction: "/admin/listing/1/images/upload",
-        }),
+      const html = renderPanel(
+        [image(1, "Current"), image(2, "Other")],
+        [image(1, "Current")],
       );
 
       assertStringIncludes(html, "File storage is not configured.");
@@ -368,15 +396,7 @@ describe("admin image templates", () => {
   it("renders linked item images without edit links in read-only mode", () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
     withStorageEnabled(() => {
-      const html = String(
-        ItemImagesPanel({
-          action: "/admin/listing/1/images",
-          allImages: [image(1, "Current")],
-          linkedImages: [image(1, "Current")],
-          reorder: IMAGE_ORDERS.listing.column(1),
-          uploadAction: "/admin/listing/1/images/upload",
-        }),
-      );
+      const html = renderPanel([image(1, "Current")], [image(1, "Current")]);
 
       expectIncludesAll(html, ["Current", "/image/current-thumb.webp"]);
       assert(!html.includes('href="/admin/images/1/edit"'));
@@ -385,15 +405,7 @@ describe("admin image templates", () => {
 
   it("renders empty item image selection and enabled upload form", () =>
     withStorageEnabled(() => {
-      const html = String(
-        ItemImagesPanel({
-          action: "/admin/listing/1/images",
-          allImages: [],
-          linkedImages: [],
-          reorder: IMAGE_ORDERS.listing.column(1),
-          uploadAction: "/admin/listing/1/images/upload",
-        }),
-      );
+      const html = renderPanel([], []);
 
       expectIncludesAll(html, [
         "No images linked.",
@@ -405,18 +417,9 @@ describe("admin image templates", () => {
 
   it("renders selected item image checkboxes in current item order", () =>
     withStorageEnabled(() => {
-      const html = String(
-        ItemImagesPanel({
-          action: "/admin/listing/1/images",
-          allImages: [
-            image(3, "Library"),
-            image(2, "Second"),
-            image(1, "First"),
-          ],
-          linkedImages: [image(1, "First"), image(2, "Second")],
-          reorder: IMAGE_ORDERS.listing.column(1),
-          uploadAction: "/admin/listing/1/images/upload",
-        }),
+      const html = renderPanel(
+        [image(3, "Library"), image(2, "Second"), image(1, "First")],
+        [image(1, "First"), image(2, "Second")],
       );
 
       expectIncludesAll(html, [
@@ -434,15 +437,7 @@ describe("admin image templates", () => {
   it("continues the lazy thumbnail count from the linked table into the image picker", () =>
     withStorageEnabled(() => {
       const linked = images(9);
-      const html = String(
-        ItemImagesPanel({
-          action: "/admin/listing/1/images",
-          allImages: linked,
-          linkedImages: linked,
-          reorder: IMAGE_ORDERS.listing.column(1),
-          uploadAction: "/admin/listing/1/images/upload",
-        }),
-      );
+      const html = renderPanel(linked, linked);
 
       // Nine linked rows above push the picker past the eager nine, so every
       // picker thumbnail is the tenth image of the page or later.
@@ -456,15 +451,7 @@ describe("admin image templates", () => {
   it("counts picker thumbnails from the linked rows, not from the library size", () =>
     withStorageEnabled(() => {
       const library = images(12);
-      const html = String(
-        ItemImagesPanel({
-          action: "/admin/listing/1/images",
-          allImages: library,
-          linkedImages: library.slice(0, 2),
-          reorder: IMAGE_ORDERS.listing.column(1),
-          uploadAction: "/admin/listing/1/images/upload",
-        }),
-      );
+      const html = renderPanel(library, library.slice(0, 2));
 
       // Two linked rows above put the picker entry for Image 8 at position 9.
       expectThumbnailRule(html, 14);
@@ -476,15 +463,7 @@ describe("admin image templates", () => {
 
   it("starts the picker thumbnail count at the page top with nothing linked", () =>
     withStorageEnabled(() => {
-      const html = String(
-        ItemImagesPanel({
-          action: "/admin/listing/1/images",
-          allImages: images(12),
-          linkedImages: [],
-          reorder: IMAGE_ORDERS.listing.column(1),
-          uploadAction: "/admin/listing/1/images/upload",
-        }),
-      );
+      const html = renderPanel(images(12), []);
 
       assertStringIncludes(html, "No images linked.");
       expectThumbnailRule(html, 12);

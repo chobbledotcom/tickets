@@ -13,7 +13,7 @@ import {
   getActiveEmailConfig,
   getEmailConfig,
   hostEmail,
-} from "#shared/email.ts";
+} from "#shared/email/index.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { configureTestEmail } from "#test-utils/email.ts";
 import { withEnv } from "#test-utils/env.ts";

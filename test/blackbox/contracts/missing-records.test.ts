@@ -7,8 +7,8 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
-import { ADMIN_FEATURES } from "#shared/admin-features.ts";
-import { ADMIN_SURFACE } from "#shared/admin-surface.ts";
+import { ADMIN_FEATURES } from "#shared/admin/features.ts";
+import { ADMIN_SURFACE } from "#shared/admin-surface/index.ts";
 import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
 import { formToken } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -32,13 +32,7 @@ const JSON_IDS = new Set([
 
 /** Forms that check their fields before they look up the record, so an empty
  * form goes back to the page with the field errors. */
-const FIELDS_FIRST_IDS = new Set([
-  "answerAdd",
-  "attributeOptionAdd",
-  "groupEdit",
-  "privacyRefund",
-  "reviewEdit",
-]);
+const FIELDS_FIRST_IDS = new Set(["groupEdit", "privacyRefund", "reviewEdit"]);
 
 const recordRoutes = Object.values(ADMIN_SURFACE.destinations).filter(
   (destination) =>

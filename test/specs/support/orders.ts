@@ -7,15 +7,12 @@
  */
 
 import {
-  requiredWorldValue,
-  type TicketsWorld,
-} from "#test/specs/support/world.ts";
-import {
   type JourneyCatalogSpec,
   type OrderJourneyCtx,
   type OrderJourneySpec,
   runOrderJourney,
 } from "#test-utils/order-journey.ts";
+import { requiredWorldValue, type TicketsWorld } from "./world.ts";
 
 /** What the shop sells for this story, kept until the customer orders. */
 export const orderCatalog = (

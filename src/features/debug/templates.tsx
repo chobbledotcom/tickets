@@ -3,18 +3,15 @@
  * Admin debug page template - shows configuration status for troubleshooting
  */
 
-import {
-  SettingsPageIntro,
-  settingsPage,
-} from "#features/settings/page-shell.tsx";
+import { SettingsPageIntro } from "#features/settings/page-shell.tsx";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import { formatLimitValue } from "#shared/format-units.ts";
+import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { Badge, statusBadge } from "#templates/components/badge.tsx";
 import { LabelledRow } from "#templates/components/labelled-row.tsx";
 import { ProseArticle } from "#templates/components/prose-article.tsx";
-import type { AdminSession } from "#types";
 import type { DebugPageState, WalletDebugConfig } from "./state.ts";
 
 /** A row declared as data: a label plus a value (string or JSX). */
@@ -413,8 +410,10 @@ const debugBody = (s: DebugPageState): JSX.Element => (
 /**
  * Admin debug page
  */
-export const adminDebugPage = (
-  session: AdminSession,
-  s: DebugPageState,
-): string =>
-  settingsPage(t("debug.title"), "debug")(session, s.theme)(debugBody(s));
+export const adminDebugPage = (s: DebugPageState): string =>
+  renderAdminPageSpec({
+    body: debugBody(s),
+    guide: true,
+    route: "debug",
+    title: t("debug.title"),
+  });

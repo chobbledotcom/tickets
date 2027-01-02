@@ -2,15 +2,15 @@ import { assertExists } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { MockError, stub } from "@std/testing/mock";
-import { stripeApi } from "#shared/stripe.ts";
+import { stripeApi } from "#shared/stripe/index.ts";
 import { withSucceedingRefundFor } from "#test-utils/rejected-charge.ts";
 import { stubWebhookVerify } from "#test-utils/settings.ts";
+import { checkoutSessionEvent } from "#test-utils/webhooks.ts";
 import {
   expectWebhookKeptAndRefunded,
   stubRefundPayment,
   stubRetrieveCheckoutSession,
-} from "#test-utils/webhooks/stripe.ts";
-import { checkoutSessionEvent } from "#test-utils/webhooks.ts";
+} from "./stripe.ts";
 
 it("keeps explicit null Stripe metadata", async () => {
   using _retrieve = stubRetrieveCheckoutSession({

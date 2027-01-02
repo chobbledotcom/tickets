@@ -6,21 +6,22 @@ import {
   changeReservation,
   reviewReservation,
 } from "#db/stock/reservation-command.ts";
-import { plainResponse, redirect } from "#features/response.ts";
+import { plainResponse, redirect } from "#features/http/response.ts";
 import { singleFields } from "#features/stock/form-input.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
-import type { FlashLevel } from "#shared/cookies.ts";
+import type { FlashLevel } from "#shared/flash/fields.ts";
 import {
   type BulkHandoverCommand,
   type HandoverCommand,
+  handoverEventAndTargets,
   type LossCommand,
   RESERVE_ACTION,
   ReservationForm,
   StockView,
 } from "#shared/stock/booking-availability.ts";
 import type { LossWarning } from "#shared/stock/loss-impact.ts";
-import { todayDateInTz } from "#shared/timezone.ts";
+import { todayDateInTz } from "#shared/timezone/index.ts";
 import { lossReview } from "./loss.tsx";
 import { attendeePage } from "./page.ts";
 import { stockPanel } from "./panels.ts";
@@ -122,22 +123,28 @@ const handoverConfirmation = (
     : t("stock.custody.back", { bin: command.destination[1], name });
 };
 
+const handoverFlashMessage = (
+  command: Parameters<typeof handoverConfirmation>[0],
+  name: string,
+  warnings: readonly string[],
+): string => {
+  const confirmation = handoverConfirmation(command, name);
+  return warnings.length
+    ? `${confirmation} ${t("stock.custody.warning", { paths: warnings.join(", ") })}`
+    : confirmation;
+};
+
 const saveHandover = async (
   id: number,
   command: HandoverCommand | BulkHandoverCommand,
   path: string,
   back: string,
 ) => {
-  const isBulk = command.action === "bulk_handover";
-  const event = isBulk ? command.event : command.action;
-  const targets = isBulk ? command.targets : [command];
+  const { event, isBulk, targets } = handoverEventAndTargets(command);
   const outcome = await handOver(id, command.bookingId, event, targets);
   if (typeof outcome === "string") return outcome;
   const { name, root, warnings } = outcome;
-  const confirmation = handoverConfirmation(command, name);
-  const message = warnings.length
-    ? `${confirmation} ${t("stock.custody.warning", { paths: warnings.join(", ") })}`
-    : confirmation;
+  const message = handoverFlashMessage(command, name, warnings);
   const targetRoot =
     isBulk && warnings.length > 0 ? { ...root, stockItemId: 0 } : root;
   return showSavedChange(
@@ -176,7 +183,6 @@ const save = async (
 };
 
 const handleLoss = async (
-  session: Parameters<typeof attendeePage.renderPage>[0],
   id: number,
   command: LossCommand,
   ctx: { back: string; path: string; view: string },
@@ -189,7 +195,7 @@ const handleLoss = async (
   ) =>
     preview === "refused"
       ? reject(409, t("stock.custody.conflict"))
-      : attendeePage.renderPage(session, id, "stock", {
+      : attendeePage.renderPage(id, "stock", {
           panel: () => Promise.resolve(lossReview(ctx, preview, error)),
           status,
         });
@@ -241,10 +247,10 @@ const handleLoss = async (
 
 export const handleReservation = attendeeFormPost(
   "attendeeStock",
-  async (id, session, form) => {
+  async (id, form) => {
     const input = submission(singleFields(form));
     const reject = (status: number, message = t("stock.booking.conflict")) =>
-      attendeePage.renderPage(session, id, "stock", {
+      attendeePage.renderPage(id, "stock", {
         panel: stockPanel(message),
         query: new URLSearchParams(input?.query),
         status,
@@ -257,7 +263,7 @@ export const handleReservation = attendeeFormPost(
       const request = transferRequest(command);
       const review = await reviewReservation(id, request, true);
       if (typeof review === "string") return reject(409);
-      return attendeePage.renderPage(session, id, "stock", {
+      return attendeePage.renderPage(id, "stock", {
         panel: ({ attendee, bookedListings }) => {
           const listing = requiredMapValue(bookedListings, review.listingId);
           return Promise.resolve(
@@ -273,7 +279,7 @@ export const handleReservation = attendeeFormPost(
       });
     }
     if (command.action === "reviewLoss" || command.action === "mark_lost") {
-      return handleLoss(session, id, command, { back, path, view }, reject);
+      return handleLoss(id, command, { back, path, view }, reject);
     }
     const outcome = await save(id, command, path, back);
     if (outcome === "warehouse_disabled")

@@ -1,9 +1,10 @@
 import type { WebhookBookingSource } from "#db/contact-tokens.ts";
+import { readPage } from "#db/fill-together.ts";
 import {
-  getPackageDisplaysByIds,
   type PackageDisplay,
+  packageDisplaysPart,
 } from "#db/groups/package-display.ts";
-import { loadPackageMemberPricingByGroupIds } from "#db/groups.ts";
+import { packageMemberPricingPart } from "#db/groups.ts";
 import { mapNotNullish, unique } from "#fp";
 
 export interface RegistrationPackagePricing {
@@ -82,10 +83,10 @@ export const loadRegistrationPackageFacts = async (
   if (groupIds.length === 0) {
     return { displays: new Map(), pricingByGroup: new Map() };
   }
-  const [displays, pricing] = await Promise.all([
-    getPackageDisplaysByIds(groupIds),
-    loadPackageMemberPricingByGroupIds(groupIds),
-  ]);
+  const { displays, pricing } = await readPage({
+    displays: packageDisplaysPart(groupIds),
+    pricing: packageMemberPricingPart(groupIds),
+  });
   return {
     displays,
     pricingByGroup: new Map(

@@ -1,13 +1,12 @@
 // effects: pure
 import { t } from "#i18n";
-import { adminDestinationAllowed, adminPath } from "#shared/admin-surface.ts";
-import { formatCurrency, toMajorUnits } from "#shared/currency.ts";
-import { siteMode } from "#shared/read-only-mode.ts";
+import { currentSurfaceAllows } from "#shared/admin-surface/context.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
+import { formatCurrency, toMajorUnits } from "#shared/currency/index.ts";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { ErrorNote } from "#templates/components/error.tsx";
 import { LabelledAmount } from "#templates/components/labelled-amount.tsx";
 import { PriceInput } from "#templates/components/price-input.tsx";
-import type { AdminLevel } from "#types";
 
 const ADJUSTMENTS = {
   listingIncome: {
@@ -29,12 +28,10 @@ const ADJUSTMENTS = {
 } as const;
 
 export const MoneyAdjustSection = ({
-  adminLevel,
   currentValue,
   destination,
   id,
 }: {
-  adminLevel: AdminLevel;
   currentValue: number;
   destination: keyof typeof ADJUSTMENTS;
   id: number;
@@ -50,7 +47,7 @@ export const MoneyAdjustSection = ({
       </small>
     </p>
   );
-  if (!adminDestinationAllowed(destination, adminLevel, siteMode(), "POST")) {
+  if (!currentSurfaceAllows(destination, "POST")) {
     return (
       <>
         <p>

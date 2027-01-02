@@ -251,10 +251,10 @@ export const apiBodyPair = <
     ...(extra.updateOnly ?? ({} as UpdateOnly)),
   };
   return {
-    create: v.object(createEntries) as ObjectBodySchema<
+    create: v.strictObject(createEntries) as ObjectBodySchema<
       ViewEntries<Fields, "create", CreateOnly>
     >,
-    update: v.object(
+    update: v.strictObject(
       mapValues(updateEntries, optionalUpdateField),
     ) as ObjectBodySchema<ViewEntries<Fields, "update", UpdateOnly>, "partial">,
   };

@@ -56,7 +56,6 @@ describe("orderGalleryPage packages", () => {
       ],
       states,
       emptyNav,
-      "",
     );
     expectIncludesAll(html, [
       "Packages",
@@ -98,7 +97,6 @@ describe("orderGalleryPage packages", () => {
       ],
       states,
       emptyNav,
-      "",
     );
     expectIncludesAll(html, [
       "Frozen Bundle",

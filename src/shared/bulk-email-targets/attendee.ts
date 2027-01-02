@@ -34,10 +34,10 @@ export const attendeeSpec: TargetSpec<AttendeeTarget> = {
     form: "attendee",
     query: "attendee",
   }),
-  composeSummaryPart: async (target, privateKey) =>
+  composeSummaryPart: async (target) =>
     projectPart(await attendeePiiBlobPart(target.token), async (blob) => {
       if (!blob) return null;
-      const pii = await decryptPiiBlob(blob, privateKey, { cache: false });
+      const pii = await decryptPiiBlob(blob, { cache: false });
       const email = pii.email.trim();
       return email ? { attendeeCount: 1, targetLabel: email } : null;
     }),

@@ -19,7 +19,15 @@ import {
 } from "#db/fill-together.ts";
 import { executeChangedRow } from "#db/guarded-writes.ts";
 import { columnFrom } from "#db/query.ts";
-import { among, equal, greaterThan, valued } from "#db/select/expression.ts";
+import {
+  among,
+  equal,
+  greaterThan,
+  hasIdsToRead,
+  type IdFilter,
+  idFilterSql,
+  valued,
+} from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import {
@@ -34,7 +42,7 @@ import {
 import { userAgents } from "#db/user-agents.ts";
 import { update } from "#db/write.ts";
 import { compact, flatMap, uniqueBy } from "#fp";
-import { mapGroupedRows } from "#shared/fp-records.ts";
+import { mapGroupedRows } from "#shared/fp/records.ts";
 import {
   type AssignmentRow,
   bookingAssignmentKey,
@@ -141,6 +149,12 @@ const runSheetRows = (agents: SqlStatement, dates: readonly string[]) =>
       WHERE ${runSheetLegWhere(agents, dates)}`,
   );
 
+/** Subquery of logistics agent ids assigned to a user. */
+export const userAgentIdsQuery = (userId: number) =>
+  from(tables.user_logistics_agents)
+    .where({ userId })
+    .values((assignment) => assignment.agentId);
+
 /** The SQL checks either leg. Check each leg against the same assignments
  * before any customer lookup, as a different driver can own the other leg. */
 export const readUserRunSheet = async (
@@ -148,9 +162,7 @@ export const readUserRunSheet = async (
   days: readonly [string, ...string[]],
   showPicker: boolean,
 ) => {
-  const agents = from(tables.user_logistics_agents)
-    .where({ userId })
-    .values((assignment) => assignment.agentId);
+  const agents = userAgentIdsQuery(userId);
   const { agentIds, dates, rows } = await readPage({
     agentIds: userAgents.idsPart(userId),
     dates: showPicker ? agentRunSheetDatesPart(agents) : knownPart(null),
@@ -220,11 +232,11 @@ export const runSheetBookingKey = (
  * testing each row's {@link runSheetBookingKey} against this set. A multi-row
  * attendee then exposes only rows whose legs the agent owns. */
 export const getAgentRunSheetBookings = async (
-  agentIds: number[],
+  agentIds: IdFilter,
   dates: string[],
   bookings: TicketPair[],
 ): Promise<RunSheetBooking[]> => {
-  if (agentIds.length === 0) return [];
+  if (!hasIdsToRead(agentIds)) return [];
   if (dates.length === 0) return [];
   if (bookings.length === 0) return [];
 
@@ -254,7 +266,7 @@ export const getAgentRunSheetBookings = async (
      JOIN requested_booking AS requestedBooking
        ON requestedBooking.attendee_id = ${source("attendee_id")}
       AND requestedBooking.listing_id = ${source("listing_id")}
-     WHERE ${runSheetLegWhere(sqlList(agentIds), dates)}`,
+     WHERE ${runSheetLegWhere(idFilterSql(agentIds), dates)}`,
   );
   return mapBookingRows(rows, (row) => ({
     date: row.date,

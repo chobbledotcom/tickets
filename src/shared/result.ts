@@ -1,5 +1,5 @@
 // effects: pure
-import { collectItemsWith } from "#shared/fp-cells.ts";
+import { collectItemsWith } from "#shared/fp/cells.ts";
 
 /** The shared success/error contract for operations that return one value. */
 export type Result<T, E = string> =

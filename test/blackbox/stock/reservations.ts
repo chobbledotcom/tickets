@@ -4,12 +4,6 @@ import type { App, Page } from "#test/blackbox/driver.ts";
 import { recordRows } from "#test/blackbox/record-pages.ts";
 import { addBooking } from "#test/blackbox/seed.ts";
 import { followed, redirectOf } from "#test/blackbox/settings.ts";
-import {
-  addItem,
-  itemBody,
-  link,
-  stockRoom,
-} from "#test/blackbox/stock/items.ts";
 import { type PageScope, pageRoot } from "#test-utils/test-browser/page.ts";
 import {
   findLinkByText,
@@ -20,6 +14,7 @@ import {
   selectedEntries,
   selectForm,
 } from "#test-utils/test-browser/pressing.ts";
+import { addItem, itemBody, link, stockRoom } from "./items.ts";
 
 export const unitBooking = async () => {
   const room = await stockRoom();

@@ -1,6 +1,8 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { measureWarmRequest } from "#test-utils/record-queries.ts";
 import {
   addItem,
   changeItem,
@@ -10,11 +12,9 @@ import {
   PATH,
   savedItem,
   stockRoom,
-} from "#test/blackbox/stock/items.ts";
-import { raced, refusalOf } from "#test/blackbox/stock/locations.ts";
-import { addPool, POOLS_PATH } from "#test/blackbox/stock/pools.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { measureWarmRequest } from "#test-utils/record-queries.ts";
+} from "./items.ts";
+import { raced, refusalOf } from "./locations.ts";
+import { addPool, POOLS_PATH } from "./pools.ts";
 
 describeWithEnv("stock item pools", { db: true }, () => {
   it("changes one pool, refuses a stale or missing pool and clears with null", async () => {

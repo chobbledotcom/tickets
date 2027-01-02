@@ -5,10 +5,10 @@ import { queryAll } from "#db/client.ts";
 import {
   dayCountPriceStatements,
   getGroupDayPrices,
-  getListingDayPrices,
   groupDayPriceStatements,
-  groupDayPricesByGroupPart,
+  groupDayPricesByGroupIdPart,
   groupFlatPriceStatements,
+  listingDayPricesPart,
   removeGroupPricesStatement,
 } from "#db/listing-prices.ts";
 import { deleteListing } from "#db/listings/delete.ts";
@@ -18,6 +18,10 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { updateTestListing } from "#test-utils/db-helpers/listings.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
+
+const getListingDayPrices = (listingId: number) =>
+  readTestPart(listingDayPricesPart(listingId));
+
 import { placed } from "#test-utils/sql-text.ts";
 import {
   createDayPricedListing,
@@ -345,7 +349,7 @@ describeWithEnv("listing_prices persistence", { db: true }, () => {
     expect(map.has(16)).toBe(false);
   });
 
-  it("groupDayPricesByGroupPart splits rows by group and skips unrequested groups and stale rows", async () => {
+  it("groupDayPricesByGroupIdPart splits rows by group and skips unrequested groups and stale rows", async () => {
     await seedMembership(21, 7);
     await seedMembership(21, 17);
     await seedMembership(22, 8);
@@ -357,7 +361,7 @@ describeWithEnv("listing_prices persistence", { db: true }, () => {
     await seedGroupDayRow(9, "23/2", 999);
     // A removed member's leftover row (no membership) never surfaces.
     await seedGroupDayRow(18, "22/2", 111);
-    const byGroup = await readTestPart(groupDayPricesByGroupPart([21, 22]));
+    const byGroup = await readTestPart(groupDayPricesByGroupIdPart([21, 22]));
     expect(byGroup.get(21)?.get(7)?.get(2)).toBe(400);
     expect(byGroup.get(21)?.get(17)?.get(3)).toBe(350);
     expect(byGroup.get(22)?.get(8)?.get(1)).toBe(250);
@@ -366,6 +370,6 @@ describeWithEnv("listing_prices persistence", { db: true }, () => {
     expect(byGroup.has(23)).toBe(false);
     expect(byGroup.has(24)).toBe(false);
     // An empty request reads nothing.
-    expect((await readTestPart(groupDayPricesByGroupPart([]))).size).toBe(0);
+    expect((await readTestPart(groupDayPricesByGroupIdPart([]))).size).toBe(0);
   });
 });

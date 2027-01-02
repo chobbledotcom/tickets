@@ -4,7 +4,7 @@
 
 import { RecurringIntervalSchema } from "#features/subscriptions/plan.ts";
 import { t } from "#i18n";
-import { VALID_DAY_NAMES } from "#shared/day-names.ts";
+import { VALID_DAY_NAMES } from "#shared/dates/day-names.ts";
 import { defineFieldsForm } from "#shared/forms/definition.ts";
 import {
   type ChoiceField,

@@ -3,6 +3,7 @@
 import { intersect } from "@std/collections/intersect";
 import { type BuildTreeInput, buildBookingTree } from "#booking/build-tree.ts";
 import type { ChildChoices } from "#booking/child-choices.ts";
+import { bookingDateFields } from "#booking/date-fields.ts";
 import {
   type FoldBase,
   type FoldChildrenResult,
@@ -19,24 +20,27 @@ import {
 import type { BookingTree } from "#booking/tree.ts";
 import type { LineBooking } from "#db/attendee-types.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
+import { readPage, whenPart } from "#db/fill-together.ts";
 import type { PackagePrices } from "#db/groups/statements.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { getActiveHolidays } from "#features/holidays/db.ts";
-import { getBookingFields } from "#features/modifiers/resolve-db.ts";
-import { checkoutResponse } from "#features/payment-response.ts";
-import { getBaseUrl } from "#features/url.ts";
+import {
+  activeHolidaysPart,
+  getActiveHolidays,
+} from "#features/holidays/db.ts";
+import { checkoutResponse } from "#features/http/payment-response.ts";
+import { bookingFieldsPart } from "#features/modifiers/resolve-db.ts";
 import {
   type CheckoutOutcome,
   startCheckoutWith,
 } from "#payment/checkout-outcome.ts";
-import { bookingDateFields } from "#shared/booking-date-fields.ts";
-import { dispatchKind, type KindAnswers } from "#shared/fp-bind.ts";
-import { logDebug } from "#shared/logger.ts";
 import {
   type CheckoutIntent,
   getActivePaymentProvider,
   type PaymentProvider,
-} from "#shared/payments.ts";
+} from "#payment/index.ts";
+import { dispatchKind, type KindAnswers } from "#shared/fp/bind.ts";
+import { logDebug } from "#shared/logger/index.ts";
+import { getRequestBaseUrl } from "#shared/request/context.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { Group, ListingWithCount } from "#types";
 import {
@@ -47,6 +51,7 @@ import {
   singleDailyParent,
 } from "./booking-dates.ts";
 import {
+  allChildListings,
   listingIdsWithChildren,
   loadChildrenByParentId,
   loadPackageCapacity,
@@ -54,9 +59,14 @@ import {
 } from "./child-listings.ts";
 import { judgeSubmittedCart } from "./judge-cart.ts";
 import { bookingPageFields } from "./render-context.ts";
+import type {
+  GroupAvailability,
+  TicketRenderExtras,
+} from "./reservations/types.ts";
 import { listingsWithQuantity } from "./ticket-form.ts";
 import type {
   ChildrenByParentId,
+  GalleryTarget,
   ListingQty,
   TicketCtx,
   TicketSharedContext,
@@ -86,25 +96,23 @@ const checkoutNotes = (
 const askProvider = (
   provider: PaymentProvider,
   label: string,
-  request: Request,
   intent: CheckoutIntent,
 ): Promise<CheckoutOutcome> => {
   logDebug("Payment", `Using provider=${provider.type} for ${label}`);
-  const baseUrl = getBaseUrl(request);
+  const baseUrl = getRequestBaseUrl();
   logDebug("Payment", `Creating checkout session baseUrl=${baseUrl}`);
-  return startCheckoutWith(provider, intent, baseUrl);
+  return startCheckoutWith(provider, intent);
 };
 
 /** Start a checkout with the site's provider, and log each step. */
 export const startProviderCheckout = async (
   label: string,
-  request: Request,
   intent: CheckoutIntent,
 ): Promise<CheckoutStart> => {
   logDebug("Payment", `Starting ${label} checkout`);
   const provider = await getActivePaymentProvider();
   const start: CheckoutStart = provider
-    ? await askProvider(provider, label, request, intent)
+    ? await askProvider(provider, label, intent)
     : { kind: "no_provider" };
   for (const note of dispatchKind(checkoutNotes(label), start.kind, start)) {
     logDebug("Payment", note);
@@ -137,11 +145,10 @@ export const checkoutStartResponses = (
 /** Start a checkout, then redirect to it or show the error. */
 export const runCheckoutFlow = async (
   label: string,
-  request: Request,
   intent: CheckoutIntent,
   onError: CheckoutError,
 ): Promise<Response> => {
-  const start = await startProviderCheckout(label, request, intent);
+  const start = await startProviderCheckout(label, intent);
   return dispatchKind(checkoutStartResponses(onError), start.kind, start);
 };
 
@@ -233,11 +240,7 @@ export const foldSelectedChildren = async (
 };
 
 export type BookingGroup = { group: Group } & (
-  | {
-      pricing: null;
-      capacity: null;
-      groupRemaining?: ReadonlyMap<number, number>;
-    }
+  | { pricing: null; capacity: null }
   | { pricing: PackagePrices; capacity: PackageCapacity }
 );
 
@@ -245,11 +248,10 @@ export const prepareBookingGroup = async (
   group: Group,
   pricing: PackagePrices | null,
   members: readonly ListingWithCount[],
-  groupRemaining?: ReadonlyMap<number, number>,
 ): Promise<BookingGroup> =>
   pricing
     ? {
-        capacity: await loadPackageCapacity(members, groupRemaining),
+        capacity: await loadPackageCapacity(members),
         group,
         pricing,
       }
@@ -257,7 +259,6 @@ export const prepareBookingGroup = async (
         capacity: null,
         group,
         pricing: null,
-        ...(groupRemaining ? { groupRemaining } : {}),
       };
 
 /** The page header whose gallery is shown: a group takes priority, otherwise a
@@ -265,7 +266,7 @@ export const prepareBookingGroup = async (
 export const ticketGalleryTarget = (
   activeListings: readonly TicketListing[],
   group?: Group,
-): TicketSharedContext["galleryTarget"] => {
+): GalleryTarget => {
   if (group) return { id: group.id, type: "group" };
   if (activeListings.length === 1) {
     const sole = requireValue(
@@ -311,10 +312,13 @@ const bookingSelection = (
  * holidays only when the page has children. */
 const loadBookingPage = async (
   activeListings: TicketListing[],
-  galleryTarget: TicketCtx["galleryTarget"],
+  galleryTarget: GalleryTarget,
   listingIds: number[],
   allListingIds: number[],
   childrenByParentId: ChildrenByParentId,
+  groupDescription: string | undefined,
+  packages: readonly PagePackage[],
+  terms: string,
   showPage: boolean,
 ) => {
   const hasChildren = childrenByParentId.size > 0;
@@ -322,31 +326,46 @@ const loadBookingPage = async (
     hasChildren ||
     activeListings.some(({ listing }) => listing.listingType === "daily");
   if (showPage) {
-    const rendered = await bookingPageFields(
-      galleryTarget,
-      listingIds,
+    const rendered = await bookingPageFields({
       allListingIds,
-      needsHolidays,
-    );
+      children: allChildListings(childrenByParentId),
+      childrenByParentId,
+      galleryTarget,
+      groupDescription,
+      includeHolidays: needsHolidays,
+      listings: activeListings,
+      packages,
+      pageListingIds: listingIds,
+      terms,
+    });
     return {
       cartDateItems: await dailyDateItems(activeListings, rendered.holidays),
       fields: rendered.fields,
       holidays: rendered.holidays,
+      listings: rendered.listings,
     };
   }
-  const [cartDateItems, fields] = await Promise.all([
-    dailyDateItems(activeListings),
-    getBookingFields(listingIds, allListingIds),
-  ]);
-  const holidays = hasChildren ? await getActiveHolidays() : [];
-  return { cartDateItems, fields, holidays };
+  const { fields, holidays } = await readPage({
+    fields: bookingFieldsPart(listingIds, allListingIds),
+    holidays: whenPart(needsHolidays, activeHolidaysPart, []),
+  });
+  return {
+    cartDateItems: await dailyDateItems(activeListings, holidays),
+    fields,
+    holidays,
+    listings: activeListings,
+  };
 };
 
 export const getTicketContext = async (
   activeListings: TicketListing[],
   selection?: BookingGroup | CartSelection,
   showPage = false,
-): Promise<TicketSharedContext> => {
+): Promise<
+  TicketSharedContext &
+    GroupAvailability &
+    TicketRenderExtras & { listings: TicketListing[] }
+> => {
   const listingIds = activeListings.map((e) => e.listing.id);
   const { group, packages, pageHidden } = bookingSelection(
     activeListings,
@@ -360,12 +379,23 @@ export const getTicketContext = async (
   const globalTerms = settingsRead.terms;
   const galleryTarget = ticketGalleryTarget(activeListings, group);
   const allListingIds = listingIdsWithChildren(listingIds, childrenByParentId);
-  const { cartDateItems, fields, holidays } = await loadBookingPage(
+  const terms = group
+    ? group.termsAndConditions || globalTerms || ""
+    : combinedPackageTerms(packages, globalTerms || "");
+  const {
+    cartDateItems,
+    fields,
+    holidays,
+    listings: loadedListings,
+  } = await loadBookingPage(
     activeListings,
     galleryTarget,
     listingIds,
     allListingIds,
     childrenByParentId,
+    group?.description,
+    packages,
+    terms,
     showPage,
   );
   // The dates the page can offer start from what EVERY daily listing supports.
@@ -389,9 +419,6 @@ export const getTicketContext = async (
     childrenByParentId,
     holidays,
   );
-  const terms = group
-    ? group.termsAndConditions || globalTerms || ""
-    : combinedPackageTerms(packages, globalTerms || "");
   return {
     galleryImages: [],
     ...fields,
@@ -399,7 +426,7 @@ export const getTicketContext = async (
     childDatesById,
     childrenByParentId,
     dates,
-    galleryTarget,
+    listings: loadedListings,
     packageGroupRemainingByGroupId:
       capacity?.groupRemainingByGroupId ?? new Map<number, number>(),
     packageMemberGroupIds:

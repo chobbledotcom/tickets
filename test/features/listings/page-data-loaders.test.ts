@@ -1,0 +1,331 @@
+/**
+ * Loading a listing for its admin page: the gating flags the page reads before
+ * rendering, and what the roster and activity panels put on screen.
+ */
+
+import { assert, assertStringIncludes } from "@std/assert";
+import { expect } from "@std/expect";
+import { describe, it } from "@std/testing/bdd";
+import { createSystemNote } from "#db/notes/queries.ts";
+import { attendeeNotes } from "#db/notes/target.ts";
+import { sql } from "#db/sql.ts";
+import {
+  listingActivityPreviewPart,
+  listingPageEntityPart,
+} from "#features/listings/page-data.ts";
+import {
+  getListingActivityLog,
+  logActivity,
+} from "#test-utils/activity-log.ts";
+import { makeImage } from "#test-utils/admin-images.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
+import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { postChildren } from "#test-utils/parents.ts";
+import { readTestPart, recordQueries } from "#test-utils/record-queries.ts";
+import {
+  adminGet,
+  createTestManagerSession,
+  withTestSession,
+} from "#test-utils/session.ts";
+
+const overviewHtml = async (id: number) =>
+  (await adminGet(`/admin/listing/${id}`)).text();
+
+const rosterHtml = async (id: number, query = "") =>
+  (await adminGet(`/admin/listing/${id}/attendees${query}`)).text();
+
+const loaded = async (id: number) => {
+  const listing = await withTestSession(() =>
+    readTestPart(listingPageEntityPart(id)),
+  );
+  if (!listing) throw new Error(`no listing ${id}`);
+  return listing;
+};
+
+describeWithEnv("loading a listing's admin page", { db: true }, () => {
+  describe("finding the listing", () => {
+    it("is nothing at all for an id that does not exist", async () => {
+      expect(
+        await withTestSession(() =>
+          readTestPart(listingPageEntityPart(999_999)),
+        ),
+      ).toBeNull();
+    });
+
+    it("carries the listing it found", async () => {
+      const listing = await createTestListing({ name: "Summer Fete" });
+      const found = await loaded(listing.id);
+      expect(found.listing.id).toBe(listing.id);
+      expect(found.listing.name).toBe("Summer Fete");
+    });
+
+    it("a standalone listing's own page is available", async () => {
+      const listing = await createTestListing({});
+      expect((await loaded(listing.id)).publicPage).toBe("available");
+    });
+  });
+
+  describe("the roster panel", () => {
+    /** One booked listing, rendered through the roster tab's query. */
+    const rosterFor = async (query = ""): Promise<string> => {
+      const listing = await createTestListing({});
+      await createTestAttendee(
+        listing.id,
+        listing.slug,
+        "Ada Lovelace",
+        "ada@example.com",
+      );
+      return rosterHtml(listing.id, query);
+    };
+
+    it("lists an attendee who booked", async () => {
+      assertStringIncludes(await rosterFor(), "Ada Lovelace");
+    });
+
+    it("ignores a chosen day on a listing not booked by the day", async () => {
+      assertStringIncludes(await rosterFor("?date=2026-08-03"), "Ada Lovelace");
+    });
+
+    it("resolves a summary note's img#N reference", async () => {
+      const listing = await createTestListing({});
+      const attendee = await createTestAttendee(
+        listing.id,
+        listing.slug,
+        "Roster Person",
+        "roster@example.com",
+      );
+      const image = await makeImage("RosterPoster");
+      await withTestSession(() =>
+        createSystemNote(
+          attendeeNotes(attendee.id),
+          `Welcomed. ![RosterPoster](img#${image.id})`,
+        ),
+      );
+
+      const html = await rosterHtml(listing.id);
+      assertStringIncludes(
+        html,
+        `<img src="/image/${image.filename}" alt="RosterPoster">`,
+      );
+      assert(!html.includes("img#"));
+    });
+
+    it("reads listings once and renders required child names in the roster batch", async () => {
+      const parent = await createTestListing({ name: "Parent Event" });
+      const child = await createTestListing({ name: "Required Add-on" });
+      await postChildren(parent.id, [child.id]);
+      await createTestAttendee(
+        parent.id,
+        parent.slug,
+        "Roster Buyer",
+        "buyer@example.com",
+      );
+      const seen: string[] = [];
+      const restore = recordQueries(seen);
+      const html = await (async () => {
+        try {
+          return await rosterHtml(parent.id);
+        } finally {
+          restore();
+        }
+      })();
+
+      assertStringIncludes(html, "Roster Buyer");
+      assertStringIncludes(html, "Required Add-on");
+      const allListingReads = seen.flatMap(
+        (entry) => entry.match(/FROM listings AS listing\b[^|]*/g) ?? [],
+      );
+      expect(allListingReads).toHaveLength(2);
+      expect(
+        seen.some((entry) => entry.includes("SELECT child_listing_id")),
+      ).toBe(false);
+    });
+  });
+
+  describe("the overview panel", () => {
+    it("names the listing", async () => {
+      const listing = await createTestListing({ name: "Winter Show" });
+      const html = await overviewHtml(listing.id);
+      assertStringIncludes(html, "Winter Show");
+    });
+
+    it("links this listing's own ledger for someone who may see the money", async () => {
+      const listing = await createTestListing({});
+      const html = await overviewHtml(listing.id);
+      assertStringIncludes(html, `/admin/ledger?listing=${listing.id}`);
+    });
+
+    it("keeps the ledger away from a manager", async () => {
+      const listing = await createTestListing({ name: "Winter Show" });
+      const cookie = await createTestManagerSession();
+      const response = await awaitTestRequest(`/admin/listing/${listing.id}`, {
+        cookie,
+      });
+      const html = await response.text();
+      assertStringIncludes(html, listing.name);
+      assert(!html.includes("/admin/ledger"));
+    });
+  });
+
+  describe("the activity log", () => {
+    const previewFor = (id: number) =>
+      withTestSession(() => readTestPart(listingActivityPreviewPart(id)));
+
+    it("records the listing being created", async () => {
+      const listing = await createTestListing({ name: "Logged Listing" });
+      const entries = await getListingActivityLog(listing.id);
+      expect(entries.map((entry) => entry.message)).toEqual([
+        "Listing 'Logged Listing' created",
+      ]);
+    });
+
+    it("shows the whole log in the preview for a short history", async () => {
+      const listing = await createTestListing({});
+      const full = await getListingActivityLog(listing.id);
+      expect(await previewFor(listing.id)).toEqual(full);
+    });
+
+    it("shows only the newest five entries in the preview, not on the Activity tab", async () => {
+      const listing = await createTestListing({});
+      await logActivity("Before the bookings", listing.id);
+      for (let index = 0; index < 7; index++) {
+        await createTestAttendee(
+          listing.id,
+          listing.slug,
+          `Guest ${index}`,
+          `guest${index}@example.com`,
+        );
+      }
+      await logActivity("Site-wide activity");
+      const full = await getListingActivityLog(listing.id);
+      expect(full.length).toBeGreaterThan(5);
+      expect(await previewFor(listing.id)).toEqual(full.slice(0, 5));
+
+      const response = await adminGet(`/admin/listing/${listing.id}/activity`);
+      const html = await response.text();
+      assertStringIncludes(html, "Before the bookings");
+      assert(!html.includes("Site-wide activity"));
+    });
+  });
+
+  describe("a listing offered under a parent", () => {
+    it("has no public page of its own", async () => {
+      const parent = await createTestListing({ name: "The Package" });
+      const child = await createTestListing({ name: "The Member" });
+      const { listingChildren } = await import("#db/listing-parents.ts");
+      await listingChildren.setIds(parent.id, [child.id]);
+
+      expect((await loaded(child.id)).publicPage).toBe("child");
+    });
+
+    it("names its children on the parent's roster", async () => {
+      const parent = await createTestListing({ name: "The Package" });
+      const child = await createTestListing({ name: "Distinctive Child" });
+      const { listingChildren } = await import("#db/listing-parents.ts");
+      await listingChildren.setIds(parent.id, [child.id]);
+
+      const html = await rosterHtml(parent.id);
+      assertStringIncludes(html, "Distinctive Child");
+    });
+  });
+
+  describe("a listing booked by the day", () => {
+    it("offers the days its attendees actually booked", async () => {
+      const { createDailyTestListing, bookableStartDates } = await import(
+        "#test-utils/db-helpers/listings.ts"
+      );
+      const listing = await createDailyTestListing({});
+      const day = (await bookableStartDates(listing.id))[0];
+      if (day === undefined) throw new Error("the listing has no bookable day");
+      // Book the day directly, since the roster's date options come from the
+      // dates on the booking rows.
+      const { attendeesApi } = await import("#db/attendees/api.ts");
+      const booked = await attendeesApi.createAttendeeAtomic({
+        bookings: [{ date: day, listingId: listing.id, quantity: 1 }],
+        email: "day@example.com",
+        name: "Day Booker",
+        source: "public",
+      });
+      if (!booked.success) throw new Error("could not book the day");
+
+      const html = await rosterHtml(listing.id);
+      // The date picker only appears when the booked days were collected, so
+      // its presence is the assertion — the attendee row below prints the same
+      // date either way.
+      assertStringIncludes(html, "All dates");
+    });
+  });
+
+  describe("notes written about a listing's attendees", () => {
+    it("name whoever they are about", async () => {
+      const listing = await createTestListing({});
+      const attendee = await createTestAttendee(
+        listing.id,
+        listing.slug,
+        "Noted Person",
+        "noted@example.com",
+      );
+      await withTestSession(() =>
+        createSystemNote(attendeeNotes(attendee.id), "Called about parking"),
+      );
+
+      const html = await overviewHtml(listing.id);
+      expectIncludesAll(html, ["Called about parking", "Noted Person"]);
+    });
+
+    it("resolve a note's img#N reference on the overview", async () => {
+      const listing = await createTestListing({});
+      const attendee = await createTestAttendee(
+        listing.id,
+        listing.slug,
+        "Noted Person",
+        "noted-poster@example.com",
+      );
+      const image = await makeImage("OverviewPoster");
+      await withTestSession(() =>
+        createSystemNote(
+          attendeeNotes(attendee.id),
+          `Called about parking. ![OverviewPoster](img#${image.id})`,
+        ),
+      );
+
+      const html = await overviewHtml(listing.id);
+      assertStringIncludes(
+        html,
+        `<img src="/image/${image.filename}" alt="OverviewPoster">`,
+      );
+      assert(!html.includes("img#"));
+    });
+  });
+
+  describe("the answers summary", () => {
+    /** A question every listing asks, with one answer to count. */
+    const askEveryone = async (text: string): Promise<void> => {
+      const { addAnswer, createQuestion } = await import(
+        "#test-utils/questions/helpers.ts"
+      );
+      const questionId = await createQuestion(text);
+      await addAnswer(questionId, "Blue");
+      const { getDb } = await import("#db/client.ts");
+      await getDb().execute(
+        sql`UPDATE questions SET assign_all = 1 WHERE id = ${questionId}`,
+      );
+    };
+
+    it("names each question the listing asks", async () => {
+      await askEveryone("Favourite colour");
+      const listing = await createTestListing({});
+      const html = await overviewHtml(listing.id);
+      assertStringIncludes(html, "Favourite colour");
+    });
+
+    it("is left out entirely for a listing that asks nothing", async () => {
+      const listing = await createTestListing({});
+      const html = await overviewHtml(listing.id);
+      assert(!html.includes("Favourite colour"));
+    });
+  });
+});

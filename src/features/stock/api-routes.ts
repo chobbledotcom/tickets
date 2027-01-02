@@ -28,14 +28,14 @@ import {
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
 import { resolveWarehouseScan } from "#db/stock/scan.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
-import { type AuthSession, withAuth } from "#features/auth.ts";
-import { jsonResponse } from "#features/response.ts";
-import type { RouteHandlerFn } from "#features/router.ts";
+import { type AuthSession, withAuth } from "#features/auth/index.ts";
+import { jsonResponse } from "#features/http/response.ts";
+import type { RouteHandlerFn } from "#features/http/router.ts";
 import { t } from "#i18n";
 import {
   ADMIN_API_RESOURCES,
   adminApiIdParam,
-} from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api/resources.ts";
 import { apiFaultText, readApiParams } from "#shared/param-faults.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { RecordHydration } from "#shared/rest/crud-api-types.ts";
@@ -388,21 +388,17 @@ const warehouseHandlers: Record<keyof typeof WAREHOUSE_CUSTOM, RouteHandlerFn> =
       jsonResponse(warehouseSettingsPayload()),
     ),
     updateSettings: (request) =>
-      withAuth(
-        request,
-        recordJsonPolicy("settingsWarehouse"),
-        async (_session, body) => {
-          const parsed = parseApiBody(
-            WAREHOUSE_CUSTOM.updateSettings.bodySchema,
-            body,
-          );
-          if (!parsed.ok) return apiErrorResponse(parsed.error);
-          const { reserved_ready_for_kit: ready } = parsed.value;
-          await settings.update.warehouseReservedReady(ready);
-          await logActivity("Warehouse settings updated");
-          return jsonResponse(warehouseSettingsPayload());
-        },
-      ),
+      withAuth(request, recordJsonPolicy("settingsWarehouse"), async (body) => {
+        const parsed = parseApiBody(
+          WAREHOUSE_CUSTOM.updateSettings.bodySchema,
+          body,
+        );
+        if (!parsed.ok) return apiErrorResponse(parsed.error);
+        const { reserved_ready_for_kit: ready } = parsed.value;
+        await settings.update.warehouseReservedReady(ready);
+        await logActivity("Warehouse settings updated");
+        return jsonResponse(warehouseSettingsPayload());
+      }),
   };
 
 const warehouseSettingsApiRoutes = customResourceRoutes(

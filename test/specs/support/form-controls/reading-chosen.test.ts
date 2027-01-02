@@ -11,7 +11,7 @@ import {
   choicesOffered,
   optionChosen,
   optionsOffered,
-} from "#test/specs/support/form-controls/reading.ts";
+} from "./reading.ts";
 
 const chooser = (options: string): string =>
   `<select name="date">${options}</select>`;

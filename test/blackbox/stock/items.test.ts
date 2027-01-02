@@ -21,6 +21,13 @@ import {
   sendLoggedOut,
   sendWithWrongToken,
 } from "#test/blackbox/settings.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { withEnv } from "#test-utils/env.ts";
+import { createTestManagerSession } from "#test-utils/session.ts";
+import { optionValue } from "#test-utils/test-browser/forms.ts";
+import type { PageScope } from "#test-utils/test-browser/page.ts";
+import { pageRegion, pageText } from "#test-utils/test-browser/parsing.ts";
 import {
   addItem,
   addRetiredItem,
@@ -31,20 +38,9 @@ import {
   listedItems,
   type StockRoom,
   stockRoom,
-} from "#test/blackbox/stock/items.ts";
-import {
-  inTurn,
-  moveLocation,
-  warehouseOwner,
-} from "#test/blackbox/stock/locations.ts";
-import { addPool, POOLS_LIST } from "#test/blackbox/stock/pools.ts";
-import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { withEnv } from "#test-utils/env.ts";
-import { createTestManagerSession } from "#test-utils/session.ts";
-import { optionValue } from "#test-utils/test-browser/forms.ts";
-import type { PageScope } from "#test-utils/test-browser/page.ts";
-import { pageRegion, pageText } from "#test-utils/test-browser/parsing.ts";
+} from "./items.ts";
+import { inTurn, moveLocation, warehouseOwner } from "./locations.ts";
+import { addPool, POOLS_LIST } from "./pools.ts";
 
 const ADD = { action: LIST, field: "sku", page: `${LIST}/new` };
 

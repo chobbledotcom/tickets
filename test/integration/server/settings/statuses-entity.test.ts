@@ -3,7 +3,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { records } from "#db/record-table.ts";
 import { attendeeStatuses, getAttendeeStatus } from "#features/statuses/db.ts";
-import { RESERVATION_AMOUNT_HINT } from "#shared/reservation-amount.ts";
+import { RESERVATION_AMOUNT_HINT } from "#shared/reservation/amount.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectHtmlResponse, inputNamed } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

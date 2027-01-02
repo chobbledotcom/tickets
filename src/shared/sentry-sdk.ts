@@ -26,7 +26,7 @@ import {
   isInitialized,
   linkedErrorsIntegration,
 } from "@sentry/deno";
-import { linesForRequest } from "#shared/sentry-breadcrumbs.ts";
+import { linesForRequest } from "#shared/sentry/breadcrumbs.ts";
 import { countExternalSubrequest } from "#shared/subrequest-budget.ts";
 
 type InitOptions = {

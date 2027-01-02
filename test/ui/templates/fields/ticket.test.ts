@@ -2,12 +2,12 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import { renderFields } from "#shared/forms/rendering.tsx";
 import {
   mergeListingFields,
   storedListingFields,
-} from "#shared/listing-fields.ts";
+} from "#shared/listings/fields.ts";
 import { getAddAttendeeFields } from "#templates/fields/add-attendee.ts";
 import {
   extractContact,

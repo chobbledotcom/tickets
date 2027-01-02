@@ -15,40 +15,37 @@ import { sql, sqlName } from "#db/sql.ts";
 import { t } from "#i18n";
 import { nowMs } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { createPaidTestAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
+import { TEST_ADMIN_USERNAME } from "#test-utils/internal.ts";
+import type { TestBrowser } from "#test-utils/test-browser.ts";
+import type { Listing } from "#types";
 import {
   newcomerReading,
   newcomerSends,
   openAsNewcomer,
   type PageRead,
   wordsOnPageFrom,
-} from "#test/specs/support/browser.ts";
-import { copyLoaded } from "#test/specs/support/copy.ts";
-import { emailFor } from "#test/specs/support/emails.ts";
+} from "./browser.ts";
+import { copyLoaded } from "./copy.ts";
+import { emailFor } from "./emails.ts";
 import {
   listingNamed,
   putsOnSaleByTheDay,
   putsPlainThingOnSale,
-} from "#test/specs/support/listings.ts";
-import {
-  type BookingChoices,
-  visitorTriesToOrder,
-} from "#test/specs/support/public-booking.ts";
+} from "./listings.ts";
+import { type BookingChoices, visitorTriesToOrder } from "./public-booking.ts";
 import {
   type OrderOnAPage,
   ownPageOrder,
   togetherPageOrder,
-} from "#test/specs/support/sales-pages.ts";
-import { dayFromToday } from "#test/specs/support/stays.ts";
+} from "./sales-pages.ts";
+import { dayFromToday } from "./stays.ts";
 import {
   type ActsOnPersonsBooking,
   type ReadAboutOneThing,
   requiredWorldValue,
   type TicketsWorld,
-} from "#test/specs/support/world.ts";
-import { createPaidTestAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
-import { TEST_ADMIN_USERNAME } from "#test-utils/internal.ts";
-import type { TestBrowser } from "#test-utils/test-browser.ts";
-import type { Listing } from "#types";
+} from "./world.ts";
 
 /** The code the site gave somebody, read off the link on the page their
  * booking landed on. A booking whose page offers no way back to a ticket is a

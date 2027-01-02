@@ -1,7 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { updateListing } from "#db/listings/records.ts";
-import { publicDailyParentWithMondayChild } from "#test/features/api/listings/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookableStartDates } from "#test-utils/db-helpers/listings.ts";
 import {
@@ -12,6 +11,7 @@ import {
   makeParentWithDeactivatedChild,
 } from "#test-utils/parents.ts";
 import { enablePublicApi } from "#test-utils/settings.ts";
+import { publicDailyParentWithMondayChild } from "./helpers.ts";
 
 describeWithEnv(
   "server > parents booking — JSON API availability",

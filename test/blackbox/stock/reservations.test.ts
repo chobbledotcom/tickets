@@ -22,7 +22,16 @@ import {
   READ_ONLY_ENV,
   toggleFeature,
 } from "#test/blackbox/settings.ts";
-import { placeHold } from "#test/blackbox/stock/holds.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { withEnv } from "#test-utils/env.ts";
+import { createTestScannerSession } from "#test-utils/role-sessions.ts";
+import {
+  createTestAgentSession,
+  createTestEditorSession,
+  createTestManagerSession,
+} from "#test-utils/session.ts";
+import { pageRegion, pageText } from "#test-utils/test-browser/parsing.ts";
+import { placeHold } from "./holds.ts";
 import {
   addBulkItem,
   addItem,
@@ -33,8 +42,8 @@ import {
   link,
   listedItems,
   stockRoom,
-} from "#test/blackbox/stock/items.ts";
-import { addPool, linkPoolListing } from "#test/blackbox/stock/pools.ts";
+} from "./items.ts";
+import { addPool, linkPoolListing } from "./pools.ts";
 import {
   cancelForm,
   cancelReservation,
@@ -49,16 +58,7 @@ import {
   savedStock,
   stockBooking,
   unitBooking,
-} from "#test/blackbox/stock/reservations.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { withEnv } from "#test-utils/env.ts";
-import { createTestScannerSession } from "#test-utils/role-sessions.ts";
-import {
-  createTestAgentSession,
-  createTestEditorSession,
-  createTestManagerSession,
-} from "#test-utils/session.ts";
-import { pageRegion, pageText } from "#test-utils/test-browser/parsing.ts";
+} from "./reservations.ts";
 
 const free = {
   actions: "",

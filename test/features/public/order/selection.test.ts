@@ -3,14 +3,8 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
-import { addDays } from "#shared/dates.ts";
-import { todayInTz } from "#shared/timezone.ts";
-import {
-  enablePublicOrder,
-  fetchAvailability,
-  orderDate,
-  selectOrder,
-} from "#test/features/public/order/helpers.ts";
+import { addDays } from "#shared/dates/index.ts";
+import { todayInTz } from "#shared/timezone/index.ts";
 import {
   expectIncludesAll,
   expectRedirect,
@@ -25,6 +19,12 @@ import {
   createTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import { mockRequest } from "#test-utils/request.ts";
+import {
+  enablePublicOrder,
+  fetchAvailability,
+  orderDate,
+  selectOrder,
+} from "./helpers.ts";
 
 describeWithEnv(
   "server (public order) — selection and live availability",

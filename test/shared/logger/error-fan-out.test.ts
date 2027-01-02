@@ -7,7 +7,7 @@ import {
   logError,
   logErrorLocal,
   withDeferredErrorReports,
-} from "#shared/logger.ts";
+} from "#shared/logger/index.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";

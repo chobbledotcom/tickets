@@ -8,15 +8,11 @@ import {
   getAnswerAggregateRecalculationOrNull,
 } from "#db/questions/aggregates.ts";
 import { sql } from "#db/sql.ts";
-import {
-  addAnswer,
-  createAttendee,
-  createQuestion,
-} from "#test/shared/db/questions/helpers.ts";
 import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
+import { addAnswer, createAttendee, createQuestion } from "./helpers.ts";
 
 /** A question with two answers, the first picked once, then that answer's
  * stored total pushed off the truth so every check starts from real drift. */

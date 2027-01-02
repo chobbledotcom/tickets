@@ -7,7 +7,7 @@ import {
   generateAttachmentFilename,
   MAX_ATTACHMENT_SIZE,
   validateAttachment,
-} from "#shared/storage.ts";
+} from "#shared/storage/index.ts";
 import { setDeleteOverride } from "#shared/test-overrides.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {

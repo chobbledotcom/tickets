@@ -3,8 +3,7 @@ import { it } from "@std/testing/bdd";
 import { paymentReferenceIndex } from "#db/payment-reference-store.ts";
 import { resolveProviderRefundCase } from "#db/provider-refund-case-resolution.ts";
 import { loadProviderRefundCase } from "#db/provider-refund-cases.ts";
-import { requestProviderRefund } from "#shared/provider-refunds.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
+import { requestProviderRefund } from "#shared/provider-refunds/index.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   chargeMoney,
@@ -14,6 +13,7 @@ import {
   gbp,
   refundObservation,
 } from "#test-utils/payment-state.ts";
+import { withTestSession } from "#test-utils/session.ts";
 import {
   completingProviderThatReads,
   fakeRefundProvider,
@@ -45,13 +45,15 @@ describeWithEnv("provider refund conflict recovery", { db: true }, () => {
       throw new Error("Expected a provider-conflict owner choice");
     }
     expect(
-      await resolveProviderRefundCase({
-        activityMessage: "Owner confirmed the conflicting refund was not sent",
-        choice: "provider_confirmed_not_sent",
-        id: conflict.authority.id,
-        privateKey: await getTestPrivateKey(),
-        revision: conflict.authority.revision,
-      }),
+      await withTestSession(() =>
+        resolveProviderRefundCase({
+          activityMessage:
+            "Owner confirmed the conflicting refund was not sent",
+          choice: "provider_confirmed_not_sent",
+          id: conflict.authority.id,
+          revision: conflict.authority.revision,
+        }),
+      ),
     ).toBe("resolved");
 
     expect(
@@ -105,10 +107,7 @@ describeWithEnv("provider refund conflict recovery", { db: true }, () => {
       throw new Error("Expected waiting provider-conflict work");
     }
     expect(
-      await loadProviderRefundCase(
-        waiting.authority.id,
-        await getTestPrivateKey(),
-      ),
+      await withTestSession(() => loadProviderRefundCase(waiting.authority.id)),
     ).toMatchObject({
       choices: null,
       reason: "provider_conflict",
@@ -132,9 +131,8 @@ describeWithEnv("provider refund conflict recovery", { db: true }, () => {
       throw new Error("Expected a rechecked provider-conflict choice");
     }
     expect(
-      await loadProviderRefundCase(
-        rechecked.authority.id,
-        await getTestPrivateKey(),
+      await withTestSession(() =>
+        loadProviderRefundCase(rechecked.authority.id),
       ),
     ).toMatchObject({
       captured: { amount: 100, currency: "GBP" },
@@ -212,9 +210,8 @@ describeWithEnv("provider refund conflict recovery", { db: true }, () => {
       throw new Error("Expected partial-return evidence to remain protected");
     }
     expect(
-      await loadProviderRefundCase(
-        backwards.authority.id,
-        await getTestPrivateKey(),
+      await withTestSession(() =>
+        loadProviderRefundCase(backwards.authority.id),
       ),
     ).toMatchObject({
       choices: ["provider_confirmed_returned"],
@@ -224,13 +221,14 @@ describeWithEnv("provider refund conflict recovery", { db: true }, () => {
     // A partial return admits only "returned" — a stale zero read cannot
     // authorize another refund.
     expect(
-      await resolveProviderRefundCase({
-        activityMessage: "A stale zero read cannot authorize another refund",
-        choice: "provider_confirmed_not_sent",
-        id: backwards.authority.id,
-        privateKey: await getTestPrivateKey(),
-        revision: backwards.authority.revision,
-      }),
+      await withTestSession(() =>
+        resolveProviderRefundCase({
+          activityMessage: "A stale zero read cannot authorize another refund",
+          choice: "provider_confirmed_not_sent",
+          id: backwards.authority.id,
+          revision: backwards.authority.revision,
+        }),
+      ),
     ).toBe("changed");
     expect(
       await storedRefundAuthority(await paymentReferenceIndex(payment)),

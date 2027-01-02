@@ -13,8 +13,8 @@
  */
 
 import { isAbortOrTimeoutError, namedError } from "#shared/named-error.ts";
-import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
 import type { ProviderFailureFacts } from "./provider-failures.ts";
+import { PAYMENT_PROVIDERS } from "./providers.ts";
 
 /** A buyer field a provider can reject with a message safe to show them. */
 export type RejectedBuyerField = "email" | "phone";

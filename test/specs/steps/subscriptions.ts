@@ -13,7 +13,7 @@ import {
   organiserSavesFields,
   putsPlainThingOnSale,
 } from "#test/specs/support/listings.ts";
-import { minorUnits } from "#test/specs/support/money.ts";
+import { minorUnits } from "#test/specs/support/money-reads.ts";
 import {
   chargedAgain,
   chargedNow,

@@ -3,17 +3,11 @@ import { it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { SAT, SUN } from "#test/blackbox/bookings/edit-lines.ts";
 import { addBooking, addListing } from "#test/blackbox/seed.ts";
-import {
-  checkOut,
-  directCheckout,
-  returnUnit,
-} from "#test/blackbox/stock/handover.ts";
-import {
-  HOLD_API,
-  holdBody,
-  placeHold,
-  releaseHold,
-} from "#test/blackbox/stock/holds.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { testWithSetting } from "#test-utils/settings.ts";
+import { pageText } from "#test-utils/test-browser/parsing.ts";
+import { checkOut, directCheckout, returnUnit } from "./handover.ts";
+import { HOLD_API, holdBody, placeHold, releaseHold } from "./holds.ts";
 import {
   addBulkItem,
   addItem,
@@ -25,14 +19,8 @@ import {
   PATH,
   savedItem,
   stockRoom,
-} from "#test/blackbox/stock/items.ts";
-import {
-  reserveForm,
-  stockBooking,
-} from "#test/blackbox/stock/reservations.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { testWithSetting } from "#test-utils/settings.ts";
-import { pageText } from "#test-utils/test-browser/parsing.ts";
+} from "./items.ts";
+import { reserveForm, stockBooking } from "./reservations.ts";
 
 const cables = async () => {
   const room = await stockRoom();

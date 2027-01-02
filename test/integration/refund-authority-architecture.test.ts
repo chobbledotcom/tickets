@@ -91,8 +91,8 @@ describe("provider-refund architecture", () => {
     expect(pathsContaining(await sourceFiles(), /\.refundCharge\s*\(/)).toEqual(
       [
         "shared/provider-refunds/send.ts",
-        "shared/square-provider.ts",
-        "shared/stripe-provider.ts",
+        "shared/square/provider.ts",
+        "shared/stripe/provider.ts",
       ],
     );
   });
@@ -104,9 +104,9 @@ describe("provider-refund architecture", () => {
         /(?:stripeApi|squareApi)\.refundCharge|sumupApi\.refundTransaction/,
       ),
     ).toEqual([
-      "shared/square-provider.ts",
-      "shared/stripe-provider.ts",
-      "shared/sumup-provider.ts",
+      "shared/square/provider.ts",
+      "shared/stripe/provider.ts",
+      "shared/sumup/provider.ts",
     ]);
   });
 
@@ -114,9 +114,9 @@ describe("provider-refund architecture", () => {
     expect(pathsContaining(await sourceFiles(), /\.readCharge\s*\(/)).toEqual([
       "features/refunds/readiness.ts",
       "shared/provider-refunds/state.ts",
-      "shared/square-provider.ts",
-      "shared/stripe-provider.ts",
-      "shared/sumup-provider.ts",
+      "shared/square/provider.ts",
+      "shared/stripe/provider.ts",
+      "shared/sumup/provider.ts",
     ]);
   });
 
@@ -129,7 +129,7 @@ describe("provider-refund architecture", () => {
     ).toEqual([
       "features/api/payment-callback.ts",
       "features/api/webhooks.ts",
-      "shared/payments.ts",
+      "shared/payment/index.ts",
     ]);
   });
 
@@ -153,31 +153,34 @@ describe("provider-refund architecture", () => {
     expect(pathsContaining(files, /\bgetActivePaymentProvider\b/)).toEqual([
       "features/public/ticket-payment.ts",
       "shared/payment/checkout-outcome.ts",
-      "shared/payments.ts",
+      "shared/payment/index.ts",
     ]);
     expect(pathsContaining(files, /\bexistingPaymentProviderState\b/)).toEqual([
       "features/settings/domains.ts",
       "features/settings/general.ts",
       "features/settings/page.ts",
-      "shared/existing-payment-provider.ts",
-      "shared/payments.ts",
+      "shared/payment/existing-provider.ts",
+      "shared/payment/index.ts",
     ]);
     expect(
       pathsContaining(files, /\borderedCredentialedPaymentProviderTypes\b/),
     ).toEqual([]);
     expect(pathsContaining(files, /\bloadPaymentProvider\b/)).toEqual([
-      "shared/payments.ts",
-      "shared/provider-refunds.ts",
+      "shared/payment/index.ts",
+      "shared/provider-refunds/index.ts",
     ]);
     expect(
-      pathsContaining(files, /#shared\/(?:square|stripe|sumup)-provider\.ts/),
-    ).toEqual(["shared/payments.ts"]);
+      pathsContaining(files, /#shared\/(?:square|stripe|sumup)\/provider\.ts/),
+    ).toEqual(["shared/payment/index.ts"]);
   });
 
   it("the provider-qualified loader belongs only to readiness and authority", async () => {
     expect(
       pathsContaining(await sourceFiles(), /\bloadRefundProvider\b/),
-    ).toEqual(["features/refunds/readiness.ts", "shared/provider-refunds.ts"]);
+    ).toEqual([
+      "features/refunds/readiness.ts",
+      "shared/provider-refunds/index.ts",
+    ]);
   });
 
   it("single and listing-wide refunds share one batch command", async () => {
@@ -240,8 +243,8 @@ describe("provider-refund architecture", () => {
       ),
     ).toEqual([
       "shared/square/payment-outcomes.ts",
-      "shared/stripe.ts",
-      "shared/sumup.ts",
+      "shared/stripe/index.ts",
+      "shared/sumup/index.ts",
     ]);
   });
 

@@ -2,11 +2,11 @@ import { logActivity } from "#db/activity-log.ts";
 import { type TxScope, withTransaction } from "#db/client.ts";
 import { existsOn, records } from "#db/record-table.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import type { IdRouteHandler } from "#features/entity.ts";
-import { notFoundResponse, redirect } from "#features/response.ts";
-import { formGuardAt } from "#features/route-gates.ts";
+import type { IdRouteHandler } from "#features/http/entity.ts";
+import { notFoundResponse, redirect } from "#features/http/response.ts";
+import { formGuardAt } from "#features/http/route-gates.ts";
 import { t } from "#i18n";
-import type { AdminFeatureKey } from "#shared/admin-features.ts";
+import type { AdminFeatureKey } from "#shared/admin/features.ts";
 import { countLabel } from "#shared/format-units.ts";
 import { listingWithCountHandler } from "./listing-entity.ts";
 
@@ -33,7 +33,7 @@ export const createListingChoicePost = ({
   tab,
 }: ListingChoicePostConfig): IdRouteHandler =>
   listingWithCountHandler(formGuardAt(pattern))(
-    async (listing, _session, form, _request, { id }) => {
+    async (listing, form, _request, { id }) => {
       if (!settingsRead.features[feature]) return notFoundResponse();
       const submitted = form.getNumberArray(fieldName);
       const saved = await withTransaction(async (tx) => {

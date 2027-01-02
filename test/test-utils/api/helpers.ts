@@ -158,10 +158,10 @@ export const rawPostRequest = (
 
 /** Stub a stripe checkout method and run a test, restoring after */
 export const withCheckoutStub = async (
-  stubResult: import("#shared/payments.ts").CheckoutSessionResult,
+  stubResult: import("#payment/index.ts").CheckoutSessionResult,
   fn: () => Promise<void>,
 ) => {
-  const { stripePaymentProvider } = await import("#shared/stripe-provider.ts");
+  const { stripePaymentProvider } = await import("#shared/stripe/provider.ts");
   using _mockCreate = stub(stripePaymentProvider, "createCheckoutSession", () =>
     Promise.resolve(stubResult),
   );

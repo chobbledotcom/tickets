@@ -5,7 +5,7 @@
  */
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { expectExcludesAll } from "#test-utils/assertions/absent.ts";
+import { expectExcludesAll } from "./absent.ts";
 
 describe("expectExcludesAll", () => {
   it("fails on a substring inside a body of text", () => {

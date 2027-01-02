@@ -17,23 +17,15 @@ import {
 } from "#test/blackbox/admin-api/stock-reservations.ts";
 import { type Api, expectJson } from "#test/blackbox/api.ts";
 import {
-  HOLD_API,
-  holdBody,
-  placeHold,
-  releaseHold,
-} from "#test/blackbox/stock/holds.ts";
-import { addBulkItem, PATH, type Row } from "#test/blackbox/stock/items.ts";
-import {
-  cancelReservation,
-  unitBooking,
-} from "#test/blackbox/stock/reservations.ts";
-import {
   appliedMigrationIds,
   indexExists,
   runUpgradeFromRelease,
   simulateUpgradeFromRelease,
 } from "#test-utils/migrations.ts";
 import { rawDbClient, runWrite, runWriteBatch } from "#test-utils/raw-db.ts";
+import { HOLD_API, holdBody, placeHold, releaseHold } from "./holds.ts";
+import { addBulkItem, PATH, type Row } from "./items.ts";
+import { cancelReservation, unitBooking } from "./reservations.ts";
 
 const PREVIOUS = "Store the quantity of each stock reservation.";
 const TRANSFER = "2026-12-26_named_hold_transfer";

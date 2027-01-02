@@ -14,13 +14,10 @@ import {
   followed,
   formToken,
 } from "#test/blackbox/settings.ts";
-import {
-  ADMIN_SITE_PAGES,
-  addSitePageApi,
-} from "#test/blackbox/site/pages-support.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
+import { ADMIN_SITE_PAGES, addSitePageApi } from "./pages-support.ts";
 
 describeWithEnv("blackbox > admin site page items", { db: true }, () => {
   it("gates the add-item pickers for zero and single-type availability", async () => {

@@ -8,10 +8,7 @@ import {
   selectProvider,
 } from "#e2e/providers/select-provider.ts";
 import { lazyRef } from "#fp";
-import {
-  PAYMENT_PROVIDER_IDS,
-  PAYMENT_PROVIDERS,
-} from "#shared/payment-providers.ts";
+import { PAYMENT_PROVIDER_IDS, PAYMENT_PROVIDERS } from "#payment/providers.ts";
 import { settingsPagePath } from "#shared/settings/pages.ts";
 import { hasCheckedInput } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

@@ -6,8 +6,8 @@
 
 import { expect } from "@std/expect";
 import {
-  getListingImage,
   insertImageRecord,
+  listingImagePart,
   setImagesForItem,
 } from "#db/images.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
@@ -15,7 +15,11 @@ import { BROKEN_IMAGE_FILENAME } from "#shared/images/broken.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { nonEmptyString } from "#shared/validation/string.ts";
 import { insertBrokenImage } from "#test-utils/admin-images.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import type { ItemImageColumns } from "#types";
+
+const getListingImage = (listingId: number) =>
+  readTestPart(listingImagePart(listingId));
 
 /** Link these stored images to a listing, in the given order. */
 export const linkListingImages = (

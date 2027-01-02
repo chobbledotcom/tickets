@@ -23,7 +23,6 @@ import {
   bookedAnswerSaveStatements,
   prepareAttendeeAnswerSave,
 } from "#db/questions/attendee-answers/save.ts";
-import { readRows } from "#db/read.ts";
 import { tables } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { update } from "#db/write.ts";
@@ -127,13 +126,6 @@ const prepareServicingAnswers = (
         new Map([[attendeeId, answers.map((answer) => answer.answerId)]]),
       );
 
-const requestKey = async (): Promise<CryptoKey> => {
-  const { requireRequestPrivateKey } = await import(
-    "#shared/session-private-key.ts"
-  );
-  return requireRequestPrivateKey();
-};
-
 const linkedRows = <Row extends { listing_id: number }>(rows: Row[]): Row[] =>
   rows.filter((row) => row.listing_id > 0);
 
@@ -170,7 +162,7 @@ const servicingSnapshotOrNull = async (
 ) => {
   const first = rows[0];
   if (!first) return null;
-  const attendee = await decryptAttendeeFields(first, await requestKey());
+  const attendee = await decryptAttendeeFields(first);
   const holds = linkedRows(rows);
   const event: ServicingEvent = {
     bookings: holds.map(bookingFromRow),
@@ -243,13 +235,12 @@ export const createServicingEvent = async (
 
 const servicingEventRowsToSummaries = async (
   rows: AttendeeRowFor<"start_at">[],
-  privateKey: CryptoKey,
 ): Promise<ServicingEventSummary[]> => {
   const byAttendee = Map.groupBy(rows, (row) => row.id);
   return Promise.all(
     [...byAttendee.values()].map(async (group) => {
       const [first] = firstOf(group, "Servicing group had no rows");
-      const attendee = await decryptAttendeeFields(first, privateKey);
+      const attendee = await decryptAttendeeFields(first);
       const bookings: ServicingBookingSummary[] = linkedRows(group).map(
         (row) => ({
           listingId: row.listing_id,
@@ -281,17 +272,16 @@ const servicingEventRows = (today?: string) =>
     },
   });
 
-export const getAllServicingEvents = async (
-  privateKey: CryptoKey,
-): Promise<ServicingEventSummary[]> => {
-  const rows = await readRows(servicingEventRows());
-  return servicingEventRowsToSummaries(rows, privateKey);
-};
+const servicingSummariesPart = (today?: string) =>
+  projectPageRows(servicingEventRows(today), servicingEventRowsToSummaries);
 
-export const upcomingServicingPart = (privateKey: CryptoKey, today: string) =>
-  projectPageRows(servicingEventRows(today), (rows) =>
-    servicingEventRowsToSummaries(rows, privateKey),
-  );
+export const allServicingEventsPart = () => servicingSummariesPart();
+
+export const getAllServicingEvents = (): Promise<ServicingEventSummary[]> =>
+  readPart(allServicingEventsPart());
+
+export const upcomingServicingPart = (today: string) =>
+  servicingSummariesPart(today);
 
 const serviceDateUpdate = (
   id: number,

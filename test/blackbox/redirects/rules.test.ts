@@ -7,6 +7,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
+import { describeWithEnv } from "#test-utils/db.ts";
 import {
   addRedirect,
   deleteRedirect,
@@ -14,8 +15,7 @@ import {
   listedRedirects,
   refusalsOf,
   shopWith,
-} from "#test/blackbox/redirects/support.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
+} from "./support.ts";
 
 type Row = readonly [string, string];
 

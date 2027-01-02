@@ -13,12 +13,10 @@ import type { Review } from "./types.ts";
 export const reviewsPage = (
   reviews: readonly Review[],
   nav: PublicNavProps,
-  websiteTitle: string,
   introText?: string | null,
 ): string =>
   publicIntroPage(
     t("nav.public.reviews"),
-    websiteTitle,
     nav,
     introText,
   )(reviewsBody(reviews, reviewLabels()));

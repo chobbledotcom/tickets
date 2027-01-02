@@ -2,6 +2,14 @@
 
 import * as v from "valibot";
 import { BUSINESS_COST } from "#accounting/accounts.ts";
+import { bookedRangeLabel } from "#booking/date-labels.ts";
+import {
+  BOOKING_DAY_LIMITS,
+  keepIndividualDates,
+  parseBookingDays,
+  resolveBookingTimings,
+  type SharedDates,
+} from "#booking/timing.ts";
 import { quantityFieldName } from "#booking/tree.ts";
 import type { ListingBooking } from "#db/attendee-types.ts";
 import {
@@ -13,22 +21,14 @@ import {
   requiredMapValue,
 } from "#fp";
 import { t } from "#i18n";
-import { bookedRangeLabel } from "#shared/booking-date-labels.ts";
-import {
-  BOOKING_DAY_LIMITS,
-  keepIndividualDates,
-  parseBookingDays,
-  resolveBookingTimings,
-  type SharedDates,
-} from "#shared/booking-timing.ts";
-import { countsPerDate } from "#shared/capacity-rules.ts";
-import { formatMinorUnits } from "#shared/currency-format.ts";
-import { datetimeDayLabel } from "#shared/date-labels.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import { countsPerDate } from "#shared/capacity/rules.ts";
+import { formatMinorUnits } from "#shared/currency/format.ts";
+import { datetimeDayLabel } from "#shared/dates/labels.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import type { Field } from "#shared/forms/field.ts";
-import { DAY_COUNT_FIELD, START_DATE_BOX } from "#shared/order-select.ts";
+import { DAY_COUNT_FIELD, START_DATE_BOX } from "#shared/order/select.ts";
 import { itemAt, requireValue } from "#shared/required-value.ts";
-import { utcToLocalInput } from "#shared/timezone.ts";
+import { utcToLocalInput } from "#shared/timezone/index.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import { idOptions } from "#templates/components/select-field.tsx";
 import type { ListingWithCount } from "#types";

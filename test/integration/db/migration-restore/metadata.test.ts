@@ -6,10 +6,7 @@ import { describe, it } from "@std/testing/bdd";
 import { paymentTables } from "#db/migrations/schema/payments/index.ts";
 import type { SchemaRequirement } from "#db/migrations/types.ts";
 import { sortStrings } from "#fp";
-import {
-  MIGRATIONS,
-  migrationById,
-} from "#test/integration/db/migration-restore/helpers.ts";
+import { MIGRATIONS, migrationById } from "./helpers.ts";
 
 // The restore suite drops only declared objects. An omitted table would
 // already exist on the test database, but not on a site before the upgrade.

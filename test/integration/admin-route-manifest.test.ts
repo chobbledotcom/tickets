@@ -14,7 +14,7 @@ import { beforeAll, describe, it } from "@std/testing/bdd";
 import { ADMIN_AREA_LOADERS } from "#features/admin/area-loaders.ts";
 import { requiredMapValue } from "#fp";
 import { adminPathSegment } from "#shared/admin-surface/definitions.ts";
-import { ADMIN_SURFACE, oneServedPath } from "#shared/admin-surface.ts";
+import { ADMIN_SURFACE, oneServedPath } from "#shared/admin-surface/index.ts";
 import { routePathPatternToRegex } from "#shared/route-pattern.ts";
 
 const loadAreaRoutes = async (): Promise<Map<string, string[]>> => {

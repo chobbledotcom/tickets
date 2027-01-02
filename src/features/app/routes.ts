@@ -5,16 +5,16 @@
 
 import { BOOKING_STOCK_CONFLICT } from "#db/transaction-error.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
-import { missingPageRedirectOrNull } from "#features/redirects/missing-page.ts";
+import { getPrefix } from "#features/app/settings-bundles.ts";
 import {
   notFoundResponse,
   plainResponse,
   redirectResponse,
-} from "#features/response.ts";
-import { getPrefix } from "#features/settings-bundles.ts";
-import type { PathMethodRoute } from "#features/types.ts";
+} from "#features/http/response.ts";
+import type { PathMethodRoute } from "#features/http/types.ts";
+import { missingPageRedirectOrNull } from "#features/redirects/missing-page.ts";
 import { t, withMessageGroups } from "#i18n";
-import { withLazyLogger } from "#shared/lazy-logger.ts";
+import { withLazyLogger } from "#shared/logger/lazy.ts";
 import {
   invalidReadOnlyCutoffOrNull,
   siteMode,

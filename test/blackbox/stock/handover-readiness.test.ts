@@ -12,30 +12,6 @@ import {
   READ_ONLY_ENV,
   toggleFeature,
 } from "#test/blackbox/settings.ts";
-import {
-  checkOut,
-  directCheckout,
-  handoverForm,
-  returnUnit,
-} from "#test/blackbox/stock/handover.ts";
-import { disableBeforeWrite, placeHold } from "#test/blackbox/stock/holds.ts";
-import {
-  addBulkItem,
-  addItem,
-  historyOf,
-  itemBody,
-  link,
-  listedItems,
-  moveItem,
-  PATH,
-  stockRoom,
-} from "#test/blackbox/stock/items.ts";
-import { addLocation, listed } from "#test/blackbox/stock/locations.ts";
-import {
-  packingRows,
-  reserve,
-  reserveForm,
-} from "#test/blackbox/stock/reservations.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -49,6 +25,26 @@ import {
   selectedEntries,
   selectForm,
 } from "#test-utils/test-browser/pressing.ts";
+import {
+  checkOut,
+  directCheckout,
+  handoverForm,
+  returnUnit,
+} from "./handover.ts";
+import { disableBeforeWrite, placeHold } from "./holds.ts";
+import {
+  addBulkItem,
+  addItem,
+  historyOf,
+  itemBody,
+  link,
+  listedItems,
+  moveItem,
+  PATH,
+  stockRoom,
+} from "./items.ts";
+import { addLocation, listed } from "./locations.ts";
+import { packingRows, reserve, reserveForm } from "./reservations.ts";
 
 type TestApp = Awaited<ReturnType<typeof stockRoom>>["app"];
 

@@ -9,7 +9,7 @@ import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
 import { ListingImagesField } from "#features/listings/images-panel.tsx";
 import type { ChosenImage } from "#shared/images/picker.ts";
-import { IMAGE_ORDERS } from "#shared/ordered-lists.ts";
+import { IMAGE_ORDERS } from "#shared/ordered-lists/lists.ts";
 import type { ReorderColumnOptions } from "#shared/tables/column.ts";
 import { initListingImages } from "#src/ui/client/admin/listing-images.ts";
 import { SORTABLE_MOVED } from "#src/ui/client/admin/sortable.ts";

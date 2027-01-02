@@ -14,14 +14,14 @@ import {
   requiredMapValue,
 } from "#fp";
 import { t } from "#i18n";
-import { loadByUniqueIds, mapGroupedRows } from "#shared/fp-records.ts";
+import { loadByUniqueIds, mapGroupedRows } from "#shared/fp/records.ts";
 import {
   memberBlockKey,
   packageMemberMessage,
   packageMemberQuantityBroken,
   packageMemberQuantityError,
   sitePlanMemberError,
-} from "#shared/package-membership.ts";
+} from "#shared/packages/membership.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { ListingType } from "#types";
 import {

@@ -6,7 +6,7 @@
  * module that loses the race reads a name before it exists, and the app dies
  * at startup with "Cannot access X before initialization". That happened when
  * `#shared/env.ts` — which the database client and the encryption both read
- * before anything else — took a date helper from `#shared/dates.ts`, which
+ * before anything else — took a date helper from `#shared/dates/index.ts`, which
  * reaches the database for a site's timezone. The ring that closed took every
  * Cucumber spec down with it.
  *

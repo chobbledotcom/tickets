@@ -17,7 +17,6 @@ import {
   type RefundPaymentReferenceSet,
 } from "#db/payment-references.ts";
 import { sql } from "#db/sql.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   bookAttendee,
@@ -32,6 +31,7 @@ import {
 import { protectedStateOf } from "#test-utils/payment-claim.ts";
 import { finalizeProcessedPayment } from "#test-utils/processed-payments.ts";
 import { recordQueries } from "#test-utils/record-queries.ts";
+import { withTestSession } from "#test-utils/session.ts";
 import type { Attendee } from "#types";
 
 type StoredPaymentRow = {
@@ -62,13 +62,15 @@ const bookOnOwnListing = async (
   );
 
 /** The refund read for one attendee under the payment id the case reads. */
-const refundSetFor = async (
+const refundSetFor = (
   attendee: Attendee,
   currentPaymentId: string,
 ): Promise<RefundPaymentReferenceSet> =>
-  await getRefundPaymentReferencesForAttendee(
-    { currentPaymentId, id: attendee.id },
-    await getTestPrivateKey(),
+  withTestSession(() =>
+    getRefundPaymentReferencesForAttendee({
+      currentPaymentId,
+      id: attendee.id,
+    }),
   );
 
 describeWithEnv("db > payment reference readiness", { db: true }, () => {

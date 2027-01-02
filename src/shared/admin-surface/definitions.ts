@@ -10,15 +10,15 @@
  */
 
 import { associateBy } from "@std/collections/associate-by";
-import type { EnabledFeatures } from "#shared/admin-features.ts";
-import { bindFirst } from "#shared/fp-bind.ts";
+import type { EnabledFeatures } from "#shared/admin/features.ts";
+import { bindFirst } from "#shared/fp/bind.ts";
 import type { SiteMode } from "#shared/read-only-mode.ts";
 import {
   normalizeRoutePattern,
   routeParamNames,
 } from "#shared/route-pattern.ts";
 import { firstDuplicateOrNull } from "#shared/seen-before.ts";
-import type { AdminLevel } from "#types";
+import type { AdminLevel, LabeledLink } from "#types";
 
 export interface AdminSurfaceContext {
   readonly adminLevel: AdminLevel;
@@ -26,6 +26,7 @@ export interface AdminSurfaceContext {
   readonly domains: boolean;
   readonly enabledFeatures: EnabledFeatures;
   readonly mode: SiteMode;
+  readonly settingsNagItems?: readonly LabeledLink[];
   readonly storage: boolean;
   readonly support: boolean;
 }

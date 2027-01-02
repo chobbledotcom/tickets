@@ -13,7 +13,7 @@ import { mapNotNullish, unique } from "#fp";
 import {
   type CacheInvalidation,
   registerTableInvalidation,
-} from "#shared/cache-registry.ts";
+} from "#shared/cache/registry.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import { applyKeys } from "./apply.ts";
 import {

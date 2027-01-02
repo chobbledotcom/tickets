@@ -6,7 +6,7 @@ import {
   publicPageTag,
   publicPageTagContext,
   publicPageVariantOrNull,
-} from "#shared/public-page-etag.ts";
+} from "#shared/public/page-etag.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";

@@ -13,8 +13,8 @@ import { imageRecord } from "#features/images/record.ts";
 import { questionRecord } from "#features/questions/record.ts";
 import { sitePageRecord } from "#features/site-pages/record.ts";
 import { statusRecord } from "#features/statuses/record.ts";
-import type { AdminApiResource } from "#shared/admin-api-resources.ts";
-import { adminDestination } from "#shared/admin-surface.ts";
+import type { AdminApiResource } from "#shared/admin-api/resources.ts";
+import { adminDestination } from "#shared/admin-surface/index.ts";
 import { listingRecord } from "#shared/records/listings.ts";
 import {
   jsonAudienceFor,

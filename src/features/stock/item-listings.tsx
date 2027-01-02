@@ -10,7 +10,7 @@ import type {
   StockPoolListingMember,
 } from "#db/stock/pool-listings.ts";
 import { t } from "#i18n";
-import { adminPath } from "#shared/admin-surface.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
 import type { StockCollectionSummary } from "#shared/stock/calculators.ts";
 import { EMPTY_STOCK_FILTERS, stockFilterHref } from "#shared/stock/filters.ts";
 import type { PoolSupplyCounts } from "#shared/stock/pools.ts";

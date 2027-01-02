@@ -5,10 +5,10 @@ import { generateSecureToken } from "#crypto/utils.ts";
 import { enableQueryLog } from "#db/query-log.ts";
 import { getQueryLog } from "#db/query-log-read.ts";
 import {
+  apiKeysForUserPart,
   createApiKey,
   deleteApiKey,
   findApiKeyForUser,
-  getApiKeysForUser,
   readApiKeyAuth,
   touchApiKeyLastUsed,
 } from "#features/api-keys/db.ts";
@@ -16,6 +16,7 @@ import { withSubrequestAllowance } from "#shared/subrequest-budget.ts";
 import { setTouchOverride } from "#shared/test-overrides.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { startDuringWrite } from "#test-utils/db-fault.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 import { createTestApiKeyFull } from "#test-utils/session.ts";
 import { withVirtualBackoff } from "#test-utils/virtual-time.ts";
@@ -84,7 +85,7 @@ describeWithEnv("db > api keys", { db: true }, () => {
     it("lists each key with its decrypted name, oldest first", async () => {
       const { id } = await twoKeys("Key A", "Key B");
 
-      const keys = await getApiKeysForUser(1);
+      const keys = await readTestPart(apiKeysForUserPart(1));
       expect(
         keys.map(({ id, lastUsed, name }) => ({ id, lastUsed, name })),
       ).toEqual([
@@ -98,7 +99,7 @@ describeWithEnv("db > api keys", { db: true }, () => {
     });
 
     it("lists nothing for a user with no keys", async () => {
-      expect(await getApiKeysForUser(999)).toEqual([]);
+      expect(await readTestPart(apiKeysForUserPart(999))).toEqual([]);
     });
 
     it("finds one key by id only for its own user", async () => {
@@ -117,7 +118,7 @@ describeWithEnv("db > api keys", { db: true }, () => {
 
       await withRequestContext(async () => {
         enableQueryLog();
-        await getApiKeysForUser(1);
+        await readTestPart(apiKeysForUserPart(1));
         await findApiKeyForUser(id, 1);
         expect(getQueryLog().map((entry) => entry.sql)).toEqual([
           "SELECT apiKey.id AS id, apiKey.name AS name, apiKey.created AS created, apiKey.last_used AS lastUsed FROM api_keys AS apiKey WHERE apiKey.user_id = ?1 ORDER BY apiKey.id",
@@ -133,9 +134,9 @@ describeWithEnv("db > api keys", { db: true }, () => {
         const { id } = await createTestApiKeyFull("Kept");
 
         expect(await deleteApiKey(id, user)).toBe(deleted);
-        expect((await getApiKeysForUser(1)).map((key) => key.name)).toEqual(
-          kept,
-        );
+        expect(
+          (await readTestPart(apiKeysForUserPart(1))).map((key) => key.name),
+        ).toEqual(kept);
       });
     }
   });
@@ -146,7 +147,7 @@ describeWithEnv("db > api keys", { db: true }, () => {
 
       await touchApiKeyLastUsed(id);
 
-      const after = await getApiKeysForUser(1);
+      const after = await readTestPart(apiKeysForUserPart(1));
       const touched = after.find((key) => key.id === id);
       expect(Number.isNaN(Date.parse(touched?.lastUsed ?? ""))).toBe(false);
       expect(after.find((key) => key.id === other.id)?.lastUsed).toBe("");
@@ -164,7 +165,8 @@ describeWithEnv("db > api keys", { db: true }, () => {
         return expected;
       });
       expect(
-        (await getApiKeysForUser(1)).find((key) => key.id === id)?.lastUsed,
+        (await readTestPart(apiKeysForUserPart(1))).find((key) => key.id === id)
+          ?.lastUsed,
       ).toBe(timestamp);
     });
 

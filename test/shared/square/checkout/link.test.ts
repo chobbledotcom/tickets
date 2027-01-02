@@ -7,7 +7,7 @@ import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import { queryOne } from "#db/client.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
-import type { CheckoutIntent } from "#shared/payments.ts";
+import type { CheckoutIntent } from "#payment/index.ts";
 import { squareApi } from "#shared/square/api.ts";
 import { squareLinkEndsAt } from "#shared/square/checkout.ts";
 import type { CreatePaymentLinkInput } from "#shared/square/client.ts";
@@ -17,6 +17,7 @@ import { debugMessages, useDebugLogSpy } from "#test-utils/debug-log.ts";
 import { expectLastDebugMessage } from "#test-utils/debug-log-expect.ts";
 import { testListing } from "#test-utils/factories.ts";
 import { runWrite } from "#test-utils/raw-db.ts";
+import { withRequestContext } from "#test-utils/request-context.ts";
 import {
   expectOrderLines,
   expectOrderMetadata,
@@ -40,13 +41,16 @@ describeSquare(() => {
       orderId: string,
       url: string,
       intent: CheckoutIntent,
-      redirectUrl = "https://tickets.example.com",
+      baseUrl = "https://tickets.example.com",
     ) => {
       await configureSquare({ locationId: "L_loc_456" });
       return await withSquareClient(
         linkResult(orderId, url),
         async ({ checkoutCreate }) => {
-          const result = await squareApi.createPaymentLink(intent, redirectUrl);
+          const result = await withRequestContext(
+            () => squareApi.createPaymentLink(intent),
+            { baseUrl },
+          );
           return {
             args: checkoutCreate.calls[0]!.args[0] as CreatePaymentLinkInput,
             result,
@@ -260,8 +264,7 @@ describeSquare(() => {
       await expectClosedCheckoutFailure(
         withSquareAnswer(
           { payment_link: { id: "link_abc", order_id: "order_abc" } },
-          () =>
-            squareApi.createPaymentLink(checkoutIntent(), "http://localhost"),
+          () => squareApi.createPaymentLink(checkoutIntent()),
         ),
         { provider: "square", reason: "invalid_response" },
       );

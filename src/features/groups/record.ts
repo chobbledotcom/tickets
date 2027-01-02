@@ -32,7 +32,7 @@ import { sql } from "#db/sql.ts";
 import { deleteFrom } from "#db/write.ts";
 import { categoryGroupLinks } from "#features/categories/db.ts";
 import { t } from "#i18n";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
 import { ruleFromValidator } from "#shared/rest/record-command.ts";
@@ -144,6 +144,7 @@ export const groupRecord = defineNamedRowRecord<
     );
     await categoryGroupLinks.setItemCategoriesTx(tx, id, input.categoryIds);
   },
+  /* jscpd:ignore-start -- static data, not code */
   allPart: groups.allPart,
   api: ADMIN_API_RESOURCES.groups,
   deleteRefusal: soldHiddenPackageError,
@@ -156,4 +157,5 @@ export const groupRecord = defineNamedRowRecord<
   saveLanding: "group",
   surface: "groups",
   table: tables.groups,
+  /* jscpd:ignore-end */
 });

@@ -7,16 +7,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { createSessionApi } from "#test/blackbox/api.ts";
-import {
-  ADMIN_ATTRIBUTES,
-  ATTRIBUTES,
-  addAttribute,
-  boxOf,
-  changeAttribute,
-  openWalks,
-  type SeededAttribute,
-  selectionOf,
-} from "#test/blackbox/attributes/support.ts";
 import { inProcess } from "#test/blackbox/driver.ts";
 import { expectRefusedApiWrites } from "#test/blackbox/record-pages.ts";
 import { addListing, createdId, openShop } from "#test/blackbox/seed.ts";
@@ -32,6 +22,16 @@ import {
   createTestEditorSession,
   createTestManagerSession,
 } from "#test-utils/session.ts";
+import {
+  ADMIN_ATTRIBUTES,
+  ATTRIBUTES,
+  addAttribute,
+  boxOf,
+  changeAttribute,
+  openWalks,
+  type SeededAttribute,
+  selectionOf,
+} from "./support.ts";
 
 type Walks = Awaited<ReturnType<typeof openWalks>>;
 

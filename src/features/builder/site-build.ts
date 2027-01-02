@@ -7,7 +7,7 @@
 import { initDb } from "#db/migrations.ts";
 import { insertBuiltSite } from "#features/built-sites/db.ts";
 import { validateBootChecks } from "#shared/boot-checks.ts";
-import { stateCell } from "#shared/fp-cells.ts";
+import { stateCell } from "#shared/fp/cells.ts";
 import {
   type BuildSiteInput,
   type BuildSiteResult,

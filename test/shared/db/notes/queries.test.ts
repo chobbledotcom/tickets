@@ -1,7 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { spy } from "@std/testing/mock";
 import { execute, queryOne } from "#db/client.ts";
 import {
   attendeeNotesPart,
@@ -18,13 +17,13 @@ import { openNotes } from "#db/notes/sealing.ts";
 import { attendeeNotes, groupNotesByTargetId } from "#db/notes/target.ts";
 import type { SystemNoteRow } from "#db/notes/types.ts";
 import { sql } from "#db/sql.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createListingPair } from "#test-utils/db-helpers/listing-pair.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { runAndCountRoundTrips } from "#test-utils/query-log.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
+import { withTestSession } from "#test-utils/session.ts";
 
 /** Create a listing + attendee and return the attendee id. */
 const makeAttendee = async (name = "Note Target"): Promise<number> => {
@@ -94,16 +93,14 @@ describeWithEnv("db > notes", { db: true }, () => {
     await createSystemNote(attendeeNotes(theirs.id), "Note on another listing");
 
     await createOwnerNote(attendeeNotes(mine.id), "Second note");
-    const key = spy(getTestPrivateKey);
-    const { systemNotes, noteNames } = await readTestPart(
-      listingNotesPart(listing.id, key),
+    const { systemNotes, noteNames } = await withTestSession(() =>
+      readTestPart(listingNotesPart(listing.id)),
     );
     expect(systemNotes.map(({ entityId, note }) => [entityId, note])).toEqual([
       [mine.id, "Note on this listing"],
       [mine.id, "Second note"],
     ]);
     expect(noteNames).toEqual(new Map([[mine.id, "Mine"]]));
-    expect(key.calls).toHaveLength(1);
   });
 
   it("skips the private key when no attendee has a note", async () => {
@@ -114,10 +111,9 @@ describeWithEnv("db > notes", { db: true }, () => {
       "NoNotes",
       "nonotes@example.com",
     );
-    const key = spy(getTestPrivateKey);
-    const notes = await readTestPart(listingNotesPart(listing.id, key));
+    // Runs outside withTestSession: succeeds only when no key is requested.
+    const notes = await readTestPart(listingNotesPart(listing.id));
     expect(notes).toEqual({ noteNames: new Map(), systemNotes: [] });
-    expect(key.calls).toHaveLength(0);
   });
 
   it("stores and reads back a decrypted system note", async () => {
@@ -127,9 +123,8 @@ describeWithEnv("db > notes", { db: true }, () => {
       "Refunded: price changed",
     );
 
-    const notes = await getNotesFor(
-      attendeeNotes(attendeeId),
-      await getTestPrivateKey(),
+    const notes = await withTestSession(() =>
+      getNotesFor(attendeeNotes(attendeeId)),
     );
     expect(notes).toHaveLength(1);
     expect(notes[0]).toMatchObject({
@@ -146,9 +141,8 @@ describeWithEnv("db > notes", { db: true }, () => {
       "Called to confirm dietary needs",
     );
 
-    const notes = await getNotesFor(
-      attendeeNotes(attendeeId),
-      await getTestPrivateKey(),
+    const notes = await withTestSession(() =>
+      getNotesFor(attendeeNotes(attendeeId)),
     );
     expect(notes).toHaveLength(1);
     expect(notes[0]).toMatchObject({
@@ -185,7 +179,7 @@ describeWithEnv("db > notes", { db: true }, () => {
     // note step without a second copy landing.
     await createSystemNote(target, "duplicate", name);
 
-    const notes = await getNotesFor(target, await getTestPrivateKey());
+    const notes = await withTestSession(() => getNotesFor(target));
     expect(notes).toHaveLength(1);
     expect(notes[0]!.note).toBe("first");
   });
@@ -208,9 +202,8 @@ describeWithEnv("db > notes", { db: true }, () => {
     await createOwnerNote(attendeeNotes(attendeeId), "second");
     await createSystemNote(attendeeNotes(attendeeId), "third");
 
-    const notes = await getNotesFor(
-      attendeeNotes(attendeeId),
-      await getTestPrivateKey(),
+    const notes = await withTestSession(() =>
+      getNotesFor(attendeeNotes(attendeeId)),
     );
     expect(notes.map((n) => n.note)).toEqual(["first", "second", "third"]);
   });
@@ -222,9 +215,8 @@ describeWithEnv("db > notes", { db: true }, () => {
     await createSystemNote(attendeeNotes(b), "b1");
     await createSystemNote(attendeeNotes(a), "a2");
 
-    const notes = await openNotes(
-      await getNoteRows("attendee", [a, b]),
-      await getTestPrivateKey(),
+    const notes = await withTestSession(async () =>
+      openNotes(await getNoteRows("attendee", [a, b])),
     );
     const grouped = groupNotesByTargetId(notes);
     expect(grouped.get(a)?.map((n) => n.note)).toEqual(["a1", "a2"]);
@@ -240,17 +232,14 @@ describeWithEnv("db > notes", { db: true }, () => {
     const withoutNotes = await makeAttendee("No Notes");
     await createSystemNote(attendeeNotes(withNotes), "hi");
 
-    const lazyKey = spy(() => getTestPrivateKey());
-
-    const none = await readTestPart(attendeeNotesPart([withoutNotes], lazyKey));
+    // Runs outside withTestSession: succeeds only when no key is requested.
+    const none = await readTestPart(attendeeNotesPart([withoutNotes]));
     expect(none).toEqual([]);
-    expect(lazyKey.calls).toHaveLength(0);
 
-    const some = await readTestPart(
-      attendeeNotesPart([withNotes, withoutNotes], lazyKey),
+    const some = await withTestSession(() =>
+      readTestPart(attendeeNotesPart([withNotes, withoutNotes])),
     );
     expect(some.map((n) => n.note)).toEqual(["hi"]);
-    expect(lazyKey.calls).toHaveLength(1);
   });
 
   it("getAttendeeNote loads one note scoped to its attendee", async () => {
@@ -258,15 +247,19 @@ describeWithEnv("db > notes", { db: true }, () => {
     const other = await makeAttendee("Other Owner");
     await createSystemNote(attendeeNotes(owner), "scoped note");
     const [row] = await getNoteRows("attendee", [owner]);
-    const pk = await getTestPrivateKey();
-
-    const found = await getNote(attendeeNotes(owner), row!.id, pk);
+    const found = await withTestSession(() =>
+      getNote(attendeeNotes(owner), row!.id),
+    );
     expect(found?.note).toBe("scoped note");
 
     // The same note id under a different attendee must not resolve.
-    expect(await getNote(attendeeNotes(other), row!.id, pk)).toBeNull();
+    expect(
+      await withTestSession(() => getNote(attendeeNotes(other), row!.id)),
+    ).toBeNull();
     // A missing id resolves to null too.
-    expect(await getNote(attendeeNotes(owner), 9_999_999, pk)).toBeNull();
+    expect(
+      await withTestSession(() => getNote(attendeeNotes(owner), 9_999_999)),
+    ).toBeNull();
   });
 
   it("deleteAttendeeNote removes only the scoped note", async () => {

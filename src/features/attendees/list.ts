@@ -19,28 +19,29 @@ import { loadCatalogPair } from "#db/name-registry.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { csvResponse } from "#features/admin/actions.ts";
 import { withPageData } from "#features/admin/page-route.ts";
-import type { AuthSession } from "#features/auth.ts";
 import {
   generateCalendarCsv,
   toCalendarAttendees,
 } from "#features/calendar/csv.ts";
 import { activeHolidaysPart } from "#features/holidays/db.ts";
-import { htmlResponse } from "#features/response.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
+import { htmlResponse } from "#features/http/response.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
+import { getSearchParams } from "#features/http/url.ts";
 import { fieldById } from "#fp";
-import { adminPattern } from "#shared/admin-surface.ts";
+import { adminPattern } from "#shared/admin-surface/index.ts";
 import {
   type AttendeeListSetup,
   type AttendeeListState,
   type AttendeeSort,
   readAttendeeListState,
-} from "#shared/attendee-list-controls.ts";
-import { groupAttendeeRows } from "#shared/attendee-table-rows.ts";
-import { getEffectiveDomain } from "#shared/config.ts";
-import { groupScopeOptions } from "#shared/ledger-scope.ts";
-import { type ListingFilter, listingCategory } from "#shared/listing-filter.ts";
+} from "#shared/attendees/list-controls.ts";
+import { groupAttendeeRows } from "#shared/attendees/table-rows.ts";
+import { groupScopeOptions } from "#shared/ledger/scope.ts";
+import {
+  type ListingFilter,
+  listingCategory,
+} from "#shared/listings/filter.ts";
 import { readAllPages } from "#shared/paged-read.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { sortListings } from "#shared/sort-listings.ts";
 import type { Attendee, NamedRecord } from "#types";
 import { adminAttendeesListPage } from "./list.tsx";
@@ -85,16 +86,15 @@ type BrowserList = {
 const withBrowserList = (
   pattern: string,
   request: Request,
-  handler: (session: AuthSession, list: BrowserList) => Promise<Response>,
+  handler: (list: BrowserList) => Promise<Response>,
 ): Promise<Response> =>
-  withPageData(pattern, async (_session, request) => {
-    const params = new URL(request.url).searchParams;
+  withPageData(pattern, async (request) => {
     const [listings, allGroups] = await loadCatalogPair();
     const groups = new Map(
       allGroups.map(({ id, name }) => [id, name] as const),
     );
     const setup = browserListSetup(listings, groupScopeOptions(groups));
-    const state = readAttendeeListState(setup, params);
+    const state = readAttendeeListState(setup, getSearchParams(request));
     return {
       listingIds: resolveListingIds(state.listingId, state.type, listings),
       listingIdsQuery:
@@ -113,8 +113,7 @@ export const handleAttendeesListGet: TypedRouteHandler<
   withBrowserList(
     "/admin/attendees",
     request,
-    async (session, { setup, state, listingIds, listingIdsQuery }) => {
-      const privateKey = await requireRequestPrivateKey();
+    async ({ setup, state, listingIds, listingIdsQuery }) => {
       const {
         holidays,
         page: { rows, hasNext },
@@ -128,7 +127,7 @@ export const handleAttendeesListGet: TypedRouteHandler<
           sort: state.sort,
         }),
       });
-      const decrypted = await decryptAttendees(rows, privateKey);
+      const decrypted = await decryptAttendees(rows);
       // One row per attendee, its listings in the same display order as the
       // listings page (sortListings decides that order for both).
       const built = groupAttendeeRows(
@@ -137,18 +136,14 @@ export const handleAttendeesListGet: TypedRouteHandler<
       );
       const { systemNotes, warnings } = await loadAttendeeListDetails(
         decrypted,
-        privateKey,
         { kind: "browser", listings: setup.listings },
       );
 
       return htmlResponse(
         adminAttendeesListPage({
-          allowedDomain: getEffectiveDomain(),
           hasNext,
           names: fieldById("name")(decrypted),
-          phonePrefix: settingsRead.phonePrefix,
           rows: built,
-          session,
           setup,
           state,
           systemNotes,
@@ -201,8 +196,7 @@ export const handleAttendeesCsvExport: TypedRouteHandler<
   withBrowserList(
     "/admin/attendees/csv",
     request,
-    async (_session, { setup, listingIds, listingIdsQuery }) => {
-      const privateKey = await requireRequestPrivateKey();
+    async ({ setup, listingIds, listingIdsQuery }) => {
       const logStmt = await activityStatement({
         message: "Customers CSV exported",
       });
@@ -211,7 +205,7 @@ export const handleAttendeesCsvExport: TypedRouteHandler<
         listingIdsQuery,
         logStmt,
       );
-      const attendees = await decryptAttendees(bookings, privateKey);
+      const attendees = await decryptAttendees(bookings);
       const csv = generateCalendarCsv(
         toCalendarAttendees(attendees, setup.listings),
         undefined,

@@ -1,8 +1,8 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { stub } from "@std/testing/mock";
-import type { CheckoutIntent } from "#shared/payments.ts";
-import { stripePaymentProvider } from "#shared/stripe-provider.ts";
+import type { CheckoutIntent } from "#payment/index.ts";
+import { stripePaymentProvider } from "#shared/stripe/provider.ts";
 import { submitTicketForm } from "./csrf.ts";
 import { stubRetrieveCheckoutSession } from "./webhooks/stripe.ts";
 

@@ -4,10 +4,15 @@
 
 import { hmacHash } from "#crypto/hashing.ts";
 import { combinePageParts } from "#db/fill-together.ts";
-import { generateUniqueGroupSlug, groupPackagePricesPart } from "#db/groups.ts";
+import {
+  generateUniqueGroupSlug,
+  groupPackagePricesPart,
+  type PackagePricingRows,
+} from "#db/groups.ts";
 import { groupDayPricesByGroupIdPart } from "#db/listing-prices.ts";
 import { categoryGroupLinks } from "#features/categories/db.ts";
-import { identity, mapById } from "#fp";
+import { mapById } from "#fp";
+import { paramFault, type Refusal } from "#shared/param-faults.ts";
 import {
   closedFieldsFor,
   withoutHiddenKeys,
@@ -77,11 +82,7 @@ const toMember = (
 
 const groupHydration: RecordHydration<
   Group,
-  {
-    categoriesOf: (id: number) => number[];
-    dayPricesByGroup: Map<number, Map<number, Map<number, number>>>;
-    rowsByGroup: Map<number, GroupListing[]>;
-  }
+  { categoriesOf: (id: number) => number[] } & PackagePricingRows
 > = {
   extras: (rows, { categoriesOf, dayPricesByGroup, rowsByGroup }) =>
     mapById((row: Group) => {
@@ -99,14 +100,11 @@ const groupHydration: RecordHydration<
       };
     })(rows),
   part: (ids) =>
-    combinePageParts(
-      {
-        categoriesOf: categoryGroupLinks.categoriesByItemWhenEnabledPart(ids),
-        dayPricesByGroup: groupDayPricesByGroupIdPart(ids),
-        rowsByGroup: groupPackagePricesPart(ids),
-      },
-      identity,
-    ),
+    combinePageParts({
+      categoriesOf: categoryGroupLinks.categoriesByItemWhenEnabledPart(ids),
+      dayPricesByGroup: groupDayPricesByGroupIdPart(ids),
+      rowsByGroup: groupPackagePricesPart(ids),
+    }),
 };
 
 export const apiHandlers = recordApi(groupRecord, {
@@ -119,7 +117,7 @@ export const apiHandlers = recordApi(groupRecord, {
       values,
       body: CreateGroupBody | UpdateGroupBody,
       existing: Group | null,
-    ): Promise<Result<GroupInput>> => {
+    ): Promise<Result<GroupInput, Refusal>> => {
       if (body.category_ids !== undefined) {
         const closed = closedFieldErrorOrNull(
           apiClosedFields(closedFieldsFor(GROUP_WRITE_KEYS, undefined)),
@@ -132,7 +130,11 @@ export const apiHandlers = recordApi(groupRecord, {
       const members = body.package_members?.map(toPackageMemberInput);
       if (!existing && members !== undefined) {
         return errorResult(
-          "package_members cannot be set on create; create the group, assign listings, then update it",
+          paramFault(
+            "group",
+            "",
+            "package_members cannot be set on create; create the group, assign listings, then update it",
+          ),
         );
       }
       return okResult({

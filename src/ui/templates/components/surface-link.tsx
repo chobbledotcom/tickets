@@ -6,15 +6,12 @@
  */
 
 import { type Child, Fragment, SafeHtml } from "#jsx/jsx-runtime.ts";
-import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
+import { currentSurfaceAllows } from "#shared/admin-surface/context.ts";
 import type {
   AdminDestinationId,
   AdminPathParams,
 } from "#shared/admin-surface/ids.ts";
-import { adminDestinationAllowed, adminPath } from "#shared/admin-surface.ts";
-
-/** Viewer fields needed to decide whether an admin destination is allowed. */
-export type SurfaceViewer = Pick<AdminSurfaceContext, "adminLevel" | "mode">;
+import { adminPath } from "#shared/admin-surface/index.ts";
 
 type SurfaceLinkParams<Id extends AdminDestinationId> =
   Record<never, never> extends AdminPathParams<Id>
@@ -31,10 +28,9 @@ export type SurfaceLinkProps<Id extends AdminDestinationId> =
      *  route is a read-page shell around an edit-only view. */
     gate?: AdminDestinationId | undefined;
     route: Id;
-    surface: SurfaceViewer;
   };
 
-/** Link to an admin destination only when the viewer's surface allows it. */
+/** Link to an admin destination only when the active surface allows it. */
 export const SurfaceLink = <Id extends AdminDestinationId>({
   children,
   class: className,
@@ -43,11 +39,8 @@ export const SurfaceLink = <Id extends AdminDestinationId>({
   gate,
   params,
   route,
-  surface,
 }: SurfaceLinkProps<Id>): JSX.Element => {
-  if (
-    !adminDestinationAllowed(gate ?? route, surface.adminLevel, surface.mode)
-  ) {
+  if (!currentSurfaceAllows(gate ?? route)) {
     return fallback === "hide" ? new SafeHtml("") : Fragment({ children });
   }
   const base = adminPath(route, (params ?? {}) as AdminPathParams<Id>);

@@ -6,7 +6,7 @@ import { handleRequest } from "#routes";
 import {
   type SupportMessageResult,
   supportMessageApi,
-} from "#shared/site-support-message.ts";
+} from "#shared/site/support-message.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
 import { followRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";

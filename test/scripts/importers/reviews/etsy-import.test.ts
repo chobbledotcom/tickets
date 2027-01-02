@@ -3,10 +3,6 @@ import { describe, it } from "@std/testing/bdd";
 import { etsyLegacyLinks } from "#scripts/importers/reviews/etsy.ts";
 import { runReviewImport } from "#scripts/importers/reviews/import.ts";
 import {
-  options,
-  sourceBase,
-} from "#test/scripts/importers/reviews/support.ts";
-import {
   callBody,
   callPaths,
   type Routes,
@@ -23,6 +19,7 @@ import {
   site,
   storedReview,
 } from "./etsy-support.ts";
+import { options, sourceBase } from "./support.ts";
 
 const reviewBase = "/api/admin/reviews";
 

@@ -1,17 +1,17 @@
 import { stub } from "@std/testing/mock";
+import { stripeApi } from "#shared/stripe/index.ts";
 import type {
   StripeCheckoutSession,
   StripeInvoicePayments,
   StripePaidInvoice,
   StripeSubscription,
 } from "#shared/stripe/schemas.ts";
-import { stripeApi } from "#shared/stripe.ts";
 import { withMocks } from "#test-utils/mocks.ts";
 import {
   stripeCheckoutSession,
   stripeFirstInvoice,
   stripeSubscription,
-} from "#test-utils/stripe/payloads.ts";
+} from "./payloads.ts";
 
 /** What Stripe says about a finished subscription checkout: the session the
  * buyer paid, and the subscription it started. */

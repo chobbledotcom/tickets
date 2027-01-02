@@ -1,4 +1,5 @@
 import { bookingEventGroup } from "#accounting/mappers.ts";
+import type { BookingIntent } from "#booking/intent.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { queryOnePrimary } from "#db/client.ts";
 import {
@@ -22,7 +23,6 @@ import {
   taggedPaymentReference,
 } from "#payment/provider-reference.ts";
 import type { MalformedRejection } from "#payment/validated-session.ts";
-import type { BookingIntent } from "#shared/booking-intent.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { attendeeBaseFields } from "./create.ts";
 import { extractIntent } from "./metadata.ts";

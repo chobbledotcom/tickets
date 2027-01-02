@@ -46,7 +46,7 @@ import { utf8ByteLength } from "#shared/bytes.ts";
 import { namedError } from "#shared/named-error.ts";
 import { nowIso } from "#shared/now.ts";
 import { tryResultAsync } from "#shared/result.ts";
-import { uploadRaw } from "#shared/storage.ts";
+import { uploadRaw } from "#shared/storage/index.ts";
 import { getSubrequestRemaining } from "#shared/subrequest-budget.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
 import { parseOrThrow } from "#shared/validation/parse.ts";

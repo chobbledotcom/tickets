@@ -4,20 +4,15 @@ import { FakeTime } from "@std/testing/time";
 import { addDailyRig } from "#test/blackbox/bookings/edit-lines.ts";
 import { addBooking, createdId } from "#test/blackbox/seed.ts";
 import { formToken, loggedIn } from "#test/blackbox/settings.ts";
-import {
-  addItem,
-  itemBody,
-  link,
-  stockRoom,
-} from "#test/blackbox/stock/items.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { addItem, itemBody, link, stockRoom } from "./items.ts";
 import {
   cancelReservation,
   checkLink,
   reserve,
   reserveForm,
   results,
-} from "#test/blackbox/stock/reservations.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
+} from "./reservations.ts";
 
 describeWithEnv("reservation calendar", { db: true }, () => {
   it("keeps the last day, frees the adjacent day and checks every day of an undated request", async () => {

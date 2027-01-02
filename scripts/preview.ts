@@ -5,7 +5,7 @@ import { fetchText } from "#scripts/fetch-text.ts";
 import { runPreview } from "#scripts/preview/run.ts";
 import { runDenoScript } from "#scripts/script-runner.ts";
 import { delay } from "#shared/now.ts";
-import { generateScheduledTaskKey } from "#shared/scheduled-keys.ts";
+import { generateScheduledTaskKey } from "#shared/scheduled/keys.ts";
 
 /** The 32-byte base64 key that every site needs for its database. */
 const newEncryptionKey = (): string => toBase64(getRandomBytes(32));

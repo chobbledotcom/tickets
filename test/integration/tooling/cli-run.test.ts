@@ -3,7 +3,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { CliError } from "#cli/errors.ts";
 import { type RunDeps, runApi } from "#cli/run.ts";
-import type { AdminApiRequest } from "#shared/admin-api-client.ts";
+import type { AdminApiRequest } from "#shared/admin-api/client.ts";
 import {
   recordingTransport,
   runDeps,

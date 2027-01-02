@@ -11,7 +11,7 @@ import { CategoryRowSchema } from "#features/categories/api-schema.ts";
 import { StockItemRowSchema } from "#features/stock/api-schema.ts";
 import { compact, partition } from "#fp";
 import type { EndpointDoc } from "#shared/admin-api-example/endpoint-doc.ts";
-import { VALID_DAY_NAMES } from "#shared/day-names.ts";
+import { VALID_DAY_NAMES } from "#shared/dates/day-names.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
 import { fieldOfKey } from "#shared/rest/field-specs.ts";
 import { isIsoDate } from "#shared/validation/date-string.ts";

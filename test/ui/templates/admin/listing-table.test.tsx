@@ -1,7 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import {
   configurableTableLayouts,
   type ListingColumnKey,
@@ -38,7 +38,6 @@ describe("listingTable", () => {
   it("keeps configurable table keys separate at compile time and at run time", () => {
     const renderAttendees = () =>
       AttendeeTable({
-        allowedDomain: "example.com",
         // @ts-expect-error Listing layouts cannot be passed to AttendeeTable.
         columnLayout: configurableTableLayouts.listing.defaultLayout,
         rows: [],

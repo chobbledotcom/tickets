@@ -12,7 +12,6 @@ import { queryAll, requireOne } from "#db/client.ts";
 import { getVisits, hashEmail } from "#db/contact-preferences.ts";
 import { listingAggregates } from "#db/listings/aggregates.ts";
 import { sql } from "#db/sql.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   expectNoAttendeesForListings,
@@ -29,6 +28,7 @@ import {
 import { expectWriteRefused } from "#test-utils/db-helpers/refused-booking.ts";
 import type { TestListingOverrides } from "#test-utils/factories.ts";
 import { postListingSale } from "#test-utils/ledger.ts";
+import { withTestSession } from "#test-utils/session.ts";
 
 /** Fetch raw start_at/end_at for a listing. */
 const getRange = async (listingId: number) =>
@@ -246,9 +246,8 @@ describeWithEnv("db > attendees > createAttendeeAtomic", { db: true }, () => {
       gross: 2500,
       listingId: listing.id,
     });
-    const attendees = await decryptAttendees(
-      await getAttendeesRaw(listing.id),
-      await getTestPrivateKey(),
+    const attendees = await withTestSession(async () =>
+      decryptAttendees(await getAttendeesRaw(listing.id)),
     );
     expect(attendees[0]?.price_paid).toBe("2500");
   });

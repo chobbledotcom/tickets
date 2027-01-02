@@ -9,12 +9,6 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { expectApiDeleteOk } from "#test/blackbox/api.ts";
 import {
-  ADMIN_QUESTIONS,
-  API_QUESTIONS,
-  addAnswerApi,
-  createQuestionApi,
-} from "#test/blackbox/questions/support.ts";
-import {
   activityLogEntries,
   checkboxValues,
 } from "#test/blackbox/record-pages.ts";
@@ -22,6 +16,12 @@ import { addListing, openShop } from "#test/blackbox/seed.ts";
 import { followed, formToken } from "#test/blackbox/settings.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import {
+  ADMIN_QUESTIONS,
+  API_QUESTIONS,
+  addAnswerApi,
+  createQuestionApi,
+} from "./support.ts";
 
 describeWithEnv("blackbox > listing questions", { db: true }, () => {
   it("manages listing assignments from the question page and the listing Questions tab", async () => {

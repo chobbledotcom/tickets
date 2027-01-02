@@ -8,15 +8,15 @@ import {
   errorRedirect,
   htmlResponse,
   redirect,
-} from "#features/response.ts";
-import { authPageAt, pageGuardRun } from "#features/route-gates.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
+} from "#features/http/response.ts";
+import { authPageAt, pageGuardRun } from "#features/http/route-gates.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
 import { t } from "#i18n";
-import { adminPattern } from "#shared/admin-surface.ts";
-import { formatDatetimeLabel } from "#shared/dates.ts";
+import { adminPattern } from "#shared/admin-surface/index.ts";
+import { formatDatetimeLabel } from "#shared/dates/index.ts";
 import { formatBytes } from "#shared/format-units.ts";
 import { MAX_BACKUPS } from "#shared/limits.ts";
-import { ErrorCode, logError, logErrorLocal } from "#shared/logger.ts";
+import { ErrorCode, logError, logErrorLocal } from "#shared/logger/index.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { getStorageBackend } from "#shared/storage/config.ts";
 import {
@@ -24,7 +24,7 @@ import {
   getBasename,
   listFilesWithMeta,
   type StorageFileMeta,
-} from "#shared/storage.ts";
+} from "#shared/storage/index.ts";
 import {
   BackupStorageError,
   backupBudget,
@@ -100,14 +100,7 @@ const getBackupPageState = async (): Promise<BackupPageState> => {
 
 const handleBackupGet: TypedRouteHandler<"GET /admin/backup"> = authPageAt(
   "/admin/backup",
-)(async (session, _request, flash) =>
-  adminBackupPage(
-    session,
-    await getBackupPageState(),
-    flash.error,
-    flash.success,
-  ),
-);
+)(async () => adminBackupPage(await getBackupPageState()));
 
 const backupPage = adminPattern("backup");
 

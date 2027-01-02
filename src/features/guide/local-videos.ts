@@ -7,7 +7,7 @@
  */
 
 import { join } from "@std/path";
-import type { TypedRouteHandler } from "#features/router.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
 import { readFileOrNull } from "#shared/read-file.ts";
 import { guideVideoFor } from "./video.ts";
 import { currentGuideVideos } from "./videos.ts";

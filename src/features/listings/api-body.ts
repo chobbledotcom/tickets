@@ -4,10 +4,11 @@
 import { hmacHash } from "#crypto/hashing.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { getStoredListingWithCount } from "#db/listings/records.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import {
   generateUniqueListingSlug,
   keepDailyListingDate,
-} from "#shared/listings-actions.ts";
+} from "#shared/listings/actions.ts";
 import type { Refusal } from "#shared/param-faults.ts";
 import {
   ListingJoinIdsSchema,
@@ -22,11 +23,7 @@ import { closedFieldsFor } from "#shared/records/write-access.ts";
 import { parseApiBody } from "#shared/rest/crud-parsers.ts";
 import { readBody } from "#shared/rest/field-reads.ts";
 import { okResult, type Result } from "#shared/result.ts";
-import {
-  type AdminSession,
-  type ListingWithCount,
-  parseDayPrices,
-} from "#types";
+import { type ListingWithCount, parseDayPrices } from "#types";
 
 /** The listing fields as one JSON write reads them. */
 type ApiFields = Partial<ListingInput>;
@@ -42,7 +39,6 @@ type ApiFields = Partial<ListingInput>;
  * unrelated update never restores a stale set. `existing` is null on
  * create. */
 const withParsedJoinIds = <Read extends ApiFields>(
-  session: AdminSession | undefined,
   body: Record<string, unknown>,
   existing: ListingWithCount | null,
   build: (fields: Read) => Promise<Result<ListingInput, Refusal>>,
@@ -51,7 +47,7 @@ const withParsedJoinIds = <Read extends ApiFields>(
     LISTING_FIELDS,
     body,
     existing,
-    closedFieldsFor(LISTING_WRITE_KEYS, session?.adminLevel),
+    closedFieldsFor(LISTING_WRITE_KEYS, currentAdminSurface().adminLevel),
   );
   if (!fields.ok) return Promise.resolve(fields);
   const joinIds = parseApiBody(ListingJoinIdsSchema, body);
@@ -77,9 +73,8 @@ type CreateRead = ApiFields & { maxAttendees: number; name: string };
 export const bodyToCreateInput = (
   body: Record<string, unknown>,
   _existing: null = null,
-  session?: AdminSession,
 ): ListingWriteResult =>
-  withParsedJoinIds<CreateRead>(session, body, null, async (fields) => {
+  withParsedJoinIds<CreateRead>(body, null, async (fields) => {
     const { slug, slugIndex } = await generateUniqueListingSlug();
     return okResult({
       ...fields,
@@ -101,34 +96,28 @@ type StoredRead = ApiFields & {
 export const bodyToUpdateInput = async (
   body: Record<string, unknown> & Pick<UpdateListingBody, "slug">,
   resolved: ListingWithCount,
-  session?: AdminSession,
 ): ListingWriteResult => {
   const stored = await getStoredListingWithCount(resolved.id);
   const existing = stored === null ? resolved : stored;
 
-  return withParsedJoinIds<StoredRead>(
-    session,
-    body,
-    existing,
-    async (fields) => {
-      const { slug = existing.slug } = body;
-      const input: ListingInput = {
-        ...fields,
-        slug,
-        slugIndex: await hmacHash(slug),
-        // The validators judge the membership as it will stand after the write:
-        // the submitted set, or the stored set when the body omits group_ids.
-        wouldBeGroupIds:
-          fields.groupIds ?? (await listingGroups.getIds(existing.id)),
-      };
-      return okResult({
-        ...input,
-        // The field read keeps the stored date when the body has none, and reads
-        // a null date as empty. A daily listing's date must survive an
-        // empty-date update, so the owner can switch the type back to standard
-        // and get it back. The type itself can flip in this same update.
-        date: keepDailyListingDate(fields.date, existing, input.listingType),
-      });
-    },
-  );
+  return withParsedJoinIds<StoredRead>(body, existing, async (fields) => {
+    const { slug = existing.slug } = body;
+    const input: ListingInput = {
+      ...fields,
+      slug,
+      slugIndex: await hmacHash(slug),
+      // The validators judge the membership as it will stand after the write:
+      // the submitted set, or the stored set when the body omits group_ids.
+      wouldBeGroupIds:
+        fields.groupIds ?? (await listingGroups.getIds(existing.id)),
+    };
+    return okResult({
+      ...input,
+      // The field read keeps the stored date when the body has none, and reads
+      // a null date as empty. A daily listing's date must survive an
+      // empty-date update, so the owner can switch the type back to standard
+      // and get it back. The type itself can flip in this same update.
+      date: keepDailyListingDate(fields.date, existing, input.listingType),
+    });
+  });
 };

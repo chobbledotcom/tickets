@@ -9,22 +9,17 @@ import {
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { allIdsQuery } from "#db/record-table.ts";
 import type { TableHandle, TableWithId } from "#db/select/tables.ts";
-import { type AuthPolicy, type AuthSession, withAuth } from "#features/auth.ts";
-import { jsonResponse } from "#features/response.ts";
-import type { RouteHandlerFn } from "#features/router.ts";
+import { type AuthPolicy, withAuth } from "#features/auth/index.ts";
+import { jsonResponse } from "#features/http/response.ts";
+import type { RouteHandlerFn } from "#features/http/router.ts";
 import { requireValue } from "#shared/required-value.ts";
-import type { AdminSession } from "#types";
 import type { HydratedRows, RecordHydration } from "./crud-api-types.ts";
-import type { GetAllCommand } from "./record.ts";
 import { apiFailureResponse } from "./record-failure.ts";
 
 type ReadSetup<Row extends { id: number }, Extra> = {
-  readonly allPart?: (() => PagePart<Row[]>) | undefined;
-  readonly getAll?: GetAllCommand<Row> | undefined;
+  readonly allPart: () => PagePart<Row[]>;
   readonly hydrate?: RecordHydration<Row, Extra> | undefined;
-  readonly listExtras?:
-    | ((session: AdminSession) => Record<string, unknown>)
-    | undefined;
+  readonly listExtras?: (() => Record<string, unknown>) | undefined;
   readonly name: string;
   readonly onePart?: ((id: number) => PagePart<Row | null>) | undefined;
   readonly paramName: string;
@@ -32,7 +27,6 @@ type ReadSetup<Row extends { id: number }, Extra> = {
   readonly responseKey: string;
   readonly responseRow: (
     row: Row,
-    session: AdminSession,
     extraById?: HydratedRows,
   ) => Record<string, unknown>;
   readonly singular: string;
@@ -49,27 +43,20 @@ export const createRecordReadHandlers = <Row extends { id: number }, Extra>(
 
   const listJson = (
     rows: readonly Row[],
-    session: AdminSession,
     extras: Record<string, unknown>,
     extraById?: HydratedRows,
   ) =>
     jsonResponse({
-      [setup.name]: rows.map((row) => responseRow(row, session, extraById)),
+      [setup.name]: rows.map((row) => responseRow(row, extraById)),
       ...extras,
     });
 
-  const readAllRows = (session: AuthSession) =>
-    setup.allPart
-      ? readPart(setup.allPart())
-      : requireValue(setup.getAll, `${singular} lacks getAll`)({ session });
-
   const handleList: RouteHandlerFn = (request) =>
-    withAuth(request, setup.readPolicy, async (session) => {
-      const extras = setup.listExtras ? setup.listExtras(session) : {};
+    withAuth(request, setup.readPolicy, async () => {
+      const extras = setup.listExtras ? setup.listExtras() : {};
       if (!hydrate) {
-        return listJson(await readAllRows(session), session, extras);
+        return listJson(await readPart(setup.allPart()), extras);
       }
-      const allPart = requireValue(setup.allPart, `${singular} lacks allPart`);
       const extraPart = hydrate.listPart
         ? hydrate.listPart()
         : hydrate.part(
@@ -77,14 +64,14 @@ export const createRecordReadHandlers = <Row extends { id: number }, Extra>(
           );
       const { extra, rows } = await readPage({
         extra: extraPart,
-        rows: allPart(),
+        rows: setup.allPart(),
       });
-      return listJson(rows, session, extras, hydrate.extras(rows, extra));
+      return listJson(rows, extras, hydrate.extras(rows, extra));
     });
 
   const handleHydratedGet: RouteHandlerFn | undefined = hydrate
     ? (request, params) =>
-        withAuth(request, setup.readPolicy, async (session: AuthSession) => {
+        withAuth(request, setup.readPolicy, async () => {
           const id = params[setup.paramName] as number;
           const onePart = requireValue(
             setup.onePart,
@@ -98,7 +85,7 @@ export const createRecordReadHandlers = <Row extends { id: number }, Extra>(
           }
           const extraById = hydrate.extras([loaded.primary], loaded.extra);
           return jsonResponse({
-            [responseKey]: responseRow(loaded.primary, session, extraById),
+            [responseKey]: responseRow(loaded.primary, extraById),
           });
         })
     : undefined;
@@ -107,15 +94,11 @@ export const createRecordReadHandlers = <Row extends { id: number }, Extra>(
   const respondWithRow = async (
     row: Row,
     status: number,
-    session: AdminSession,
   ): Promise<Response> => {
     const extraById = hydrate
       ? await runWithPrimaryReads(() => hydrateOne(row, hydrate))
       : undefined;
-    return jsonResponse(
-      { [responseKey]: responseRow(row, session, extraById) },
-      status,
-    );
+    return jsonResponse({ [responseKey]: responseRow(row, extraById) }, status);
   };
 
   return { handleHydratedGet, handleList, respondWithRow };

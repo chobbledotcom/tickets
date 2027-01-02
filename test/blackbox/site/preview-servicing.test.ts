@@ -7,9 +7,9 @@ import {
   adminApiGet,
   adminApiList,
   adminApiWrite,
-} from "#shared/admin-api-client.ts";
+} from "#shared/admin-api/client.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import { serviceExamples } from "#shared/admin-api-example/service-fixtures.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { addListing, openShop } from "#test/blackbox/seed.ts";
 import {

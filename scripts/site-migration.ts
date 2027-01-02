@@ -8,7 +8,7 @@ import {
   migrationInterruption,
   tursoMigrationDeps,
 } from "#scripts/turso-migration-entry.ts";
-import { bunnyHostingProvider } from "#shared/bunny-cdn.ts";
+import { bunnyHostingProvider } from "#shared/bunny/cdn.ts";
 import { requireSuccess } from "#shared/result.ts";
 
 const signal = migrationInterruption();

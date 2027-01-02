@@ -6,6 +6,7 @@
  * This module wires them to the new/edit/duplicate pages.
  */
 
+import { readPage, whenPart } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { anyHiddenPackageGroup, groups } from "#db/groups.ts";
 import { getImagesByIds } from "#db/images.ts";
@@ -19,26 +20,27 @@ import {
   getStoredListingWithCount,
   requireListingWithCount,
 } from "#db/listings/records.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { withEntityFromParam } from "#features/admin/entity-handlers.ts";
 import { makeMoneyAdjustHandler } from "#features/admin/money-adjust.ts";
 import {
-  type AuthSession,
   CONTENT_MULTIPART,
   contentMultipartRoute,
   withAuth,
-} from "#features/auth.ts";
-import { getAdminCategories } from "#features/categories/db.ts";
-import { entityPageById } from "#features/entity.ts";
+} from "#features/auth/index.ts";
+import { adminCategoriesPart } from "#features/categories/db.ts";
 import { listingGuideVideoUrl } from "#features/guide/listing-video.ts";
 import { currentGuideVideos } from "#features/guide/videos.ts";
-import { htmlResponse, notFoundResponse } from "#features/response.ts";
-import { pageGuardAt } from "#features/route-gates.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
+import { entityPageById } from "#features/http/entity.ts";
+import { htmlResponse, notFoundResponse } from "#features/http/response.ts";
+import { pageGuardAt } from "#features/http/route-gates.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
 import { unique } from "#fp";
 import { t } from "#i18n";
-import { adminLandingPath, entityReturnPath } from "#shared/admin-pages.ts";
-import { toMinorUnits } from "#shared/currency.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import { adminLandingPath, entityReturnPath } from "#shared/admin/pages.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
+import { toMinorUnits } from "#shared/currency/index.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { type ChosenImage, imageChoicesOf } from "#shared/images/picker.ts";
 import {
   dimensionsOf,
@@ -46,12 +48,8 @@ import {
   LISTING_TEMPLATES,
   type ListingTemplate,
   submissionRequiresDate,
-} from "#shared/listing-templates.ts";
-import {
-  type AdminSession,
-  isListingType,
-  type ListingWithCount,
-} from "#types";
+} from "#shared/listings/templates.ts";
+import { isListingType, type ListingWithCount } from "#types";
 import {
   handleListingEditSuccess,
   parseAggregatesForRole,
@@ -86,14 +84,14 @@ import { processUploadsAndRedirect } from "./uploads.ts";
 export const handleNewListingGet: TypedRouteHandler<
   "GET /admin/listing/new"
 > = (request) =>
-  pageGuardAt("/admin/listing/new")(request, async (session) => {
+  pageGuardAt("/admin/listing/new")(request, async () => {
     const templateParam = new URL(request.url).searchParams.get("template");
     if (!templateParam) {
-      return htmlResponse(adminListingPickerPage(session));
+      return htmlResponse(adminListingPickerPage());
     }
-    const gate = chosenTemplateOrPicker(templateParam, session);
+    const gate = chosenTemplateOrPicker(templateParam);
     if ("picker" in gate) return gate.picker;
-    return renderNewListingPage(session, {
+    return renderNewListingPage({
       templateId: gate.template?.id ?? "custom",
     });
   });
@@ -104,12 +102,11 @@ export const handleNewListingGet: TypedRouteHandler<
  * on, or a crafted POST) share this guard. */
 const chosenTemplateOrPicker = (
   templateId: string | null,
-  session: AdminSession,
 ): { template: ListingTemplate | null } | { picker: Response } => {
   const template =
     LISTING_TEMPLATES.find((candidate) => candidate.id === templateId) ?? null;
   return template && unmetRequirementOrNull(template) !== null
-    ? { picker: htmlResponse(adminListingPickerPage(session)) }
+    ? { picker: htmlResponse(adminListingPickerPage()) }
     : { template };
 };
 
@@ -117,20 +114,23 @@ const chosenTemplateOrPicker = (
  *  GET and the rejected-create re-render, which both fetch the group list then
  *  hand it to {@link adminListingNewPage}. */
 const renderNewListingPage = async (
-  session: AdminSession,
-  opts: NonNullable<Parameters<typeof adminListingNewPage>[2]>,
+  opts: NonNullable<Parameters<typeof adminListingNewPage>[1]>,
   status?: number,
 ): Promise<Response> => {
-  const [allGroups, allCategories] = await Promise.all([
-    groups.getAll(),
-    getAdminCategories(),
-  ]);
+  const { allCategories, allGroups } = await readPage({
+    allCategories: whenPart(
+      settingsRead.features.categories,
+      adminCategoriesPart,
+      [],
+    ),
+    allGroups: groups.allPart(),
+  });
   const guideVideoUrl = listingGuideVideoUrl(
     currentGuideVideos(),
     opts.templateId,
   );
   return htmlResponse(
-    adminListingNewPage(allGroups, session, {
+    adminListingNewPage(allGroups, {
       ...opts,
       categories: allCategories,
       ...(guideVideoUrl === null ? {} : { guideVideoUrl }),
@@ -213,13 +213,11 @@ const formImages = async (
 };
 
 const renderCreateListingError = async (
-  session: AdminSession,
   form: FormParams,
   error: string,
   templateId: string | null,
 ): Promise<Response> => {
   return renderNewListingPage(
-    session,
     {
       customiseOpen: form.getFlag("customise"),
       error,
@@ -236,12 +234,12 @@ const renderCreateListingError = async (
 };
 
 export const handleCreateListing: TypedRouteHandler<"POST /admin/listing"> =
-  contentMultipartRoute(async (session, formData) => {
+  contentMultipartRoute(async (formData) => {
     const form = parseListingForm(formData);
 
     // Mirror the GET gate: reject a template whose feature is off.
     const chosenTemplateId = form.getString("templateId") || null;
-    const gate = chosenTemplateOrPicker(chosenTemplateId, session);
+    const gate = chosenTemplateOrPicker(chosenTemplateId);
     if ("picker" in gate) return gate.picker;
 
     // Template-specific date validation: reject a blank date when the operator
@@ -252,7 +250,6 @@ export const handleCreateListing: TypedRouteHandler<"POST /admin/listing"> =
       !form.getString("dateDate")
     ) {
       return renderCreateListingError(
-        session,
         form,
         t("listings_table.date_required_for_one_off"),
         chosenTemplateId,
@@ -267,7 +264,6 @@ export const handleCreateListing: TypedRouteHandler<"POST /admin/listing"> =
     const submittedImageIds = form.getNumberArray("imageIds");
     if (submittedImageIds.length > 0 && !collectsImages) {
       return renderCreateListingError(
-        session,
         form,
         t("fields.validation.unshown_field"),
         chosenTemplateId,
@@ -279,7 +275,6 @@ export const handleCreateListing: TypedRouteHandler<"POST /admin/listing"> =
       (await getImagesByIds(imageIds)).length !== unique(imageIds).length
     ) {
       return renderCreateListingError(
-        session,
         form,
         t("listings_table.image_unavailable"),
         chosenTemplateId,
@@ -288,12 +283,11 @@ export const handleCreateListing: TypedRouteHandler<"POST /admin/listing"> =
 
     const result = await createListingFromForm(
       form,
-      listingFormView(session.adminLevel, chosenTemplateId),
+      listingFormView(chosenTemplateId),
       imageIds,
     );
     if (!result.ok) {
       return renderCreateListingError(
-        session,
         form,
         result.error,
         resolveErrorTemplateId(form),
@@ -306,10 +300,11 @@ export const handleCreateListing: TypedRouteHandler<"POST /admin/listing"> =
     // Staff land on the dashboard, which renders flashes. An editor cannot
     // open the dashboard, so they go to the new listing's own page, which
     // renders Flash too. The success message and any upload caveats show.
+    const adminLevel = currentAdminSurface().adminLevel;
     const createdRedirect =
-      session.adminLevel === "editor"
+      adminLevel === "editor"
         ? entityReturnPath("/admin/listings", result.row.id)
-        : adminLandingPath(session.adminLevel);
+        : adminLandingPath(adminLevel);
     return processUploadsAndRedirect(
       formData,
       result.row.id,
@@ -321,37 +316,33 @@ export const handleCreateListing: TypedRouteHandler<"POST /admin/listing"> =
   });
 
 export const handleAdminListingDuplicateGet: TypedRouteHandler<"GET /admin/listing/:id/duplicate"> =
-  entityPageById(
-    "/admin/listing/:id/duplicate",
-    getListingAndGroups,
-    (ctx, session) =>
-      htmlResponse(
-        adminDuplicateListingPage(
-          ctx.listing,
-          ctx.groups,
-          session,
-          ctx.selectedGroupIds,
-          ctx.selectedCategoryIds,
-          ctx.categories,
-        ),
+  entityPageById("/admin/listing/:id/duplicate", getListingAndGroups, (ctx) =>
+    htmlResponse(
+      adminDuplicateListingPage(
+        ctx.listing,
+        ctx.groups,
+        ctx.selectedGroupIds,
+        ctx.selectedCategoryIds,
+        ctx.categories,
       ),
+    ),
   );
 
 export const handleAdminListingEditPost: TypedRouteHandler<
   "POST /admin/listing/:id/edit"
 > = (request, { id }) =>
-  withAuth(request, CONTENT_MULTIPART, (session, formData) =>
+  withAuth(request, CONTENT_MULTIPART, (formData) =>
     withEntityFromParam(id, getStoredListingWithCount, async (existing) => {
       // `existing` holds the listing's *stored* values (defaults not
       // overlaid), so a save preserves the listing's own columns.
       const form = parseListingForm(formData);
       // The group checkboxes the operator submitted, so a rejected edit
       // re-renders their selection rather than the saved membership.
-      const aggregates = parseAggregatesForRole(session, form);
+      const aggregates = parseAggregatesForRole(form);
       if (!aggregates.ok) {
-        return renderListingEditError(id, session, form, aggregates.error);
+        return renderListingEditError(id, form, aggregates.error);
       }
-      return saveListingEdit(existing, id, session, form, aggregates, formData);
+      return saveListingEdit(existing, id, form, aggregates, formData);
     }),
   );
 
@@ -360,7 +351,6 @@ export const handleAdminListingEditPost: TypedRouteHandler<
 const saveListingEdit = async (
   existing: ListingWithCount,
   id: number,
-  session: AuthSession,
   form: ReturnType<typeof parseListingForm>,
   aggregates: { input: ListingAggregateValues | null; ok: true },
   formData: FormData,
@@ -369,15 +359,14 @@ const saveListingEdit = async (
   // cannot save. The POST serves the assign page (nothing written), or
   // carries the organiser's confirmed move into the save below.
   const template = inferTemplate(existing);
-  const view = listingFormView(session.adminLevel, template?.id ?? "custom");
+  const view = listingFormView(template?.id ?? "custom");
   const step = await planListingTypeSwitch(existing, form, view);
   if (step.kind === "invalid") {
-    return renderListingEditError(id, session, form, step.error);
+    return renderListingEditError(id, form, step.error);
   }
   if (step.kind === "page") {
     return renderListingSwitchAssignPage(
       existing,
-      session,
       form,
       step.page,
       step.error,
@@ -410,13 +399,12 @@ const saveListingEdit = async (
   return confirmed
     ? renderListingSwitchAssignPage(
         existing,
-        session,
         form,
         confirmed.page,
         verdict.message,
         400,
       )
-    : renderListingEditError(id, session, form, verdict.message);
+    : renderListingEditError(id, form, verdict.message);
 };
 
 /**

@@ -2,7 +2,7 @@ import { ADMIN_API_MESSAGE_GROUPS } from "#locales/groups.ts";
 import { GUIDE_MESSAGE_GROUPS } from "#locales/manifest.ts";
 import type { MessageGroup } from "#locales/message-groups.generated.ts";
 import type { AdminAreaId } from "#shared/admin-surface/ids.ts";
-import { bindFirst } from "#shared/fp-bind.ts";
+import { bindFirst } from "#shared/fp/bind.ts";
 import { requireValue } from "#shared/required-value.ts";
 
 type HandlerMap = Record<string, (...args: never[]) => unknown>;
@@ -285,7 +285,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
   ),
   privacy: area(
     () => import("#features/privacy/admin-routes.ts"),
-    ["attendees", "privacy"],
+    ["attendees", "privacy", "validation"],
   ),
   questions: area(
     () => import("#features/questions/admin-routes.ts"),

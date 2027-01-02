@@ -5,7 +5,7 @@
  * split at top-level commas this one way, so the two cannot drift apart.
  */
 
-import { collectItems, stateCell } from "#shared/fp-cells.ts";
+import { collectItems, stateCell } from "#shared/fp/cells.ts";
 
 /** What one split found. */
 export interface TopLevelCommas {

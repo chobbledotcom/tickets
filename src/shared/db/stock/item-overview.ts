@@ -17,7 +17,7 @@ import {
   kitAvailability,
   kitRollupFor,
 } from "#shared/stock/kit-rollup.ts";
-import { todayDateInTz } from "#shared/timezone.ts";
+import { todayDateInTz } from "#shared/timezone/index.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 import {
   itemKitReads,

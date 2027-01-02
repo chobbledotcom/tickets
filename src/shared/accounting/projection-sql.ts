@@ -30,7 +30,7 @@ import { from } from "#db/select/query.ts";
 import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
-import { bindFirst } from "#shared/fp-bind.ts";
+import { bindFirst } from "#shared/fp/bind.ts";
 import { ATTENDEE, MODIFIER, REVENUE, WORLD } from "./accounts.ts";
 import { KIND } from "./kinds.ts";
 import { MANUAL_ATTENDEE_CHARGE } from "./manual-entries.ts";

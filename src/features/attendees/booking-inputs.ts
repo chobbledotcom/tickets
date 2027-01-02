@@ -4,7 +4,7 @@
  *  surface writes only its own refusal message around it. */
 
 import * as v from "valibot";
-import type { CreateAdjustment } from "#shared/checkout-complete.ts";
+import type { CreateAdjustment } from "#shared/checkout/complete.ts";
 import { integerAtLeast, numberWhere } from "#shared/validation/number.ts";
 
 /** The per-purchase cap a booking line's quantity must respect: one line never
@@ -63,6 +63,7 @@ const ADJUSTMENT_OBJECT = v.object(
     ),
     description: v.pipe(
       v.string("{at}.description must be text"),
+      v.trim(),
       v.minLength(1, "{at}.description must be text"),
       v.maxLength(
         ADJUSTMENT_DESCRIPTION_LIMIT,

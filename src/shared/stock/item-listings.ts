@@ -2,7 +2,7 @@
 /** A listing can require units from a pool or a specific item. */
 
 import * as v from "valibot";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { okResult, type Result } from "#shared/result.ts";
 import { parseSignedInt } from "#shared/validation/number.ts";
 import type { KitItemSummary } from "./accessories.ts";
@@ -46,13 +46,13 @@ export const StockItemListingRowSchema = v.object({
 });
 
 /** The request to link a listing to an item or pool. */
-export const AttachItemListingBodySchema = v.object({
+export const AttachItemListingBodySchema = v.strictObject({
   listing_id: PositiveWholeNumber,
   quantity_required: AttachLinkQuantitySchema,
 });
 
 /** The body of a request that updates the required quantity of a listing link. */
-export const UpdateItemListingBodySchema = v.object({
+export const UpdateItemListingBodySchema = v.strictObject({
   quantity_required: StockLinkQuantitySchema,
 });
 

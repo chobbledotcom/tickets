@@ -90,24 +90,34 @@ type BookingField = {
   value: ValueForm;
 };
 
+const optionalContactString = (field: string) =>
+  v.nullish(v.string(`${field} must be text`));
+
 /** The keys both booking bodies take. The listing's contact setting decides
  *  which of the four contact keys it must carry, beside the name. A listing
  *  booked per date also needs `date`. */
 const PUBLIC_BOOKING_FIELDS = {
-  address: { read: AS_SENT, value: TEXT },
+  address: { read: optionalContactString("address"), value: TEXT },
   date: {
     read: unusableAsNull(v.pipe(v.string(), v.transform(parseDateString))),
     value: { form: "date" },
   },
-  email: { read: AS_SENT, value: TEXT },
-  name: { read: AS_SENT, required: true, value: TEXT },
-  phone: { read: AS_SENT, value: TEXT },
+  email: { read: optionalContactString("email"), value: TEXT },
+  name: {
+    read: optionalContactString("name"),
+    required: true,
+    value: TEXT,
+  },
+  phone: { read: optionalContactString("phone"), value: TEXT },
   quantity: {
     read: ApiQuantitySchema,
     required: true,
     value: { form: "whole_number", min: 1 },
   },
-  special_instructions: { read: AS_SENT, value: TEXT },
+  special_instructions: {
+    read: optionalContactString("special_instructions"),
+    value: TEXT,
+  },
 } as const satisfies Record<string, BookingField>;
 
 /** The `children` key of a booking kind whose entries carry these keys. */

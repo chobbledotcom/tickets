@@ -12,13 +12,13 @@ import type { CreateAttendeeResult } from "#db/attendee-types.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { getDb, withTransaction } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
-import { postBookingLegsTx } from "#shared/checkout-complete.ts";
+import { postBookingLegsTx } from "#shared/checkout/complete.ts";
 import {
   minorUnits,
   type Transfer,
   type TransferInput,
 } from "#shared/ledger/types.ts";
-import { createPaidListing } from "#test/features/admin/refunds-helpers.ts";
+import { createPaidListing } from "#test/features/refunds/helpers.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import {
   createDailyTestListing,

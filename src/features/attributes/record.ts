@@ -6,16 +6,16 @@
 import type { TxScope } from "#db/client.ts";
 import { tables } from "#db/select/tables.ts";
 import { t } from "#i18n";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
 import {
   type Attribute,
   type AttributeWithOptions,
+  allAttributesWithOptionsPart,
   attributesOrder,
   attributeWithOptionsPart,
   deleteAttribute,
-  getAllAttributesWithOptions,
   getAttributeWithOptionsOnPrimary,
   scopeLeavesLinksBehind,
 } from "./db.ts";
@@ -32,20 +32,20 @@ const scopeRefusal = async (
     ? t("attributes.scope_in_use")
     : null;
 
+/* jscpd:ignore-start -- static data, not code */
 export const attributeRecord = defineNamedRowRecord<
   RecordShapeOf<Attribute, AttributeInput, AttributeWithOptions>
 >()({
+  allPart: allAttributesWithOptionsPart,
   api: ADMIN_API_RESOURCES.attributes,
   checkTx: scopeRefusal,
+  loadAfterWrite: getAttributeWithOptionsOnPrimary,
   nameLabel: "attributes.name_label",
   onDelete: (id) => deleteAttribute(id),
   onePart: attributeWithOptionsPart,
   order: attributesOrder,
-  reads: {
-    all: getAllAttributesWithOptions,
-    onePrimary: getAttributeWithOptionsOnPrimary,
-  },
   saveLanding: "attribute",
   surface: "attributes",
   table: tables.attributes,
 });
+/* jscpd:ignore-end */

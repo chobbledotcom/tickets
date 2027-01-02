@@ -15,11 +15,11 @@ import {
   remainingFromSnapshot,
 } from "#db/attendees/capacity/snapshot.ts";
 import { loadParentAndChildLinks } from "#db/listing-parents.ts";
-import { isRegistrationClosed } from "#features/format.ts";
 import type { Holiday } from "#features/holidays/db.ts";
+import { isRegistrationClosed } from "#features/http/format.ts";
 import { requiredMapValue } from "#fp";
-import { minimumUnservable } from "#shared/capacity-fit.ts";
-import { getBookableStartDates } from "#shared/dates.ts";
+import { minimumUnservable } from "#shared/capacity/fit.ts";
+import { getBookableStartDates } from "#shared/dates/index.ts";
 import { clampDurationDays, type ListingWithCount } from "#types";
 import { childDateCapacityParts } from "./discovery/child-date-capacity.ts";
 import { dailyOfferedDayCounts } from "./discovery/child-offered.ts";

@@ -18,12 +18,12 @@ import {
   webhookRequest,
 } from "#test/integration/webhook-price-signature/helpers.ts";
 import { assertJson } from "#test-utils/assertions.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import { createStripeTestListing } from "#test-utils/db-helpers/listings.ts";
 import { singleItem } from "#test-utils/factories.ts";
 import { getProcessedPayment } from "#test-utils/processed-payments.ts";
+import { withTestSession } from "#test-utils/session.ts";
 import { stubRetrieveCheckoutSession } from "#test-utils/webhooks/stripe.ts";
 
 describeWithEnv("paid webhook create boundary", { db: true }, () => {
@@ -86,9 +86,8 @@ describeWithEnv("paid webhook create boundary", { db: true }, () => {
         const attendees = await getAttendeesRaw(listing.id);
         expect(attendees).toHaveLength(1);
         const attendee = attendees[0]!;
-        const [decrypted] = await decryptAttendees(
-          [attendee],
-          await getTestPrivateKey(),
+        const [decrypted] = await withTestSession(() =>
+          decryptAttendees([attendee]),
         );
         expect(decrypted!.id).toBe(committed.attendeeId);
         expect(decrypted!.ticket_token).toBe(committed.ticketToken);

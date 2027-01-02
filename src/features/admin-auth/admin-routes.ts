@@ -15,14 +15,14 @@ import {
   verifyUserPassword,
 } from "#db/users.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import { withOptionalSession } from "#features/auth.ts";
-import { parseFormData } from "#features/csrf.ts";
+import { withOptionalSession } from "#features/auth/index.ts";
 import { loginResponse } from "#features/dashboard/admin-routes.ts";
-import { redirect } from "#features/response.ts";
-import { authPageAt, gatedPostAt } from "#features/route-gates.ts";
-import { parseCookies } from "#features/url.ts";
+import { parseFormData } from "#features/http/csrf.ts";
+import { redirect } from "#features/http/response.ts";
+import { authPageAt, gatedPostAt } from "#features/http/route-gates.ts";
+import { parseCookies } from "#features/http/url.ts";
 import { t } from "#i18n";
-import { adminLandingPath } from "#shared/admin-pages.ts";
+import { adminLandingPath } from "#shared/admin/pages.ts";
 import {
   buildSessionCookie,
   clearSessionCookie,
@@ -30,8 +30,9 @@ import {
 } from "#shared/cookies.ts";
 import { verifySignedCsrfToken } from "#shared/csrf.ts";
 import { nowMs } from "#shared/now.ts";
-import { getRequestClientIp } from "#shared/request-context.ts";
-import { fail, ok } from "#shared/response.ts";
+import { getRequestClientIp } from "#shared/request/context.ts";
+import { fail, ok } from "#shared/response/index.ts";
+import { requireRequestSession } from "#shared/session/context.ts";
 import { getSkipLoginDelay } from "#shared/test-overrides.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
 import { getLoginForm } from "#templates/fields/admin.ts";
@@ -189,8 +190,8 @@ const handleAdminLogin = async (
   return completeLogin(dataKey);
 };
 
-const handleAdminLogout = gatedPostAt("logout")(async (session) => {
-  await deleteSession(session.token);
+const handleAdminLogout = gatedPostAt("logout")(async () => {
+  await deleteSession(requireRequestSession().token);
   return ok("/admin", t("success.logged_out"), {
     cookie: clearSessionCookie(),
   });
@@ -203,9 +204,7 @@ const handleLoginGet = (request: Request): Promise<Response> =>
       : loginResponse(request),
   );
 
-const handleLogoutGet = authPageAt("logout")((session) =>
-  adminLogoutPage(session),
-);
+const handleLogoutGet = authPageAt("logout")(() => adminLogoutPage());
 
 export const adminHandlers = defineAdminRoutes({
   "GET /admin/login": handleLoginGet,

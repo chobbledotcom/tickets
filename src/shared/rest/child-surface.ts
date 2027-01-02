@@ -9,15 +9,15 @@ import {
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { verifyIdentifierOrJsonError } from "#features/admin/confirmation.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
-import { type AuthSession, withAuth } from "#features/auth.ts";
-import { jsonResponse } from "#features/response.ts";
-import type { RouteHandlerFn, RouteParams } from "#features/router.ts";
+import { withAuth } from "#features/auth/index.ts";
+import { jsonResponse } from "#features/http/response.ts";
+import type { RouteHandlerFn, RouteParams } from "#features/http/router.ts";
 import { t } from "#i18n";
 import {
   type AdminApiChild,
   type AdminApiResource,
   adminApiIdParam,
-} from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api/resources.ts";
 import { tooLongErrorOrNull } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { type Refusal, refusalText } from "#shared/param-faults.ts";
@@ -30,11 +30,11 @@ import type {
 } from "./crud-api-types.ts";
 import {
   answerParsed,
-  type EntityHandler,
   parseApiBody,
+  type RowBodyHandler,
   withApiEntity,
 } from "./crud-parsers.ts";
-import type { LoadAfterWriteCommand, RecordSurface } from "./record.ts";
+import type { LoadCommand, RecordSurface } from "./record.ts";
 import { recordJsonPolicy } from "./record-api.ts";
 
 /** One declared child surface whose create and update bodies have schemas. */
@@ -52,7 +52,7 @@ type RecordWithChildren<
   readonly api: AdminApiResource & {
     readonly children: Record<Key, ChildSpec>;
   };
-  readonly loadAfterWrite: LoadAfterWriteCommand<Parent>;
+  readonly loadAfterWrite: LoadCommand<Parent>;
 };
 
 /** Build a child surface's JSON API handlers (create, update, delete) from its
@@ -72,8 +72,9 @@ const childDoor = (
 export const recordChild = <
   ChildKey extends string,
   ChildSpec extends SchemaChild,
-  Parent extends { id: number },
+  Parent extends AddParent,
   Child,
+  AddParent extends { id: number } = Parent,
 >(
   record: RecordWithChildren<Parent, ChildKey, ChildSpec>,
   childKey: ChildKey,
@@ -82,21 +83,20 @@ export const recordChild = <
     confirmLabel: string;
     confirmText: (child: Child) => string;
     create: (
-      parent: Parent,
+      parent: AddParent,
       body: v.InferOutput<ChildSpec["createBodySchema"]>,
-      session: AuthSession,
       respond: ParentRowResponder,
     ) => Promise<Response>;
     loadChild: (
       parent: Parent,
       childId: number,
     ) => Child | null | undefined | Promise<Child | null | undefined>;
+    loadForAdd?: LoadCommand<AddParent>;
     remove: (parent: Parent, child: Child) => Promise<unknown>;
     update: (
       parent: Parent,
       child: Child,
       body: v.InferOutput<ChildSpec["updateBodySchema"]>,
-      session: AuthSession,
       respond: ParentRowResponder,
     ) => Promise<Response>;
   },
@@ -104,15 +104,17 @@ export const recordChild = <
   const { parentParam, policy } = childDoor(record);
   const childSpec = record.api.children[childKey];
   const childParam = childSpec.idParam;
+  const { loadForAdd = record.loadAfterWrite } = config;
 
-  const withParent = (
+  const withParent = <Row>(
     request: Request,
     params: RouteParams,
-    run: EntityHandler<Parent>,
+    load: LoadCommand<Row>,
+    run: RowBodyHandler<Row>,
   ) =>
     withApiEntity(
       request,
-      record.loadAfterWrite,
+      load,
       params[parentParam] as number,
       record.api.label,
       run,
@@ -123,29 +125,34 @@ export const recordChild = <
     (
       run: (
         parent: Parent,
-        ...args: Parameters<EntityHandler<Child>>
+        ...args: Parameters<RowBodyHandler<Child>>
       ) => Promise<Response>,
     ): RouteHandlerFn =>
     (request, params) =>
-      withParent(request, params, async (parent, session, body) => {
-        const child = await config.loadChild(
-          parent,
-          params[childParam] as number,
-        );
-        return child
-          ? run(parent, child, session, body)
-          : childNotFound(config.childLabel);
-      });
+      withParent(
+        request,
+        params,
+        record.loadAfterWrite,
+        async (parent, body) => {
+          const child = await config.loadChild(
+            parent,
+            params[childParam] as number,
+          );
+          return child
+            ? run(parent, child, body)
+            : childNotFound(config.childLabel);
+        },
+      );
 
   return (respond) => ({
     create: (request, params) =>
-      withParent(request, params, (parent, session, rawBody) =>
+      withParent(request, params, loadForAdd, (parent, rawBody) =>
         answerParsed(
           parseApiBody(childSpec.createBodySchema, rawBody),
-          (body) => config.create(parent, body, session, respond),
+          (body) => config.create(parent, body, respond),
         ),
       ),
-    delete: withChild(async (parent, child, _session, body) => {
+    delete: withChild(async (parent, child, body) => {
       const error = verifyIdentifierOrJsonError(
         config.confirmText(child),
         body.confirm_identifier,
@@ -157,9 +164,9 @@ export const recordChild = <
       }
       return jsonResponse({ status: "ok" });
     }),
-    update: withChild((parent, child, session, rawBody) =>
+    update: withChild((parent, child, rawBody) =>
       answerParsed(parseApiBody(childSpec.updateBodySchema, rawBody), (body) =>
-        config.update(parent, child, body, session, respond),
+        config.update(parent, child, body, respond),
       ),
     ),
   });
@@ -216,23 +223,24 @@ type TextOptionChild = AdminApiChild & {
 export const recordTextChild = <
   ChildKey extends string,
   Child extends { id: number; text: string },
-  Parent extends { id: number } & Record<ChildKey, readonly Child[]>,
+  ParentFacts extends { id: number },
+  Parent extends ParentFacts & Record<ChildKey, readonly Child[]>,
 >(
   record: RecordWithChildren<Parent, ChildKey, TextOptionChild>,
   childKey: ChildKey,
   config: {
     childLabel: string;
-    refuseAdd?: (parent: Parent) => Response | null;
+    loadForAdd: LoadCommand<ParentFacts>;
+    refuseAdd?: (parent: ParentFacts) => Response | null;
     textLabelKey: string;
-    writes: TextChildMutations<Parent, Child>;
+    writes: TextChildMutations<ParentFacts, Child>;
   },
 ): ((respond: ParentRowResponder) => CrudChildHandlers) => {
   const { add, remove, rename } = config.writes;
   const saveText = async (
-    parent: Parent,
+    parent: ParentFacts,
     child: Child | null,
     text: string,
-    session: AuthSession,
     respond: ParentRowResponder,
   ): Promise<Response> => {
     const error = tooLongErrorOrNull([
@@ -243,10 +251,10 @@ export const recordTextChild = <
       const refusal = config.refuseAdd?.(parent);
       if (refusal) return refusal;
       await add(parent, text);
-      return respond(parent.id, session, 201);
+      return respond(parent.id, 201);
     }
     return (await rename(parent, child, text))
-      ? respond(parent.id, session)
+      ? respond(parent.id)
       : childNotFound(config.childLabel);
   };
   return recordChild(record, childKey, {
@@ -255,12 +263,13 @@ export const recordTextChild = <
       return t(config.textLabelKey);
     },
     confirmText: (child) => child.text,
-    create: (parent, { text }, session, respond) =>
-      saveText(parent, null, text, session, respond),
+    create: (parent, { text }, respond) =>
+      saveText(parent, null, text, respond),
     loadChild: (parent, childId) =>
       parent[childKey].find((row) => row.id === childId),
+    loadForAdd: config.loadForAdd,
     remove,
-    update: (parent, child, { text }, session, respond) =>
-      saveText(parent, child, text, session, respond),
+    update: (parent, child, { text }, respond) =>
+      saveText(parent, child, text, respond),
   });
 };

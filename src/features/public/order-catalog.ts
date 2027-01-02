@@ -21,7 +21,7 @@ import type { CapacitySnapshot } from "#db/attendees/capacity/snapshot.ts";
 import { packageMemberMaps } from "#db/groups/statements.ts";
 import type { Holiday } from "#features/holidays/db.ts";
 import { requiredMapValue } from "#fp";
-import { mapDefinedBy } from "#shared/fp-records.ts";
+import { mapDefinedBy } from "#shared/fp/records.ts";
 import {
   listingOption,
   type OrderOption,

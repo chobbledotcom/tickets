@@ -7,13 +7,13 @@ import {
   onUsersInvalidated,
 } from "#db/users.ts";
 import { iterateUntil, ttlCache } from "#fp";
-import { readAdminEmailEnv } from "#shared/admin-email.ts";
+import { readAdminEmailEnv } from "#shared/admin/email.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { makeCounter } from "#shared/counter.ts";
-import type { EmailConfig } from "#shared/email.ts";
-import { sendEmailOk } from "#shared/email-ok.ts";
+import type { EmailConfig } from "#shared/email/index.ts";
+import { sendEmailOk } from "#shared/email/ok.ts";
 import { MAX_ADMIN_EMAIL_LOCAL_PART } from "#shared/limits.ts";
-import { ErrorCode, logError } from "#shared/logger.ts";
+import { ErrorCode, logError } from "#shared/logger/index.ts";
 import { nowMs } from "#shared/now.ts";
 import { emailLocalPart, type ValidEmail } from "#shared/validation/email.ts";
 import { escapeHtmlApostrophes } from "#shared/xml.ts";

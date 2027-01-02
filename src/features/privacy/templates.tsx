@@ -15,10 +15,8 @@ import type { OrphanPaymentWorkPage } from "#db/orphan-attendees.ts";
 import type { ProviderRefundCasePage } from "#db/provider-refund-cases.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { adminPattern } from "#shared/admin-surface.ts";
-import { getFlashFormId } from "#shared/flash-context.ts";
-import type { FlashFields } from "#shared/flash-fields.ts";
-import { Flash } from "#shared/forms/flash.tsx";
+import { adminPattern } from "#shared/admin-surface/index.ts";
+import { getFlashFormId } from "#shared/flash/context.ts";
 import { savedFormValue } from "#shared/forms/saved-data.ts";
 import { dataPageRenderer } from "#templates/admin/admin-page-spec.tsx";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";
@@ -39,7 +37,7 @@ export type PrivacyPageData = {
   orphanRetention: string;
   /** Whether automatic orphan purging is enabled. */
   autoPurgeOrphans: boolean;
-} & FlashFields;
+};
 
 const OrphanControls = ({
   orphanRetention,
@@ -187,8 +185,6 @@ export const adminPrivacyPage = dataPageRenderer(
   "privacy.title",
   (data: PrivacyPageData) => (
     <>
-      {getFlashFormId() !== PRIVACY_ERASE_FORM_ID && <Flash {...data} />}
-
       <OrphansForm
         autoPurgeOrphans={data.autoPurgeOrphans}
         orphanRetention={data.orphanRetention}

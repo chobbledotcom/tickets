@@ -11,7 +11,7 @@ import {
   pageRegion,
   pageText,
   regionOutOf,
-} from "#test-utils/test-browser/parsing.ts";
+} from "./parsing.ts";
 
 describe("decodeEntities", () => {
   it("gives the character a reader sees for each entity", () => {

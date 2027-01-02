@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { toMinorUnits } from "#shared/currency.ts";
-import { buildQrBookPayload, signQrBookToken } from "#shared/qr-token.ts";
+import { toMinorUnits } from "#shared/currency/index.ts";
+import { buildQrBookPayload, signQrBookToken } from "#shared/qr/token.ts";
 import { submitTicketForm } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";

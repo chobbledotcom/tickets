@@ -17,8 +17,8 @@ import {
   questionListings,
 } from "#db/questions/queries.ts";
 import { sql } from "#db/sql.ts";
-import { adminApiChildCreate } from "#shared/admin-api-client.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { adminApiChildCreate } from "#shared/admin-api/client.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import { adminApiTestTransport } from "#test-utils/admin-api-transport.ts";
 import { assertJson } from "#test-utils/assertions.ts";
 import { withFailingOrderTrigger } from "#test-utils/db-helpers/failing-order.ts";

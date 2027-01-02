@@ -1,8 +1,12 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
+import {
+  type EmailMessage,
+  sendEmail,
+  sendTestEmail,
+} from "#shared/email/index.ts";
 import { EMAIL_PROVIDER_LABELS } from "#shared/email/providers.ts";
-import { type EmailMessage, sendEmail, sendTestEmail } from "#shared/email.ts";
 import {
   minimalEmailMessage,
   sendWithProvider,

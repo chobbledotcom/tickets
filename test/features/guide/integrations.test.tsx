@@ -8,11 +8,11 @@ import {
 } from "#features/guide/components.tsx";
 import { integrationsSections } from "#features/guide/integrations.tsx";
 import { t } from "#i18n";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import {
   API_BOOK_FREE_EXAMPLE_JSON,
   API_BOOK_PAID_EXAMPLE_JSON,
-} from "#shared/api-example.ts";
+} from "#shared/admin-api-example/public-listing.ts";
 import { ExampleCode } from "#templates/components/code-block.tsx";
 import { routeKeysOfLoaders } from "#test/shared/admin-api-example/helpers.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";

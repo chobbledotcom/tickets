@@ -1,7 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import { detectIframeMode } from "#shared/request-context.ts";
+import { detectIframeMode } from "#shared/request/context.ts";
 import {
   checkoutPopupPage,
   paymentCancelPage,

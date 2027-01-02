@@ -11,7 +11,7 @@
 
 import type { UnclaimedIndex } from "#db/blind-index-writes.ts";
 import type { TxScope } from "#db/client.ts";
-import { cachedReadPart, pageRows } from "#db/fill-together.ts";
+import { pageRows } from "#db/fill-together.ts";
 import { defineOrderedCollection } from "#db/ordered-collection.ts";
 import { records } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
@@ -42,13 +42,10 @@ const navRowsRead = orderedPages.pick(
 
 // Request-scoped cache over those columns: computed once per request, and
 // cleared on any write to site_pages.
-export const sitePages = requestCachedRows(
+export const { cache: sitePages, part: sitePagesNavPart } = requestCachedRows(
   tables.site_pages,
   () => navRowsRead,
 );
-
-/** The nav rows as a page part the nav can batch with its other reads. */
-export const sitePagesNavPart = () => cachedReadPart(navRowsRead, sitePages);
 
 export const publicPageSlugsPart = () =>
   pageRows(

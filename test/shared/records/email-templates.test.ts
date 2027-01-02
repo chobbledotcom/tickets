@@ -8,7 +8,7 @@ import {
   type EmailTemplateInput,
   emailTemplateRecord,
 } from "#features/bulk-email/template-record.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { writtenRow } from "#test-utils/record-commands.ts";
 import { describeRecord } from "#test-utils/record-labels.ts";
 import { withTestSession } from "#test-utils/session.ts";

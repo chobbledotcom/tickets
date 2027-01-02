@@ -1,9 +1,9 @@
+import { calendarDaysLabel } from "#booking/date-labels.ts";
+import { utcDay } from "#booking/days.ts";
 import type { StockItem } from "#db/stock/items.ts";
 import { t } from "#i18n";
-import { adminPath } from "#shared/admin-surface.ts";
-import { calendarDaysLabel } from "#shared/booking-date-labels.ts";
-import { utcDay } from "#shared/booking-days.ts";
-import { formatDateLabel } from "#shared/date-labels.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
+import { formatDateLabel } from "#shared/dates/labels.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import {
   savedFormValue,

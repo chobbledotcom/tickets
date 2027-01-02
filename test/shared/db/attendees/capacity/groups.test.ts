@@ -4,13 +4,15 @@ import {
   getDatelessGroupRemaining,
   getGroupRemainingByGroupId,
   getGroupRemainingByListingId,
-  getSharedGroupCapacities,
   groupPerDayForListingsPart,
+  primeDatelessGroupTotals,
   remainingByListingOverGroups,
+  sharedGroupCapacitiesRowsPart,
+  stockFromCapacityRows,
 } from "#db/attendees/capacity/groups.ts";
 import { listingGroups } from "#db/groups/table.ts";
-import { addDays } from "#shared/dates.ts";
-import { todayInTz } from "#shared/timezone.ts";
+import { addDays } from "#shared/dates/index.ts";
+import { todayInTz } from "#shared/timezone/index.ts";
 import { testDate } from "#test-utils/dates.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookUnits } from "#test-utils/db-helpers/attendees.ts";
@@ -20,6 +22,21 @@ import {
   createTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
+import { withRequestContext } from "#test-utils/request-context.ts";
+import { countDatabaseCalls } from "#test-utils/subrequest-budget.ts";
+
+const getSharedGroupCapacities = async (
+  listings: Parameters<typeof sharedGroupCapacitiesRowsPart>[0],
+  options?: Parameters<typeof sharedGroupCapacitiesRowsPart>[1],
+) => {
+  const membership = await listingGroups.getIdsByKeys(
+    listings.map((listing) => listing.id),
+  );
+  const rows = await readTestPart(
+    sharedGroupCapacitiesRowsPart(listings, options),
+  );
+  return stockFromCapacityRows(rows, listings, membership, options);
+};
 
 describeWithEnv(
   "db > attendees > getDatelessGroupRemaining",
@@ -273,6 +290,109 @@ describeWithEnv(
 
       expect(remaining.get(standard.id)).toBe(6);
       expect(remaining.has(daily.id)).toBe(false);
+    });
+  },
+);
+
+describeWithEnv(
+  "db > attendees > dateless group totals cache",
+  { db: true, triggers: true },
+  () => {
+    it("serves primed capped and uncapped groups without querying and invalidates on write", async () => {
+      const capped = await createTestGroup({
+        maxAttendees: 5,
+        name: "Cached cap",
+      });
+      const uncapped = await createTestGroup({ name: "Cached open" });
+      const dailyGroup = await createTestGroup({
+        maxAttendees: 4,
+        name: "Daily cap",
+      });
+      const childCap = await createTestGroup({
+        maxAttendees: 6,
+        name: "Child cap",
+      });
+      const extraCap = await createTestGroup({
+        maxAttendees: 3,
+        name: "Extra cap",
+      });
+      const standard = await createTestListing({
+        groupIds: [capped.id, uncapped.id],
+        maxAttendees: 5,
+      });
+      const daily = await createDailyTestListing({
+        groupId: dailyGroup.id,
+        maxAttendees: 4,
+      });
+      const membership = new Map([
+        [standard.id, [capped.id, uncapped.id]],
+        [daily.id, [dailyGroup.id]],
+      ]);
+
+      await withRequestContext(async () => {
+        primeDatelessGroupTotals(
+          [
+            { id: capped.id, maxAttendees: 5, total: 1 },
+            { id: childCap.id, maxAttendees: 6, total: 2 },
+          ],
+          [standard, daily],
+          membership,
+        );
+
+        const cachedCalls = await countDatabaseCalls(0, async () => {
+          const remaining = await getGroupRemainingByGroupId([
+            capped.id,
+            uncapped.id,
+            childCap.id,
+          ]);
+          expect(remaining).toEqual(
+            new Map([
+              [capped.id, 4],
+              [childCap.id, 4],
+            ]),
+          );
+          const part = sharedGroupCapacitiesRowsPart(
+            [standard],
+            undefined,
+            membership,
+          );
+          expect(part.reads).toEqual([]);
+          expect((await readTestPart(part)).totals).toEqual([
+            { id: capped.id, maxAttendees: 5, total: 1 },
+          ]);
+        });
+        expect(cachedCalls).toBe(0);
+
+        const uncachedPart = sharedGroupCapacitiesRowsPart(
+          [standard, daily],
+          { dailyChildren: [daily], includeDailyTotals: true },
+          membership,
+        );
+        expect(uncachedPart.reads).toHaveLength(1);
+        expect(
+          (await readTestPart(uncachedPart)).totals
+            .map((row) => row.id)
+            .toSorted((a, b) => a - b),
+        ).toEqual([capped.id, dailyGroup.id].toSorted((a, b) => a - b));
+
+        const partialCalls = await countDatabaseCalls(1, async () => {
+          const remaining = await getGroupRemainingByGroupId([
+            capped.id,
+            extraCap.id,
+          ]);
+          expect(remaining).toEqual(
+            new Map([
+              [capped.id, 4],
+              [extraCap.id, 3],
+            ]),
+          );
+        });
+        expect(partialCalls).toBe(1);
+
+        await bookUnits(standard.id, 2);
+        const refreshed = await getGroupRemainingByGroupId([capped.id]);
+        expect(refreshed.get(capped.id)).toBe(3);
+      });
     });
   },
 );

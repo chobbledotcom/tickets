@@ -14,14 +14,14 @@ import {
   CONTACT_INFO_FIELDS,
   type ContactInfoKey,
   contactInfoFrom,
-} from "#shared/contact-info.ts";
-import type { FormParams } from "#shared/form-data.ts";
+} from "#shared/contact/info.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import {
   parseListingFields,
   withRequiredEmail,
-} from "#shared/listing-fields.ts";
+} from "#shared/listings/fields.ts";
 import {
   errorResult,
   okResult,

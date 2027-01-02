@@ -18,12 +18,12 @@ import { noteTargets } from "#db/notes/target.ts";
 import { paymentReferenceIndex } from "#db/payment-reference-store.ts";
 import { loadRefundAuthorityByReference } from "#db/provider-refund-authority.ts";
 import { t } from "#i18n";
+import type { ValidatedPaymentSession } from "#payment/index.ts";
+import { PAYMENT_PROVIDERS } from "#payment/providers.ts";
 import type { RefundAuthorityStateName } from "#payment/refund-authority-state.ts";
 import { paidPaymentReferenceOf } from "#payment/validated-session.ts";
-import { formatCurrency } from "#shared/currency.ts";
-import { ErrorCode, logError } from "#shared/logger.ts";
-import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
-import type { ValidatedPaymentSession } from "#shared/payments.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
+import { ErrorCode, logError } from "#shared/logger/index.ts";
 import { requireSignedListingId } from "./metadata.ts";
 
 /** Why the order cannot be opened, in the words an admin reads. */

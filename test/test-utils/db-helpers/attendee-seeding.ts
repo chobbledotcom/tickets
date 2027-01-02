@@ -4,7 +4,7 @@
 
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
-import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
+import { createTestAttendeeDirect } from "./attendees.ts";
 
 /** Copy one booked attendee and its lines once for each new ticket index. */
 export const cloneTestBookings = async (

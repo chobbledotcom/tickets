@@ -2,11 +2,11 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { formToken, toggleFeature } from "#test/blackbox/settings.ts";
-import * as stockItems from "#test/blackbox/stock/items.ts";
-import * as stockLocations from "#test/blackbox/stock/locations.ts";
-import { POOLS_LIST, tentInPool } from "#test/blackbox/stock/pools.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestEditorSession, testCsrfToken } from "#test-utils/session.ts";
+import * as stockItems from "./items.ts";
+import * as stockLocations from "./locations.ts";
+import { POOLS_LIST, tentInPool } from "./pools.ts";
 
 describeWithEnv(
   "warehouse HTML pages when feature is off",

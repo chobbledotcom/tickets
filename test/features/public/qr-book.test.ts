@@ -18,13 +18,13 @@ import { describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
-import { addDays } from "#shared/dates.ts";
+import { addDays } from "#shared/dates/index.ts";
 import {
   buildQrBookPayload,
   QR_TOKEN_MAX_AGE_S,
   signQrBookToken,
-} from "#shared/qr-token.ts";
-import { todayInTz } from "#shared/timezone.ts";
+} from "#shared/qr/token.ts";
+import { todayInTz } from "#shared/timezone/index.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";

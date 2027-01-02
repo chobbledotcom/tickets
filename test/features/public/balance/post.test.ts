@@ -3,10 +3,10 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { records } from "#db/record-table.ts";
+import type { CheckoutIntent } from "#payment/index.ts";
 import { handleRequest } from "#routes";
 import { signBalanceToken } from "#shared/balance-link.ts";
-import type { CheckoutIntent } from "#shared/payments.ts";
-import { stripePaymentProvider } from "#shared/stripe-provider.ts";
+import { stripePaymentProvider } from "#shared/stripe/provider.ts";
 import {
   createReserved,
   insertBareAttendee,

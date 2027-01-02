@@ -15,22 +15,39 @@ import { upcomingServicingSection } from "#features/servicing/events-template.ts
 import { filter, joinStrings, map, pipe, unique } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { groupAttendeeRows } from "#shared/attendee-table-rows.ts";
+import {
+  currentAdminSurface,
+  currentSurfaceAllows,
+} from "#shared/admin-surface/context.ts";
+import type { AdminStaticDestinationId } from "#shared/admin-surface/ids.ts";
+import { adminPattern } from "#shared/admin-surface/index.ts";
+import { groupAttendeeRows } from "#shared/attendees/table-rows.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import {
   filterListingsByType,
   groupFilterOptions,
   type ListingFilter,
   listingCategory,
   typeFilterOptions,
-} from "#shared/listing-filter.ts";
-import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
-import { isReadOnly } from "#shared/read-only-mode.ts";
+} from "#shared/listings/filter.ts";
+import { ORDERED_LISTS } from "#shared/ordered-lists/lists.ts";
 import type { ListingColumnKey } from "#shared/tables/configurable.ts";
 import type { TableLayout } from "#shared/tables/layout.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { AttendeeTableBlock } from "#templates/admin/attendee-table-block.tsx";
+import {
+  ListingsTableBlock,
+  listingTable,
+  renderListingsTableSection,
+} from "#templates/admin/listing-table.tsx";
+import { ActionButton, type IconName } from "#templates/components/actions.tsx";
+import {
+  AttributeFilterBars,
+  FilterBar,
+} from "#templates/components/filter-bar.tsx";
+import { openSection } from "#templates/components/open-section.tsx";
+import type { DisplayAttendee, ListingWithCount } from "#types";
 import {
   attributeFilterHref,
   csvExportHref,
@@ -39,24 +56,12 @@ import {
   type ListingAttributeFilterView,
   type ListingLinkFilters,
   typeFilterHref,
-} from "#templates/admin/listing-attribute-filters.ts";
-import {
-  ListingsTableBlock,
-  listingTable,
-  renderListingsTableSection,
-} from "#templates/admin/listing-table.tsx";
-import { WelcomeBanner } from "#templates/admin/welcome-banner.tsx";
-import { ActionButton } from "#templates/components/actions.tsx";
-import {
-  AttributeFilterBars,
-  FilterBar,
-} from "#templates/components/filter-bar.tsx";
-import { openSection } from "#templates/components/open-section.tsx";
-import type { AdminSession, DisplayAttendee, ListingWithCount } from "#types";
+} from "./listing-attribute-filters.ts";
 import {
   emptyGroupFilterView,
   type ListingGroupFilterView,
 } from "./listing-group-view.ts";
+import { WelcomeBanner } from "./welcome-banner.tsx";
 
 /** Keeps only the listings that are still active. */
 const activeOnly = filter((e: ListingWithCount) => e.active);
@@ -82,16 +87,40 @@ const attributeBars =
     />
   );
 
-export const DashboardQuickActions = (): JSX.Element => (
-  <p class="actions">
-    <ActionButton href="/admin/listing/new" icon="plus">
-      {t("admin.dashboard.add_listing")}
-    </ActionButton>
-    <ActionButton href="/admin/attendees/new" icon="user-plus">
-      {t("admin.listings.add_attendee")}
-    </ActionButton>
-  </p>
-);
+type QuickAction = {
+  readonly destination: AdminStaticDestinationId;
+  readonly icon: IconName;
+  readonly labelKey: string;
+};
+
+const DASHBOARD_QUICK_ACTIONS: readonly QuickAction[] = [
+  {
+    destination: "listingNew",
+    icon: "plus",
+    labelKey: "admin.dashboard.add_listing",
+  },
+  {
+    destination: "attendeeNew",
+    icon: "user-plus",
+    labelKey: "admin.listings.add_attendee",
+  },
+];
+
+const DashboardQuickActions = (): JSX.Element | null => {
+  const allowed = DASHBOARD_QUICK_ACTIONS.filter(({ destination }) =>
+    currentSurfaceAllows(destination),
+  );
+  if (allowed.length === 0) return null;
+  return (
+    <p class="actions">
+      {allowed.map(({ destination, icon, labelKey }) => (
+        <ActionButton href={adminPattern(destination)} icon={icon}>
+          {t(labelKey)}
+        </ActionButton>
+      ))}
+    </p>
+  );
+};
 
 /** Checkbox item for multi-booking link builder */
 const MultiBookingCheckbox = ({ e }: { e: ListingWithCount }): string =>
@@ -210,7 +239,6 @@ const newestAttendeesSection = (
     t("admin.dashboard.newest_attendees", { count }),
     <AttendeeTableBlock
       options={{
-        allowedDomain: getEffectiveDomain(),
         presorted: true,
         rows: tableRows,
         showCheckin: false,
@@ -247,30 +275,12 @@ export const pendingNotificationsSection = (count: number): string =>
         </p>,
       );
 
-/** Open the admin dashboard at `/admin/` under the Listings title. */
-const renderDashboard = (
-  body: JSX.Element,
-  flash: { error?: string | undefined; success?: string | undefined },
-  session: AdminSession,
-): string =>
-  renderAdminPageSpec({
-    body,
-    flash,
-    guide: "dashboard",
-    route: "home",
-    session,
-    title: t("terms.listings"),
-  });
-
 /**
  * Admin dashboard page
  */
 export const adminDashboardPage = (
   listings: ListingWithCount[],
-  session: AdminSession,
-  imageError?: string,
   newestAttendees: DisplayAttendee[] = [],
-  successMessage?: string,
   stats?: ActiveListingStats | null,
   listingColumnLayout?: TableLayout<ListingColumnKey>,
   activeType: ListingFilter = "all",
@@ -317,42 +327,46 @@ export const adminDashboardPage = (
     </>
   );
 
-  return renderDashboard(
-    <>
-      {showWelcome && !isReadOnly() && <WelcomeBanner />}
+  return renderAdminPageSpec({
+    body: () => (
+      <>
+        {showWelcome && currentAdminSurface().mode === "normal" && (
+          <WelcomeBanner />
+        )}
 
-      {!isReadOnly() && <DashboardQuickActions />}
+        <DashboardQuickActions />
 
-      <ListingsTableBlock
-        columnKeys={columnKeys}
-        filters={filters}
-        header={filterHeader}
-        listings={shownListings}
-      />
+        <ListingsTableBlock
+          columnKeys={columnKeys}
+          filters={filters}
+          header={filterHeader}
+          listings={shownListings}
+        />
 
-      {stats && <Raw html={activeListingStatsSection(stats)} />}
+        {stats && <Raw html={activeListingStatsSection(stats)} />}
 
-      <Raw html={pendingNotificationsSection(pendingNotifications)} />
+        <Raw html={pendingNotificationsSection(pendingNotifications)} />
 
-      {upcomingHolidays.length > 0 && (
-        <Raw html={upcomingHolidaysSection(upcomingHolidays)} />
-      )}
+        {upcomingHolidays.length > 0 && (
+          <Raw html={upcomingHolidaysSection(upcomingHolidays)} />
+        )}
 
-      {upcomingServicingEvents.length > 0 && (
-        <Raw html={upcomingServicingSection(upcomingServicingEvents)} />
-      )}
+        {upcomingServicingEvents.length > 0 && (
+          <Raw html={upcomingServicingSection(upcomingServicingEvents)} />
+        )}
 
-      <Raw html={newestAttendeesSection(newestAttendees, listings)} />
-    </>,
-    { error: imageError, success: successMessage },
-    session,
-  );
+        <Raw html={newestAttendeesSection(newestAttendees, listings)} />
+      </>
+    ),
+    guide: "dashboard",
+    route: "home",
+    title: t("terms.listings"),
+  });
 };
 
 /** Admin listings index page with active and deactivated listings split. */
 export const adminListingsPage = (
   listings: ListingWithCount[],
-  session: AdminSession,
   listingColumnLayout?: TableLayout<ListingColumnKey>,
   attributeFilterView: ListingAttributeFilterView = emptyAttributeFilterView(),
   unbookableIds: ReadonlySet<number> = new Set(),
@@ -361,7 +375,7 @@ export const adminListingsPage = (
   // Editors see a money-free, edit-linked table in fixed order, ignoring any
   // saved column template. Editors get no CSV export because that route is
   // staff-only and exports ledger revenue.
-  const isEditor = session.adminLevel === "editor";
+  const isEditor = currentAdminSurface().adminLevel === "editor";
   const layout = listingColumnLayout ?? listingTable.layout.defaultLayout;
   const tableOptions = isEditor
     ? ({ reorder: ORDERED_LISTS.listing.column(), table: "editor" } as const)
@@ -442,7 +456,6 @@ export const adminListingsPage = (
     ),
     guide: "listings",
     route: "listings",
-    session,
     title: t("terms.listings"),
   });
 };

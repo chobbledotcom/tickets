@@ -10,18 +10,16 @@
 import { zip } from "@std/collections/zip";
 import { buildPagePackage } from "#booking/page-packages.ts";
 import { hmacHash } from "#crypto/hashing.ts";
+import { readPage } from "#db/fill-together.ts";
 import { groups } from "#db/groups.ts";
-import { getListingsBySlugs } from "#db/listings/records.ts";
-import { notFoundResponse } from "#features/response.ts";
-import { compact, unique, uniqueBy } from "#fp";
-import { idSet } from "#shared/fp-records.ts";
+import { primeBookingLinks } from "#db/listing-parents.ts";
+import { listingsBySlugIndexesPart } from "#db/listings/records.ts";
+import { notFoundResponse } from "#features/http/response.ts";
+import { requiredMapValue, unique, uniqueBy } from "#fp";
+import { idSet } from "#shared/fp/records.ts";
 import type { ListingWithCount } from "#types";
 import { loadPackageCapacity } from "./child-listings.ts";
-import {
-  type CartPackage,
-  loadCartPackagesBySlugs,
-  primeBookingLinks,
-} from "./groups.ts";
+import { type CartPackage, loadCartPackagesBySlugs } from "./groups.ts";
 import { dropChildListings } from "./page-listings.ts";
 import { distinctListings } from "./ticket-listings.ts";
 import {
@@ -57,15 +55,23 @@ const cartItemKey = (item: CartItem): string =>
 const resolveCartSlugs = async (
   slugs: string[],
 ): Promise<CartItem[] | null> => {
-  const cachedPackages = await Promise.all(
-    slugs.map(async (slug) => {
-      const group = groups.peekByKey(await hmacHash(slug));
-      return group?.isPackage === true ? slug : null;
-    }),
+  const slugIndices = await Promise.all(slugs.map(hmacHash));
+  const indexBySlug = new Map(zip(slugs, slugIndices));
+  const cachedPackageSlugs = new Set(
+    slugs.filter(
+      (slug) =>
+        groups.peekByKey(requiredMapValue(indexBySlug, slug))?.isPackage ===
+        true,
+    ),
   );
-  const cachedPackageSlugs = new Set(compact(cachedPackages));
   const listingSlugs = slugs.filter((slug) => !cachedPackageSlugs.has(slug));
-  const listings = await getListingsBySlugs(listingSlugs);
+  const listingIndices = listingSlugs.map((slug) =>
+    requiredMapValue(indexBySlug, slug),
+  );
+  const { listings } = await readPage({
+    groups: groups.byKeysPart(slugIndices),
+    listings: listingsBySlugIndexesPart(listingIndices),
+  });
   const listingBySlug = new Map(zip(listingSlugs, listings));
   const missingSlugs = unique(
     [...listingBySlug].flatMap(([slug, listing]) =>
@@ -110,22 +116,21 @@ export const handleCartBySlugs: BySlugsHandler<
 > = async (request, slugs, mode) => {
   const items = await resolveCartSlugs(slugs);
   if (items === null) return null;
+  const standalone = items.filter((item) => item.kind === "listing");
   const soloChildIds = new Set(
-    items.flatMap((item) =>
-      item.kind === "listing" && item.listing.bookableAlone
-        ? [item.listing.id]
-        : [],
+    standalone.flatMap((item) =>
+      item.listing.bookableAlone ? [item.listing.id] : [],
     ),
   );
   const listings = cartListings(items);
-  const groupRemaining = await primeBookingLinks(listings);
+  await primeBookingLinks(standalone.map((item) => item.listing));
   const topLevelIds = idSet(await dropChildListings(listings));
   const withoutChildren = listings.filter(
     (listing) => topLevelIds.has(listing.id) || soloChildIds.has(listing.id),
   );
   if (withoutChildren.length === 0) return notFoundResponse();
   const survivingIds = idSet(withoutChildren);
-  const capacity = await loadPackageCapacity(withoutChildren, groupRemaining);
+  const capacity = await loadPackageCapacity(withoutChildren);
   const activeListings = capacity.ticketsFor(withoutChildren);
   const packages = items.flatMap((item) => {
     if (item.kind === "listing") return [];

@@ -1,0 +1,55 @@
+// effects: pure
+/**
+ * Where checkout pricing meets the ledger, so the accounting layer stays free
+ * of the pricing types. Pure: the caller supplies the clock.
+ *
+ * `gross` is the full list price, not the amount charged now. Modifiers post
+ * their own legs and a deposit leaves the rest owed, so revenue is recognised
+ * gross at sale.
+ *
+ * Lines are summed BY LISTING, so a listing bought through two paths posts one
+ * combined sale leg. The per-row readback splits it by quantity, which averages
+ * the rows when the paths priced differently.
+ */
+
+import type { BookingFacts } from "#accounting/mappers.ts";
+import { type PricedOrder, taxBasisOfOrder } from "./pricing.ts";
+
+/** The per-order facts the pure pricing cannot supply. */
+export type BookingLedgerContext = {
+  readonly attendeeId: number;
+  readonly occurredAt: string;
+  readonly eventId: string;
+};
+
+/** Build the booking's ledger facts from its fixed tax assessment. */
+export const bookingFactsFromOrder = (
+  order: PricedOrder,
+  ctx: BookingLedgerContext,
+): BookingFacts => ({
+  amountPaid: order.total,
+  attendeeId: ctx.attendeeId,
+  bookingFee: order.extras.find((extra) => extra.key === "fee")?.amount ?? 0,
+  charges: order.tax.basis.charges,
+  eventId: ctx.eventId,
+  ...taxBasisOfOrder(order),
+  occurredAt: ctx.occurredAt,
+  vat: order.tax.policy,
+});
+
+/**
+ * For a booking where NOTHING was collected and NO booking fee is charged. The
+ * customer OWES the order.
+ *
+ * The gross `lines` and `modifierApplications` survive, because a surcharge
+ * add-on is still owed. Everything else is dropped and the total forced to
+ * zero, so no `fee` and no `payment` leg post.
+ *
+ * This closes the hole where a configured booking fee was recorded as phantom
+ * booking-fee income plus phantom external cash.
+ */
+export const owedOrderForLedger = (order: PricedOrder): PricedOrder => ({
+  ...order,
+  extras: [],
+  total: 0,
+});

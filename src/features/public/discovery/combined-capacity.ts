@@ -4,7 +4,7 @@
  *  A parent ticket takes one place in each capped group the parent belongs
  *  to. Each required child line takes one place in each capped group that
  *  child belongs to. The exact search over a set of children lives in
- *  {@link #shared/capacity-fit.ts}. This module folds the children's own
+ *  {@link #shared/capacity/fit.ts}. This module folds the children's own
  *  gates and dates into it, once per offered (date, day count) pair. */
 
 import {
@@ -14,17 +14,17 @@ import {
   parentAndChildFitGroup,
   type TicketListing,
 } from "#booking/model.ts";
-import type { getSharedGroupCapacities } from "#db/attendees/capacity/groups.ts";
+import type { SharedGroupCapacities } from "#db/attendees/capacity/groups.ts";
 import { listingGroups } from "#db/groups/table.ts";
-import { isRegistrationClosed } from "#features/format.ts";
 import type { Holiday } from "#features/holidays/db.ts";
+import { isRegistrationClosed } from "#features/http/format.ts";
 import { requiredMapValue, sumByKey } from "#fp";
 import {
   type ChildCapacityPart,
   combinedChildCapacityForParent,
-} from "#shared/capacity-fit.ts";
-import { getBookableStartDates } from "#shared/dates.ts";
-import { sharedGroupCapacity } from "#shared/group-capacity.ts";
+} from "#shared/capacity/fit.ts";
+import { sharedGroupCapacity } from "#shared/capacity/group.ts";
+import { getBookableStartDates } from "#shared/dates/index.ts";
 import type { ListingWithCount } from "#types";
 import {
   childOfferedOnDate,
@@ -43,7 +43,7 @@ export type ChildCapacityInfo = {
 
 /** Membership covers both parents and children. */
 export const childCapacityInfo = (
-  childCaps: Awaited<ReturnType<typeof getSharedGroupCapacities>>,
+  childCaps: SharedGroupCapacities,
   membership: ReadonlyMap<number, number[]>,
 ): ChildCapacityInfo => ({
   childOwnRemaining: childCaps.ownRemaining,

@@ -1,6 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { allTransfers } from "#accounting/queries.ts";
+import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import {
@@ -115,6 +116,18 @@ describeWithEnv("servicing §22 - cost validation", { db: true }, () => {
         other.id,
       ),
     ).toEqual({ kind: "not_found" });
+  });
+
+  it("recording a cost rejects a note over the input length cap", async () => {
+    const { id, listing } = await createServicingHold();
+    const before = (await allTransfers()).length;
+    const { response } = await adminFormPost(`/admin/servicing/${id}`, {
+      amount: "10.00",
+      memo: "x".repeat(MAX_INPUT_LENGTH + 1),
+      targetListingId: String(listing.id),
+    });
+    await expectCostFormError(response, id, before, "create");
+    expect(await listingCostOf(listing.id)).toBe(0);
   });
 
   it("recording a cost rejects non-positive and non-integer amounts", async () => {

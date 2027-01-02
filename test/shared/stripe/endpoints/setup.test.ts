@@ -1,8 +1,8 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
+import { stripeApi } from "#shared/stripe/index.ts";
 import { STRIPE_API_VERSION } from "#shared/stripe/request.ts";
-import { stripeApi } from "#shared/stripe.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { withFetchMock } from "#test-utils/mocks.ts";
 import { activateStripe } from "#test-utils/settings.ts";

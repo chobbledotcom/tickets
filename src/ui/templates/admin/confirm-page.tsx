@@ -12,9 +12,8 @@ import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { Flash } from "#shared/forms/flash.tsx";
-import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { ConfirmForm } from "#templates/components/admin-save-forms.tsx";
-import type { AdminSession } from "#types";
+import { renderAdminPageSpec } from "./admin-page-spec.tsx";
 
 /** A translate-key + the args to pass to t(). */
 export type TCall = { key: string; args?: Record<string, unknown> };
@@ -23,7 +22,6 @@ export type ConfirmPageProps = {
   title: string;
   /** The route that the nav marks for the page. */
   route: AdminDestinationId;
-  session: AdminSession;
   error?: string | undefined;
   /** Optional content rendered between AdminPage's header and the Flash/error
    *  notice, such as the note an attendee note delete page shows. */
@@ -68,76 +66,76 @@ export type ConfirmPageProps = {
  *  the record refuses the delete, so the page shows no form. */
 export type EntityDeletePage<Entity> = (
   entity: Entity,
-  session: AdminSession,
   error?: string,
   blocked?: boolean,
 ) => string;
 
 export const entityDeletePage =
   <Entity,>(
-    build: (entity: Entity) => Omit<ConfirmPageProps, "session" | "error">,
+    build: (entity: Entity) => Omit<ConfirmPageProps, "error">,
   ): EntityDeletePage<Entity> =>
-  (entity, session, error, blocked) =>
-    ConfirmPage({ ...build(entity), disabled: blocked, error, session });
+  (entity, error, blocked) =>
+    ConfirmPage({ ...build(entity), disabled: blocked, error });
 
-/* jscpd:ignore-start -- prop-list destructuring coincidence */
-export const ConfirmPage = ({
-  title,
-  route,
-  session,
-  error,
-  prefix,
+const ConfirmFormSection = ({
   action,
   buttonText,
+  children,
+  confirm,
+  confirmName,
+  danger,
+  heading,
+  hiddenFields,
   label,
   name,
-  hiddenFields,
-  returnUrl,
-  danger,
-  confirmName,
-  disabled,
-  warning,
-  heading,
-  confirm,
   note,
   prompt,
-  children,
+  returnUrl,
+  title,
+  warning,
+}: Omit<
+  ConfirmPageProps,
+  "disabled" | "error" | "prefix" | "route"
+>): JSX.Element => (
+  <ConfirmForm
+    action={action}
+    buttonText={buttonText}
+    {...(danger !== undefined ? { danger } : {})}
+    {...(confirmName !== undefined ? { confirmName } : {})}
+    {...(hiddenFields === undefined ? {} : { hiddenFields })}
+    label={label}
+    legend={heading ?? title}
+    name={name}
+    returnUrl={returnUrl}
+  >
+    {warning}
+    {confirm && (
+      <p>
+        <Raw html={t(confirm.key, confirm.args)} />
+      </p>
+    )}
+    {note && <p>{t(note.key, note.args)}</p>}
+    {prompt && <p>{t(prompt.key, prompt.args)}</p>}
+    {children}
+  </ConfirmForm>
+);
+
+export const ConfirmPage = ({
+  disabled,
+  error,
+  prefix,
+  route,
+  ...form
 }: ConfirmPageProps): string =>
-  /* jscpd:ignore-end */
   renderAdminPageSpec({
     body: (
       <>
         {prefix}
         <Flash error={error} />
-        {!disabled && heading !== undefined && <h1>{heading}</h1>}
-        {disabled ? (
-          children
-        ) : (
-          <ConfirmForm
-            action={action}
-            buttonText={buttonText}
-            {...(danger !== undefined ? { danger } : {})}
-            {...(confirmName !== undefined ? { confirmName } : {})}
-            {...(hiddenFields === undefined ? {} : { hiddenFields })}
-            label={label}
-            legend={heading ?? title}
-            name={name}
-            returnUrl={returnUrl}
-          >
-            {warning}
-            {confirm && (
-              <p>
-                <Raw html={t(confirm.key, confirm.args)} />
-              </p>
-            )}
-            {note && <p>{t(note.key, note.args)}</p>}
-            {prompt && <p>{t(prompt.key, prompt.args)}</p>}
-            {children}
-          </ConfirmForm>
-        )}
+        {!disabled && form.heading !== undefined && <h1>{form.heading}</h1>}
+        {disabled ? form.children : <ConfirmFormSection {...form} />}
       </>
     ),
     route,
-    session,
-    title,
+    title: form.title,
   });

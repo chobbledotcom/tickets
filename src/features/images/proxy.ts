@@ -7,20 +7,20 @@
  */
 
 import { decryptBytes } from "#crypto/encryption.ts";
-import { notFoundResponse } from "#features/response.ts";
-import type { createRouter } from "#features/router.ts";
-import { PUBLIC_IMMUTABLE } from "#shared/cache-headers.ts";
-import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
+import { notFoundResponse } from "#features/http/response.ts";
+import type { createRouter } from "#features/http/router.ts";
+import { PUBLIC_IMMUTABLE } from "#shared/cache/headers.ts";
 import {
   BROKEN_IMAGE_FILENAME,
   BROKEN_IMAGE_PNG,
   reportBrokenImage,
 } from "#shared/images/broken.ts";
+import { getImageProxyUrl } from "#shared/images/proxy-url.ts";
 import {
   downloadRaw,
   getMimeTypeFromFilename,
   isStorageEnabled,
-} from "#shared/storage.ts";
+} from "#shared/storage/index.ts";
 
 type RouterFn = ReturnType<typeof createRouter>;
 

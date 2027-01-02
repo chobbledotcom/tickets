@@ -9,7 +9,6 @@ import { it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import { createdId } from "#test/blackbox/seed.ts";
-import { addItem, itemBody, stockRoom } from "#test/blackbox/stock/items.ts";
 import {
   expectUploadCleanedOnConcurrentDelete,
   imageUploadBody,
@@ -20,6 +19,7 @@ import { writeBeforeTransaction } from "#test-utils/db-helpers/stub-transaction.
 import { withStorageMock } from "#test-utils/mocks.ts";
 import { rawDbClient, runWrite } from "#test-utils/raw-db.ts";
 import { loginAsAdmin } from "#test-utils/session.ts";
+import { addItem, itemBody, stockRoom } from "./items.ts";
 
 describeWithEnv(
   "blackbox > stock attachment form validation and concurrent deletion",

@@ -1,9 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import {
-  findRedundantArg,
-  type Site,
-} from "#test/scripts/code-quality/detectors.ts";
+import { findRedundantArg, type Site } from "./detectors.ts";
 
 describe("findRedundantArg", () => {
   const site = (args: string[], line = 1, file = "a.ts"): Site => ({

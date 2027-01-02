@@ -3,7 +3,7 @@ import {
   queryAllPrimary,
 } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
-import { storedListingFields } from "#shared/listing-fields.ts";
+import { storedListingFields } from "#shared/listings/fields.ts";
 import { bareSchemaMigration } from "./define.ts";
 
 /** Rewrite every listing's contact fields as the parser's own read of the

@@ -1,0 +1,220 @@
+import { expect } from "@std/expect";
+import { describe, it } from "@std/testing/bdd";
+import type { BookedAnswer } from "#db/question-types.ts";
+import {
+  answerNote,
+  answerRows,
+  atBookingHints,
+  noteLines,
+} from "#features/attendees/answer-rows.ts";
+import { AttendeeAnswersTable } from "#features/attendees/detail.tsx";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
+
+const booked = (overrides: Partial<BookedAnswer> = {}): BookedAnswer => ({
+  answer: "Large",
+  answerAtBooking: "Large",
+  askedAs: "Shirt size?",
+  changed: false,
+  changesPrice: false,
+  question: "Shirt size?",
+  questionId: 1,
+  ...overrides,
+});
+
+describe("answerNote", () => {
+  const cases: [
+    string,
+    Partial<BookedAnswer>,
+    ReturnType<typeof answerNote>,
+  ][] = [
+    ["the same answer and wording", {}, { kind: "none" }],
+    [
+      "a changed answer",
+      { answer: "Small", changed: true },
+      { atBooking: "Large", changesPrice: false, kind: "changed" },
+    ],
+    [
+      "an answer added to a blank question",
+      { answerAtBooking: null, changed: true },
+      { atBooking: null, changesPrice: false, kind: "changed" },
+    ],
+    [
+      "a changed answer that moves the price",
+      { answer: "Small", changed: true, changesPrice: true },
+      { atBooking: "Large", changesPrice: true, kind: "changed" },
+    ],
+    [
+      "an edited question",
+      { question: "Your shirt size?" },
+      { answer: null, kind: "reworded", question: "Shirt size?" },
+    ],
+    [
+      "an edited answer",
+      { answer: "Big" },
+      { answer: "Large", kind: "reworded", question: null },
+    ],
+    [
+      "a deleted question, even with a changed answer",
+      { changed: true, question: null },
+      { kind: "question-deleted" },
+    ],
+    [
+      "a changed answer on an edited question",
+      { answer: "Small", changed: true, question: "Your shirt size?" },
+      { atBooking: "Large", changesPrice: false, kind: "changed" },
+    ],
+  ];
+  for (const [name, row, expected] of cases) {
+    it(`reads ${name}`, () => {
+      expect(answerNote(booked(row))).toEqual(expected);
+    });
+  }
+});
+
+describe("noteLines", () => {
+  it("names the answer at booking", () => {
+    expect(
+      noteLines({ atBooking: "Large", changesPrice: false, kind: "changed" }),
+    ).toEqual(['Changed. At order: "Large".']);
+  });
+
+  it("says the booking left the question blank", () => {
+    expect(
+      noteLines({ atBooking: null, changesPrice: false, kind: "changed" }),
+    ).toEqual(["Changed. At order: no answer."]);
+  });
+
+  it("warns that the price was not updated", () => {
+    expect(
+      noteLines({ atBooking: "Large", changesPrice: true, kind: "changed" }),
+    ).toEqual([
+      'Changed. At order: "Large".',
+      "Warning: This answer changes the price. The price was not updated.",
+    ]);
+  });
+
+  it("quotes the old question and answer wording", () => {
+    expect(
+      noteLines({ answer: "Big", kind: "reworded", question: "Size?\nPick" }),
+    ).toEqual([
+      'When they ordered, the question said: "Size? / Pick".',
+      'When they ordered, the answer said: "Big".',
+    ]);
+  });
+
+  it("quotes only the old question wording when the answer kept its words", () => {
+    expect(
+      noteLines({ answer: null, kind: "reworded", question: "Size?" }),
+    ).toEqual(['When they ordered, the question said: "Size?".']);
+  });
+
+  it("quotes only the old answer wording when the question kept its words", () => {
+    expect(
+      noteLines({ answer: "Big", kind: "reworded", question: null }),
+    ).toEqual(['When they ordered, the answer said: "Big".']);
+  });
+
+  it("names a deleted question", () => {
+    expect(noteLines({ kind: "question-deleted" })).toEqual([
+      "This question was deleted.",
+    ]);
+  });
+
+  it("adds nothing when the answer is unchanged", () => {
+    expect(noteLines({ kind: "none" })).toEqual([]);
+  });
+});
+
+describe("answerRows", () => {
+  it("puts the note under a changed answer", () => {
+    expect(answerRows([booked({ answer: "Small", changed: true })])).toEqual([
+      {
+        answer: "Small",
+        notes: ['Changed. At order: "Large".'],
+        question: "Shirt size?",
+      },
+    ]);
+  });
+
+  it("shows an answer an admin cleared as no answer", () => {
+    expect(answerRows([booked({ answer: null, changed: true })])).toEqual([
+      {
+        answer: "No answer",
+        notes: ['Changed. At order: "Large".'],
+        question: "Shirt size?",
+      },
+    ]);
+  });
+
+  it("shows a deleted question with its wording and answer at booking", () => {
+    expect(
+      answerRows([booked({ answer: null, changed: true, question: null })]),
+    ).toEqual([
+      {
+        answer: "Large",
+        notes: ["This question was deleted."],
+        question: "Shirt size?",
+      },
+    ]);
+  });
+
+  it("leaves out a question blank at booking and blank now", () => {
+    expect(
+      answerRows([booked({ answer: null, answerAtBooking: null })]),
+    ).toEqual([]);
+  });
+
+  it("leaves out a deleted question the booking left blank", () => {
+    expect(
+      answerRows([
+        booked({ answer: null, answerAtBooking: null, question: null }),
+      ]),
+    ).toEqual([]);
+  });
+
+  it("throws when a row has no wording at all", () => {
+    expect(() =>
+      answerRows([booked({ askedAs: null, changed: true, question: null })]),
+    ).toThrow("Question 1 has no wording now or at booking");
+  });
+});
+
+describe("atBookingHints", () => {
+  it("gives a hint for each changed question only", () => {
+    expect(
+      atBookingHints([
+        booked({ answer: "Small", changed: true }),
+        booked({ answerAtBooking: null, changed: true, questionId: 3 }),
+        booked({ questionId: 2 }),
+        booked({ changed: true, question: null, questionId: 4 }),
+      ]),
+    ).toEqual(
+      new Map([
+        [1, 'Changed. At order: "Large".'],
+        [3, "Changed. At order: no answer."],
+      ]),
+    );
+  });
+});
+
+describe("AttendeeAnswersTable", () => {
+  it("renders each answer and its notes", () => {
+    const html = String(
+      AttendeeAnswersTable([
+        booked({ answer: "Small", changed: true, changesPrice: true }),
+      ]),
+    );
+    expectIncludesAll(html, [
+      "Answers",
+      "Shirt size?",
+      ">Small<br>",
+      "<small>Changed. At order: &quot;Large&quot;.</small>",
+      "<small>Warning: This answer changes the price. The price was not updated.</small>",
+    ]);
+  });
+
+  it("returns null when the attendee answered no questions", () => {
+    // Null lets the caller drop the section entirely (JSX renders it as empty).
+    expect(AttendeeAnswersTable([])).toBeNull();
+  });
+});

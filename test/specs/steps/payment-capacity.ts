@@ -10,7 +10,6 @@ import {
   type TicketsWorld,
 } from "#test/specs/support/world.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { Given, Then, When } from "#test-utils/cucumber.ts";
 import { fillSoleCapacityListing } from "#test-utils/db-helpers/attendee-payments.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
@@ -22,6 +21,7 @@ import {
   getProcessedPayment,
 } from "#test-utils/processed-payments.ts";
 import { mockRequest } from "#test-utils/request.ts";
+import { withTestSession } from "#test-utils/session.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 import {
   expectWebhookKeptAndRefunded,
@@ -161,9 +161,8 @@ Then(
   async function (this: TicketsWorld): Promise<void> {
     const attendeeId = requiredWorldValue(this.placeholderId, "placeholder id");
     const sessionId = requiredWorldValue(this.sessionId, "session id");
-    const notes = await getNotesFor(
-      attendeeNotes(attendeeId),
-      await getTestPrivateKey(),
+    const notes = await withTestSession(() =>
+      getNotesFor(attendeeNotes(attendeeId)),
     );
     expect(notes).toHaveLength(1);
     const note = notes[0]!.note;

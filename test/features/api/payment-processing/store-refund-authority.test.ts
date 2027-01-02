@@ -4,8 +4,8 @@ import { it } from "@std/testing/bdd";
 import { deleteAttendee } from "#db/attendees/delete.ts";
 import { execute, queryOne } from "#db/client.ts";
 import {
-  loadPaymentMoveSnapshot,
   PaymentRowsBusyError,
+  paymentMovePart,
 } from "#db/payment-admit-move.ts";
 import { providerRefundCasesPart } from "#db/provider-refund-cases.ts";
 import { sql } from "#db/sql.ts";
@@ -151,9 +151,9 @@ describeWithEnv("terminal placeholder refund authority", { db: true }, () => {
     );
 
     expect(await protectedStateOf(anchor.payment_session_id)).toBe("");
-    expect((await loadPaymentMoveSnapshot([attendee.id])).work.status).toBe(
-      "needs_provider_recovery",
-    );
+    expect(
+      (await readTestPart(paymentMovePart([attendee.id]))).work.status,
+    ).toBe("needs_provider_recovery");
     await expect(deleteAttendee(attendee.id)).rejects.toBeInstanceOf(
       PaymentRowsBusyError,
     );

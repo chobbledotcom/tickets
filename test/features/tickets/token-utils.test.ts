@@ -10,7 +10,7 @@ import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import {
   clearTokenAttempts,
-  isTokenRateLimited,
+  readTokenAttemptState,
   recordTokenFailure,
 } from "#features/tickets/token-attempts.ts";
 import {
@@ -24,8 +24,7 @@ import {
 import { MAX_TOKEN_404S } from "#shared/limits.ts";
 import { flushPendingWork } from "#shared/pending-work.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { buildCheckinUrl } from "#shared/ticket-url.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
+import { buildCheckinUrl } from "#shared/tickets/url.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   bookAttendee,
@@ -44,6 +43,7 @@ import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { measureWarmRequest } from "#test-utils/record-queries.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
+import { withTestSession } from "#test-utils/session.ts";
 
 const setBookingDates = (attendeeId: number, startAt: string, endAt: string) =>
   getDb().execute(
@@ -157,10 +157,7 @@ describeWithEnv("ticket token utils", { db: true }, () => {
     expect(entries).toHaveLength(1);
     expect(entries[0]!.attendee.email_owed).toBe(0);
 
-    const read = await getAttendeeOrNull(
-      attendee.id,
-      await getTestPrivateKey(),
-    );
+    const read = await withTestSession(() => getAttendeeOrNull(attendee.id));
     expect(requireValue(read, "the booked attendee").email_owed).toBe(0);
   });
 
@@ -240,6 +237,10 @@ describeWithEnv("ticket token utils", { db: true }, () => {
   });
 
   it("resolveTokenEntries returns entries and reports failed tokens", async () => {
+    expect(await resolveTokenEntries([])).toEqual({
+      entries: [],
+      failedTokens: [],
+    });
     const listing = await createTestListing({ maxAttendees: 10 });
     const { attendee, token } = await createTestAttendeeDirect(
       listing.id,
@@ -247,7 +248,12 @@ describeWithEnv("ticket token utils", { db: true }, () => {
       "kay@example.com",
     );
     const sentinel = await zeroTicket(listing.id);
-    const loaded = await resolveTokenEntries([token, "nope", sentinel]);
+    const { calls, result: loaded } = await measureWarmRequest(
+      () =>
+        createTestAttendeeDirect(listing.id, "Warm", "warm-token@example.com"),
+      () => resolveTokenEntries([token, "nope", sentinel]),
+    );
+    expect(calls).toBe(1);
     expect(loaded.entries.map((entry) => entry.attendee.id)).toEqual([
       attendee.id,
     ]);
@@ -370,27 +376,27 @@ describeWithEnv("ticket token utils", { db: true }, () => {
     // cannot lock — had clearing been skipped, this token would trip it.
     if (MAX_TOKEN_404S > 1) {
       await recordTokenFailure("direct", [oneMore]);
-      expect(await isTokenRateLimited("direct")).toBe(false);
+      expect((await readTokenAttemptState("direct")).limited).toBe(false);
     }
   });
 
   it("withTokenRateLimit records a 404 failure and locks the IP", async () => {
     await runRateLimited(atLimit, new Response("nope", { status: 404 }));
-    expect(await isTokenRateLimited("direct")).toBe(true);
+    expect((await readTokenAttemptState("direct")).limited).toBe(true);
   });
 
   it("withTokenRateLimit does not record a failure for a non-OK, non-404 response", async () => {
     // A 500 takes neither the 404-record branch nor the 2xx-clear branch.
     await runRateLimited(atLimit, new Response("boom", { status: 500 }));
-    expect(await isTokenRateLimited("direct")).toBe(false);
+    expect((await readTokenAttemptState("direct")).limited).toBe(false);
   });
 
   it("withTokenRateLimit counts a single-token 404 toward the limit", async () => {
     await recordTokenFailure("direct", belowLimit);
-    expect(await isTokenRateLimited("direct")).toBe(false);
+    expect((await readTokenAttemptState("direct")).limited).toBe(false);
 
     await runRateLimited([oneMore], new Response("nope", { status: 404 }));
-    expect(await isTokenRateLimited("direct")).toBe(true);
+    expect((await readTokenAttemptState("direct")).limited).toBe(true);
   });
 
   it("withTokenRateLimit short-circuits to 429 without running the handler", async () => {
@@ -448,7 +454,7 @@ describeWithEnv("ticket token utils", { db: true }, () => {
     expect(ok.status).toBe(200);
     if (MAX_TOKEN_404S > 1) {
       await recordTokenFailure("direct", ["after-clear"]);
-      expect(await isTokenRateLimited("direct")).toBe(false);
+      expect((await readTokenAttemptState("direct")).limited).toBe(false);
     }
 
     await clearTokenAttempts("direct");
@@ -459,12 +465,12 @@ describeWithEnv("ticket token utils", { db: true }, () => {
     });
     expect(failed.status).toBe(500);
     await recordTokenFailure("direct", [oneMore]);
-    expect(await isTokenRateLimited("direct")).toBe(true);
+    expect((await readTokenAttemptState("direct")).limited).toBe(true);
   });
 
   it("withTokenLookupRateLimit skips the limit when there are no tokens", async () => {
     await recordTokenFailure("direct", atLimit);
-    expect(await isTokenRateLimited("direct")).toBe(true);
+    expect((await readTokenAttemptState("direct")).limited).toBe(true);
 
     const out = await runLookupRateLimited([], async (confirmation) => {
       expect(confirmation).toEqual({ thankYouUrl: "", verifiedTokens: [] });

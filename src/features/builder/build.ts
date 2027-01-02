@@ -16,22 +16,23 @@ import type {
 import { getSupportPageText } from "#features/support/messages.ts";
 import { mapNotNullish } from "#fp";
 import { t, withMessageGroups } from "#i18n";
-import { bunnyDbProvider } from "#shared/bunny-db.ts";
+import { bunnyDbProvider } from "#shared/bunny/db.ts";
 import { getDefaultDbProvider } from "#shared/config.ts";
 import { getEnv } from "#shared/env.ts";
 import { errorMessage } from "#shared/error-message.ts";
+import { apiFaultText, paramFault } from "#shared/param-faults.ts";
 import type { DatabaseCredentials } from "#shared/provider-types.ts";
 import { errorResult, type Outcome } from "#shared/result.ts";
-import { generateScheduledTaskKey } from "#shared/scheduled-keys.ts";
-import { withSiteDb } from "#shared/site-db.ts";
-import { resolveHostingProvider } from "#shared/site-hosting.ts";
+import { generateScheduledTaskKey } from "#shared/scheduled/keys.ts";
+import { withSiteDb } from "#shared/site/db.ts";
+import { resolveHostingProvider } from "#shared/site/hosting.ts";
 import {
   supportMessageApi,
   supportMessageTooLong,
-} from "#shared/site-support-message.ts";
+} from "#shared/site/support-message.ts";
 import { tryStep } from "#shared/try-step.ts";
 import { tursoDbProvider } from "#shared/turso-api.ts";
-import { fetchLatestRelease } from "#shared/update.ts";
+import { fetchLatestRelease } from "#shared/update/index.ts";
 import { dryRunOrFetchText, runWithSiteBuildScope } from "./dry-run.ts";
 
 /**
@@ -186,12 +187,23 @@ const getBuildCode = async (
   return tryStep("Failed to fetch release", async () => {
     const assetUrl = await fetchLatestRelease();
     if (!assetUrl) {
-      return { error: "No release asset found on GitHub", ok: false as const };
+      return {
+        error: apiFaultText(
+          paramFault("release", "", "No release asset found on GitHub"),
+        ),
+        ok: false as const,
+      };
     }
     const assetResponse = await dryRunOrFetchText(assetUrl, () => ({}));
     if (!assetResponse.ok) {
       return {
-        error: `Failed to download release: ${assetResponse.status}`,
+        error: apiFaultText(
+          paramFault(
+            "download",
+            "Failed to download release:",
+            String(assetResponse.status),
+          ),
+        ),
         ok: false as const,
       };
     }
@@ -282,7 +294,13 @@ const buildSiteOnProvider = async (
       await records.built_sites.remove(retainedId);
     } catch (deleteError) {
       return {
-        error: `${failed.error}; the retained record could not be deleted: ${errorMessage(deleteError)}`,
+        error: apiFaultText(
+          paramFault(
+            "retain_cleanup_failed",
+            `${failed.error};`,
+            `the retained record could not be deleted: ${errorMessage(deleteError)}`,
+          ),
+        ),
         ok: false,
       };
     }

@@ -12,7 +12,7 @@ import {
 } from "#db/attendees/atomic-update.ts";
 import type { AttendeeAnswerSet } from "#db/questions/attendee-answers/save.ts";
 import { desiredLinesFromExisting } from "#features/servicing/rules.ts";
-import type { CreateReceipts } from "#shared/checkout-complete.ts";
+import type { CreateReceipts } from "#shared/checkout/complete.ts";
 import type { Refusal } from "#shared/param-faults.ts";
 import { okResult, type Result } from "#shared/result.ts";
 import type { Attendee, ContactInfo } from "#types";
@@ -22,7 +22,8 @@ import { namedLines } from "./api-lines.ts";
 import {
   type CreateRefusal,
   parseCheckedLines,
-  withAttendeeHeader,
+  resolveStatusId,
+  withHeaderContact,
 } from "./api-parse.ts";
 import {
   type AttendeeLineInput,
@@ -64,12 +65,16 @@ export const parseUpdateBody = (
   body: Record<string, unknown>,
   { attendee, existing }: AttendeeToUpdate,
 ): Promise<Result<ParsedApiUpdate, Refusal>> =>
-  withAttendeeHeader(
+  withHeaderContact(
     UpdateAttendeeBodySchema,
     body,
     (key) => attendee[key],
-    () => attendee.status_id,
-    async ({ contact, data, statusId }) => {
+    async ({ contact, data }) => {
+      const statusId = await resolveStatusId(
+        data.status,
+        () => attendee.status_id,
+      );
+      if (!statusId.ok) return statusId;
       const desired = await parseDesiredLines(data.lines, existing);
       if (!desired.ok) return desired;
       return withApiAnswers(
@@ -86,7 +91,7 @@ export const parseUpdateBody = (
           removedLineAnswers: removedLineAnswersFor(
             data.deleteRemovedAnswers ?? false,
           ),
-          statusId,
+          statusId: statusId.value,
         }),
       );
     },
