@@ -11,7 +11,7 @@ import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { typedSql } from "#db/sql.ts";
 import { requiredMapValue } from "#fp";
-import { dailyBookingSpan } from "#shared/dates.ts";
+import { dailyBookingSpan } from "#shared/dates/index.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 
 export type BookingLogisticsLeg = {
