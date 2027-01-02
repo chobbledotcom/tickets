@@ -11,7 +11,6 @@ import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { tables } from "#db/select/tables.ts";
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
-import type { AuthSession } from "#features/auth/index.ts";
 import { jsonResponse } from "#features/http/response.ts";
 import type { RouteHandlerFn } from "#features/http/router.ts";
 import { uploadAndCreateImage } from "#features/images/record.ts";
@@ -69,7 +68,6 @@ export const stockAttachmentApi = (kind: StockTargetKind) => {
       target: ItemLinkTarget & { kind: StockTargetKind },
       body: v.InferOutput<BodySchema>,
       ok: (payload: v.InferOutput<ResponseSchema>, status?: number) => Response,
-      session: AuthSession,
     ) => Promise<Response>,
   ): RouteHandlerFn => {
     const ok = (payload: v.InferOutput<ResponseSchema>, status = 200) =>
@@ -82,13 +80,13 @@ export const stockAttachmentApi = (kind: StockTargetKind) => {
         policy: recordJsonPolicy(`${metadata.singular}${route.section}`),
         schema: route.bodySchema,
       },
-      (id, parsed, _params, session) => {
+      (id, parsed) => {
         if (route.requiresStorage && !isStorageEnabled()) {
           return ifExists(id, () =>
             apiErrorResponse(t("images.storage_off"), 400),
           );
         }
-        return run({ id, kind }, parsed, ok, session);
+        return run({ id, kind }, parsed, ok);
       },
     );
   };
@@ -119,12 +117,8 @@ export const stockAttachmentApi = (kind: StockTargetKind) => {
     ),
     saveImages: command(
       custom.saveImages,
-      async (target, { image_ids }, ok, session) => {
-        const result = await chooseItemImages(
-          target,
-          image_ids,
-          session.adminLevel,
-        );
+      async (target, { image_ids }, ok) => {
+        const result = await chooseItemImages(target, image_ids);
         if (result.ok) {
           await logActivity(`Images updated for ${target.kind} #${target.id}`);
           return ok({ image_ids: result.value });

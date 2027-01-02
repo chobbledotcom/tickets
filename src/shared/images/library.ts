@@ -6,6 +6,7 @@ import type { TxScope } from "#db/client.ts";
 import { getImageUsesForImage, getImageUsesForImageOn } from "#db/images.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import type { EnabledFeatures } from "#shared/admin/features.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import { ownNameOf } from "#shared/fp/records.ts";
 import {
   type ItemLinkFeature,
@@ -47,41 +48,39 @@ export const isLinkFeature = ownNameOf(LINK_ACCESS);
 
 /** Only a role that can link the target can see why its feature is off. */
 export const itemLinkKindRefusal = (
-  adminLevel: AdminLevel,
   features: EnabledFeatures,
   kind: ItemLinkType,
 ): ImageTargetRefusal | null => {
   const feature = itemLinkFeature[kind];
   if (feature === null) return null;
   const access = LINK_ACCESS[feature];
-  if (!access.allows(adminLevel)) return access.denial;
+  if (!access.allows(currentAdminSurface().adminLevel)) return access.denial;
   return features[feature] ? null : feature;
 };
 
 /** A role denial takes priority over a disabled feature on an earlier link. */
 export const itemLinkTargetsRefusal = (
-  adminLevel: AdminLevel | undefined,
   items: readonly ItemLinkTarget[] | null | undefined,
 ): ImageTargetRefusal | null => {
-  if (adminLevel === undefined || !items?.length) return null;
+  if (!items?.length) return null;
   const features = settingsRead.features;
   return items.reduce<ImageTargetRefusal | null>((first, { kind }) => {
     if (first !== null && !isLinkFeature(first)) return first;
-    const refusal = itemLinkKindRefusal(adminLevel, features, kind);
+    const refusal = itemLinkKindRefusal(features, kind);
     return refusal !== null && !isLinkFeature(refusal)
       ? refusal
       : (first ?? refusal);
   }, null);
 };
 
-/** Whether `adminLevel` is blocked from managing `imageId` on a restricted
- *  surface. Public Site content blocks managers. Warehouse stock blocks
- *  content-only editors. */
+/** Whether the current admin role is blocked from managing `imageId` on a
+ *  restricted surface. Public Site content blocks managers. Warehouse stock
+ *  blocks content-only editors. */
 export const imageAccessBlock = async (
-  adminLevel: AdminLevel,
   imageId: number,
   tx?: TxScope,
 ): Promise<ImageAccessBlock | null> => {
+  const adminLevel = currentAdminSurface().adminLevel;
   const checkSite = !LINK_ACCESS.site.allows(adminLevel);
   const checkWarehouse = !LINK_ACCESS.warehouse.allows(adminLevel);
   if (!checkSite && !checkWarehouse) return null;
