@@ -266,8 +266,8 @@ const ownerApi: AuthPolicy<"json"> = {
 
 describeWithEnv("which JSON policies accept a key", { db: true }, () => {
   const answerRole = (policy: typeof ADMIN_API) => async (request: Request) =>
-    await withAuth(request, policy, (session) =>
-      Promise.resolve(new Response(session.adminLevel)),
+    await withAuth(request, policy, () =>
+      Promise.resolve(new Response(currentAdminSurface().adminLevel)),
     );
 
   for (const [name, policy] of [

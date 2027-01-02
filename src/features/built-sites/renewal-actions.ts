@@ -61,7 +61,7 @@ const reservedRenewalError = (site: BuiltSite) =>
 /** Run the write only when the site's renewal URL is not reserved-unconfirmed. */
 const whenProvisioned =
   (write: RenewalWrite): BuiltSitePost =>
-  (site, _session, form) => {
+  (site, form) => {
     const blocked = reservedRenewalError(site);
     return blocked !== undefined ? blocked : write(site, form);
   };
@@ -167,6 +167,6 @@ export const handleReSyncDeadline = builtSiteFormPost((site) =>
   resyncDeadline(site),
 );
 
-export const handleProvisionRenewal = builtSiteFormPost(
-  (site, _session, form) => provisionRenewal(site, form),
+export const handleProvisionRenewal = builtSiteFormPost((site, form) =>
+  provisionRenewal(site, form),
 );

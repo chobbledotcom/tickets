@@ -290,9 +290,7 @@ const handleSubmit =
     formGuard: DestinationGates["formGuard"],
   ) =>
   (request: Request): Promise<Response> =>
-    formGuard(request, (_session, form) =>
-      handleSubmitInner(mode, attendeeId, form),
-    );
+    formGuard(request, (form) => handleSubmitInner(mode, attendeeId, form));
 
 /** Inner submit logic — parse, validate, then run the atomic create or edit. */
 const handleSubmitInner = async (

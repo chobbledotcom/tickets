@@ -80,6 +80,6 @@ export const handleFeatureGet: TypedRouteHandler<
 export const handleFeaturePost: TypedRouteHandler<
   "POST /admin/features/:slug"
 > = (request, { slug }) =>
-  withAuth(request, formPolicyAt("/admin/features/:slug"), (_session, form) =>
+  withAuth(request, formPolicyAt("/admin/features/:slug"), (form) =>
     withAdminFeature(slug, (feature) => saveFeatureChoice(feature, form)),
   );

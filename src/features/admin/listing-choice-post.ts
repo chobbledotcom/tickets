@@ -33,7 +33,7 @@ export const createListingChoicePost = ({
   tab,
 }: ListingChoicePostConfig): IdRouteHandler =>
   listingWithCountHandler(formGuardAt(pattern))(
-    async (listing, _session, form, _request, { id }) => {
+    async (listing, form, _request, { id }) => {
       if (!settingsRead.features[feature]) return notFoundResponse();
       const submitted = form.getNumberArray(fieldName);
       const saved = await withTransaction(async (tx) => {

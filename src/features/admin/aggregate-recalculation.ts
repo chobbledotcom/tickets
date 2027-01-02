@@ -133,7 +133,7 @@ export const createRecalculateHandlers = <T, F extends string, ID>(config: {
       config.withEntity(id)((entity) => config.render(entity)),
     ),
   post: (request, id) =>
-    withAuth(request, formPolicyAt(config.pattern), (_session, form) =>
+    withAuth(request, formPolicyAt(config.pattern), (form) =>
       config.withEntity(id)((entity) =>
         runRecalculatePost({
           fields: config.fields,

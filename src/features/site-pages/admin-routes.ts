@@ -131,7 +131,7 @@ const isEligibleTarget = async (
   );
 };
 
-const handleAddItem = pageFormHandler(async (page, _session, form) => {
+const handleAddItem = pageFormHandler(async (page, form) => {
   const type = form.getString("itemType");
   const itemId = form.getOptionalInt("itemId");
   if (!isSitePageItemType(type) || itemId === null) {

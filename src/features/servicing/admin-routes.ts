@@ -227,7 +227,7 @@ const servicingNewPost =
     formGuard: DestinationGates["formGuard"],
   ): TypedRouteHandler<"POST /admin/servicing/new"> =>
   (request) =>
-    formGuard(request, async (_session, form) => {
+    formGuard(request, async (form) => {
       try {
         const input = await parseServiceInput(form);
         const event = await createServicingEvent(input);
@@ -248,34 +248,32 @@ const servicingEntity =
 const servicingPost = (
   formGuard: DestinationGates["formGuard"],
 ): TypedRouteHandler<"POST /admin/servicing/:id"> =>
-  servicingEntity(formGuard)(
-    async (event, _session, form, _request, { id }) => {
-      const kind = draftFormKind(form);
-      if (kind === SERVICING_FORM_KINDS.cost) {
-        return handleCostPost(event, form).catch(missingEventToNotFound);
-      }
-      if (kind === SERVICING_FORM_KINDS.correction) {
-        return refusedEdit(event, t("servicing.error.invalid_cost"));
-      }
-      try {
-        const updated = await updateServicingEvent(
-          id,
-          (current) => parseServiceInput(form, current),
-          form.getString(SERVICING_REVISION_FIELD),
+  servicingEntity(formGuard)(async (event, form, _request, { id }) => {
+    const kind = draftFormKind(form);
+    if (kind === SERVICING_FORM_KINDS.cost) {
+      return handleCostPost(event, form).catch(missingEventToNotFound);
+    }
+    if (kind === SERVICING_FORM_KINDS.correction) {
+      return refusedEdit(event, t("servicing.error.invalid_cost"));
+    }
+    try {
+      const updated = await updateServicingEvent(
+        id,
+        (current) => parseServiceInput(form, current),
+        form.getString(SERVICING_REVISION_FIELD),
+      );
+      return savedEvent(updated, "servicing.success.updated");
+    } catch (err) {
+      if (err instanceof StaleServicingEditError) {
+        return refusedEdit(
+          err.current,
+          t("servicing.error.event_changed"),
+          SERVICING_REFUSED_STATUS.conflict,
         );
-        return savedEvent(updated, "servicing.success.updated");
-      } catch (err) {
-        if (err instanceof StaleServicingEditError) {
-          return refusedEdit(
-            err.current,
-            t("servicing.error.event_changed"),
-            SERVICING_REFUSED_STATUS.conflict,
-          );
-        }
-        return eventRefusal(err, (message) => refusedEdit(event, message));
       }
-    },
-  );
+      return eventRefusal(err, (message) => refusedEdit(event, message));
+    }
+  });
 
 const servicingAction =
   (run: (id: number) => Promise<Response>) =>
@@ -342,7 +340,7 @@ const costRowMutation =
   ) =>
   (formGuard: DestinationGates["formGuard"]) =>
     servicingCostEntity(formGuard)(
-      async (_event, _session, form, _request, { costId, id }) => {
+      async (_event, form, _request, { costId, id }) => {
         const revision = parsePositiveInt(
           form.getString(SERVICING_FIELDS.costRevision),
         );

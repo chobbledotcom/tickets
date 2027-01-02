@@ -54,7 +54,7 @@ export const createAuthedHandler =
     config: AuthedHandlerConfig<TParams, TContext>,
   ) =>
   (request: Request, params: TParams): Promise<Response> =>
-    withAuth<"form">(request, config.auth, async (_session, form) => {
+    withAuth<"form">(request, config.auth, async (form) => {
       const loaded = config.loadContext
         ? await config.loadContext(params)
         : (undefined as TContext);

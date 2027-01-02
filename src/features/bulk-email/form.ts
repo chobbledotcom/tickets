@@ -3,7 +3,7 @@
  * every owner POST that starts from the compose form runs first.
  */
 
-import { formPost } from "#features/auth/index.ts";
+import { gatedPost } from "#features/auth/index.ts";
 import { errorRedirect } from "#features/http/response.ts";
 import { formPolicyAt } from "#features/http/route-gates.ts";
 import { t } from "#i18n";
@@ -63,7 +63,7 @@ export const validatedEmailPost = (
   pattern: string,
   next: (fields: ValidatedEmailForm, form: FormParams) => Promise<Response>,
 ): RequestRoute =>
-  formPost(formPolicyAt(pattern))(async (form) => {
+  gatedPost(formPolicyAt(pattern))(async (form) => {
     const result = await validateFormBody(form);
     return result instanceof Response ? result : next(result, form);
   });

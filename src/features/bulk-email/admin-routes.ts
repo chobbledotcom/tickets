@@ -282,7 +282,7 @@ const previewGetRoute = authResponsePageRoute(PREVIEW_PATH)(async () => {
 });
 
 /** POST /admin/emails/send — send the saved draft via the bulk provider. */
-const handleSendPost = gatedPostAt("emailSend")(async (_session, _form) => {
+const handleSendPost = gatedPostAt("emailSend")(async (_form) => {
   const draft = await parseSavedDraft();
   if (!draft) {
     return errorRedirect(COMPOSE_PATH, t("bulk_email.no_draft"));

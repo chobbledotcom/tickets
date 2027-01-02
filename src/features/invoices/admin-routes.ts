@@ -219,7 +219,7 @@ const withInvoiceForm = async (
 const handleInvoicePreviewPost: TypedRouteHandler<
   "POST /admin/invoices/preview"
 > = (request) =>
-  withAuth(request, formPolicyAt("invoicePreview"), async (_session, form) =>
+  withAuth(request, formPolicyAt("invoicePreview"), async (form) =>
     withInvoiceForm(
       form,
       settings.invoiceBodyTemplate === ""
@@ -251,7 +251,7 @@ const handleInvoicePreviewPost: TypedRouteHandler<
 const handleInvoiceNewPost: TypedRouteHandler<"POST /admin/invoices/new"> = (
   request,
 ) =>
-  withAuth(request, formPolicyAt("invoiceNew"), async (_session, form) =>
+  withAuth(request, formPolicyAt("invoiceNew"), async (form) =>
     withInvoiceForm(form, INVOICE_BODY_TEMPLATE, async (draft, template) => {
       const bodyHtml = renderInvoiceBody(
         await renderInvoiceText(draftBodyData(draft), template),

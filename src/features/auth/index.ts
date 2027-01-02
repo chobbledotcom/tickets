@@ -10,7 +10,6 @@ import {
   ownerOnlyAudience,
 } from "#shared/admin-surface/definitions.ts";
 import { adminPageAudience } from "#shared/admin-surface/index.ts";
-import type { FormParams } from "#shared/forms/data.ts";
 import type { RequestRoute, ResponseHandler } from "#shared/response/steps.ts";
 import {
   type AdminLevel,
@@ -206,13 +205,13 @@ export type Guard<TArgs extends unknown[]> = (
 export type SessionGuard = Guard<[]>;
 
 /** Turn a form or multipart auth policy into a route gate that yields its
- *  session and parsed body. */
+ *  parsed body. */
 export const formGuard =
   <T extends "form" | "multipart">(
     policy: AuthPolicy<T>,
-  ): Guard<[session: AuthSession, body: ParsedBody<T>]> =>
+  ): Guard<[body: ParsedBody<T>]> =>
   (request, handler) =>
-    withAuth(request, policy, (session, body) => handler(session, body));
+    withAuth(request, policy, (body) => handler(body));
 
 /** Factory for authenticated GET routes whose builder returns a Response. */
 export const authResponsePage =
@@ -280,9 +279,7 @@ export const authenticateFor = async <T extends BodyMode>(
 export async function withAuth<T extends BodyMode>(
   request: Request,
   policy: AuthPolicy<T>,
-  handler: ResponseHandler<
-    [session: AuthSession, body: ParsedBody<T>, authKind: AuthKind]
-  >,
+  handler: ResponseHandler<[body: ParsedBody<T>, authKind: AuthKind]>,
 ): Promise<Response> {
   const auth = await authenticateFor(request, policy);
   if (isResponse(auth)) return auth;
@@ -294,24 +291,18 @@ export async function withAuth<T extends BodyMode>(
   );
   if (isResponse(body)) return body;
   return enterAdminSurface(auth.session, () =>
-    handler(auth.session, body as ParsedBody<T>, auth.authKind),
+    handler(body as ParsedBody<T>, auth.authKind),
   );
 }
 
 /** A curried POST route: authenticate under `policy`, then run `handle`. */
 export const gatedPost =
   <T extends BodyMode>(policy: AuthPolicy<T>) =>
-  (handle: ResponseHandler<[session: AuthSession, body: ParsedBody<T>]>) =>
+  (handle: ResponseHandler<[body: ParsedBody<T>]>) =>
   (request: Request): Promise<Response> =>
     withAuth(request, policy, handle);
 
 /** A content-editor POST whose body carries uploaded files. */
 export const contentMultipartRoute: (
-  handle: ResponseHandler<[session: AuthSession, body: FormData]>,
+  handle: ResponseHandler<[body: FormData]>,
 ) => RequestRoute = gatedPost(CONTENT_MULTIPART);
-
-/** A {@link gatedPost} whose handler reads only the parsed form. */
-export const formPost =
-  (policy: AuthPolicy<"form">) =>
-  (handle: ResponseHandler<[form: FormParams]>): RequestRoute =>
-    gatedPost(policy)((_session, form) => handle(form));

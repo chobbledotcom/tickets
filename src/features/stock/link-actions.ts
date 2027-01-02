@@ -107,7 +107,7 @@ const stockLinkForm =
       settingsRead.features[STOCK_SYSTEM.feature]
         ? load(id)
         : Promise.resolve(null),
-    )(formGuard)((_row, _session, form, request, params) =>
+    )(formGuard)((_row, form, request, params) =>
       run(destination, form, request, params),
     );
 

@@ -142,7 +142,7 @@ const createOrReplayReview = async (input: ReviewInput): Promise<Response> => {
 };
 
 const handleCreateReview: RouteHandlerFn = (request) =>
-  withAuth(request, recordJsonPolicy(reviewRecord.list), (_session, rawBody) =>
+  withAuth(request, recordJsonPolicy(reviewRecord.list), (rawBody) =>
     answerParsed(
       parseApiBody(ADMIN_API_RESOURCES.reviews.createBodySchema, rawBody),
       (body) => answerParsed(inputForCreate(body, null), createOrReplayReview),

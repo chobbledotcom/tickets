@@ -5,7 +5,7 @@
 import { imageTargetsPart } from "#db/images.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import type { AuthSession, Guard } from "#features/auth/index.ts";
+import type { Guard } from "#features/auth/index.ts";
 import {
   createIdEntityHandler,
   type IdParam,
@@ -78,7 +78,6 @@ const handleImageNewGet = (): Response | Promise<Response> =>
   withStorageEnabled(() => htmlResponse(adminImageNewPage()));
 
 const handleImageCreatePost = (
-  _session: AuthSession,
   formData: FormData,
 ): Response | Promise<Response> =>
   withStorageEnabled(() =>
@@ -105,7 +104,7 @@ const handleImageEditGet = imageGet(async (image, request) => {
   );
 });
 
-const handleImageEditPost = imagePost(async (image, _session, form) => {
+const handleImageEditPost = imagePost(async (image, form) => {
   const targets = parseItemLinkTargets(form, "imageItems");
   if (!targets.ok) {
     return imageRefusalRedirect("imageEdit", image.id, targets.error);
@@ -149,7 +148,7 @@ const confirmDelete = (form: FormParams, image: Image): string | null =>
     ? null
     : t("images.delete.mismatch");
 
-const handleImageDeletePost = imagePost(async (image, _session, form) => {
+const handleImageDeletePost = imagePost(async (image, form) => {
   const mismatch = confirmDelete(form, image);
   if (mismatch) {
     return imageRefusalRedirect("imageDelete", image.id, mismatch);

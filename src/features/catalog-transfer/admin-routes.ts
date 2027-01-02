@@ -94,7 +94,7 @@ const handleImportGet: TypedRouteHandler<"GET /admin/catalog/import"> =
   contentPage(() => adminCatalogImportPage());
 
 const handleImportPost: TypedRouteHandler<"POST /admin/catalog/import"> =
-  contentMultipartRoute(async (_session, formData) => {
+  contentMultipartRoute(async (formData) => {
     // The interactive create paths scrub demo-mapped fields, and clear
     // webhook URLs, as they parse the form. A raw import blob bypasses all
     // of that. Disable catalog import entirely in demo mode rather than

@@ -316,7 +316,7 @@ const commitListingChildren = async (
 };
 
 export const handleAdminListingChildren: TypedRouteHandler<"POST /admin/listing/:id/children"> =
-  listingChildrenHandler(async (listing, _session, form, _request, { id }) => {
+  listingChildrenHandler(async (listing, form, _request, { id }) => {
     const submitted = parseIdList(
       form,
       "childListingIds",

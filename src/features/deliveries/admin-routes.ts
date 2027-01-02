@@ -213,7 +213,8 @@ const markDateAllowed = (session: AuthSession, date: string): boolean => {
 /** Handle POST /admin/deliveries/mark — toggle a leg done, scoped to the
  * agent's own logistics agents and to the run-sheet day it was shown on. */
 const handleDeliveriesMark = (request: Request): Promise<Response> =>
-  withAuth(request, DELIVERY_FORM, async (session, form) => {
+  withAuth(request, DELIVERY_FORM, async (form) => {
+    const session = requireRequestSession();
     const attendeeId = form.getOptionalInt("attendeeId");
     const listingId = form.getOptionalInt("listingId");
     const kind = form.getString("kind");

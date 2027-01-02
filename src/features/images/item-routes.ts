@@ -190,15 +190,14 @@ const createItemImageHandlers = <T>(
     },
   );
   const set = itemHandler(formGuard(config.formPolicy))(
-    async (item, _session, form, _request, { id }) => setItem(form, item, id),
+    async (item, form, _request, { id }) => setItem(form, item, id),
   );
   const { multipartPolicy } = config;
   const upload: RouteHandlerFn | null =
     multipartPolicy === null
       ? null
       : itemHandler(formGuard(multipartPolicy))(
-          (item, _session, formData, _request, { id }) =>
-            uploadItem(formData, item, id),
+          (item, formData, _request, { id }) => uploadItem(formData, item, id),
         );
   return { set, upload };
 };

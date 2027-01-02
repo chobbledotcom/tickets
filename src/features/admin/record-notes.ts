@@ -210,7 +210,7 @@ export const recordNoteFeature = <Record extends { id: number }>(
     );
 
   const addPost: RecordNoteHandlers["addPost"] = (request, id) =>
-    withForm(request, async (_session, form) => {
+    withForm(request, async (form) => {
       const note = readSubmittedMarkdown(form, "note");
       const returnUrl = form.getString("returnUrl");
       // Re-render in place on a blank note (preserving the return target)
@@ -255,7 +255,7 @@ export const recordNoteFeature = <Record extends { id: number }>(
     })(request, { id, noteId });
 
   const deletePost: RecordNoteHandlers["deletePost"] = (request, id, noteId) =>
-    deleteAuth.withForm(request, async (_session, form) => {
+    deleteAuth.withForm(request, async (form) => {
       if (!(await deleteNotes(targetOf(id), [noteId]))) {
         return notFoundResponse();
       }

@@ -35,6 +35,7 @@ import { apiBodyRoute, parseApiBody } from "#shared/rest/crud-parsers.ts";
 import { recordJsonPolicy } from "#shared/rest/record-api.ts";
 import type { RefusalWords } from "#shared/rest/record-command.ts";
 import { apiFailureResponse } from "#shared/rest/record-failure.ts";
+import { requireRequestSession } from "#shared/session/context.ts";
 import type {
   LinkFailure,
   LinkResult,
@@ -116,7 +117,7 @@ export const stockRowBodyRoute = <Schema extends v.GenericSchema>(
 ): RouteHandlerFn => {
   const missing = () => apiFailureResponse(spec.label, { kind: "not-found" });
   return (request, params) =>
-    withAuth(request, spec.policy, async (session, body) => {
+    withAuth(request, spec.policy, async (body) => {
       const id = params[spec.idParam] as number;
       const parsed = parseApiBody(spec.schema, body);
       if (!parsed.ok) {
@@ -124,7 +125,7 @@ export const stockRowBodyRoute = <Schema extends v.GenericSchema>(
           ? apiErrorResponse(parsed.error)
           : missing();
       }
-      return await run(id, parsed.value, params, session);
+      return await run(id, parsed.value, params, requireRequestSession());
     });
 };
 

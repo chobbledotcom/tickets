@@ -33,6 +33,7 @@ import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
 import { nowIso } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { ResponseHandler } from "#shared/response/steps.ts";
+import { requireRequestSession } from "#shared/session/context.ts";
 import {
   type TaxedCharge,
   type TaxedOrder,
@@ -172,7 +173,7 @@ const loadedEntryPage = async <Loaded>(
 const postedTransferRoute =
   (pattern: string, handler: PostedTransferHandler) =>
   (request: Request, params: IdParam): Promise<Response> =>
-    formGuardAt(pattern)(request, async (_session, form) => {
+    formGuardAt(pattern)(request, async (form) => {
       const posted = await editPostedTransfer(params.id, form);
       if (!posted) return notFoundResponse();
       const { transfer, redirectUrl } = posted;
@@ -250,29 +251,26 @@ const addEntry = async (
 export const handleLedgerEntryAddPost: TypedRouteHandler<
   "POST /admin/ledger/:type/:ref/add"
 > = (request, { type, ref }) =>
-  formGuardAt("/admin/ledger/:type/:ref/add")(
-    request,
-    async (session, form) => {
-      const loaded = await loadAddableAccount(type, ref);
-      if (!loaded) return notFoundResponse();
-      const returnUrl = returnUrlFromForm(
-        form,
-        accountStatementPath(loaded.account),
-      );
-      const redirectUrl = ledgerEntryAddHref(loaded.account, returnUrl);
-      const parsed = defineLedgerEntryAddForm(loaded.options).validate(form);
-      if (!parsed.valid) return errorRedirect(redirectUrl, parsed.error);
-      const refusal = await addEntry(
-        loaded,
-        form,
-        parsed.values,
-        String(session.userId),
-      );
-      if (refusal !== null) return errorRedirect(redirectUrl, refusal);
-      await logActivity("Manual ledger entry added");
-      return redirect(returnUrl, t("admin.ledger.flash.added"), true);
-    },
-  );
+  formGuardAt("/admin/ledger/:type/:ref/add")(request, async (form) => {
+    const loaded = await loadAddableAccount(type, ref);
+    if (!loaded) return notFoundResponse();
+    const returnUrl = returnUrlFromForm(
+      form,
+      accountStatementPath(loaded.account),
+    );
+    const redirectUrl = ledgerEntryAddHref(loaded.account, returnUrl);
+    const parsed = defineLedgerEntryAddForm(loaded.options).validate(form);
+    if (!parsed.valid) return errorRedirect(redirectUrl, parsed.error);
+    const refusal = await addEntry(
+      loaded,
+      form,
+      parsed.values,
+      String(requireRequestSession().userId),
+    );
+    if (refusal !== null) return errorRedirect(redirectUrl, refusal);
+    await logActivity("Manual ledger entry added");
+    return redirect(returnUrl, t("admin.ledger.flash.added"), true);
+  });
 
 export const handleLedgerEntryEditGet: TypedRouteHandler<
   "GET /admin/ledger/entries/:id/edit"

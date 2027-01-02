@@ -388,21 +388,17 @@ const warehouseHandlers: Record<keyof typeof WAREHOUSE_CUSTOM, RouteHandlerFn> =
       jsonResponse(warehouseSettingsPayload()),
     ),
     updateSettings: (request) =>
-      withAuth(
-        request,
-        recordJsonPolicy("settingsWarehouse"),
-        async (_session, body) => {
-          const parsed = parseApiBody(
-            WAREHOUSE_CUSTOM.updateSettings.bodySchema,
-            body,
-          );
-          if (!parsed.ok) return apiErrorResponse(parsed.error);
-          const { reserved_ready_for_kit: ready } = parsed.value;
-          await settings.update.warehouseReservedReady(ready);
-          await logActivity("Warehouse settings updated");
-          return jsonResponse(warehouseSettingsPayload());
-        },
-      ),
+      withAuth(request, recordJsonPolicy("settingsWarehouse"), async (body) => {
+        const parsed = parseApiBody(
+          WAREHOUSE_CUSTOM.updateSettings.bodySchema,
+          body,
+        );
+        if (!parsed.ok) return apiErrorResponse(parsed.error);
+        const { reserved_ready_for_kit: ready } = parsed.value;
+        await settings.update.warehouseReservedReady(ready);
+        await logActivity("Warehouse settings updated");
+        return jsonResponse(warehouseSettingsPayload());
+      }),
   };
 
 const warehouseSettingsApiRoutes = customResourceRoutes(

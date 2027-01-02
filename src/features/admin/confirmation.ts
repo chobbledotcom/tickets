@@ -8,7 +8,6 @@ import {
   readWhenPresent,
 } from "#db/fill-together.ts";
 import {
-  type AuthSession,
   formGuard,
   formPolicyFor,
   type Guard,
@@ -37,8 +36,8 @@ import type { ParamsRoute, ResponseHandler } from "#shared/response/steps.ts";
 import { fillRoutePattern } from "#shared/route-pattern.ts";
 import { verifyIdentifier } from "#shared/validation/confirmation.ts";
 
-/** Form guard: require auth + CSRF, call handler with session and form */
-export type FormGuard<TSession> = Guard<[TSession, FormParams]>;
+/** Form guard: require auth + CSRF, call handler with form */
+export type FormGuard = Guard<[FormParams]>;
 
 /** The configured label, calling a getter at request time so module scope
  * never needs the message catalog. */
@@ -136,7 +135,7 @@ export const verifiedDelete =
  * declaration at the handler's own path. */
 export type AuthOption = {
   requireSession: SessionGuard;
-  withForm: FormGuard<AuthSession>;
+  withForm: FormGuard;
 };
 
 /** Configuration for creating confirmed-action GET/POST handler pair */
@@ -299,7 +298,7 @@ export const createConfirmedHandlers = <T>(
   };
 
   const post = (request: Request, id: number): Promise<Response> =>
-    withForm(request, (_session, form) =>
+    withForm(request, (form) =>
       withModel(id, !config.guardInTx, async (result, partGuard) => {
         const refusal = await preGuardRedirect(result, id, partGuard);
         if (refusal) return refusal;
