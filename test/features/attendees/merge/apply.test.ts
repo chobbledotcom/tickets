@@ -11,6 +11,8 @@ import { seedListingLevelQuestion } from "#test-utils/db-helpers/question-seeds.
 import { readTestPart, recordQueries } from "#test-utils/record-queries.ts";
 import { withTestSession } from "#test-utils/session.ts";
 import {
+  applyMerge,
+  buildMergeDiff,
   createAttendee,
   createFreeTextQuestion,
   createMergePair,
@@ -190,10 +192,22 @@ describeWithEnv("attendee merge service", { db: true }, () => {
 
     it("reads both attendees' free-text answers in two statements inside one batch", async () => {
       const { target, source } = await createMergePair();
+      const diff = await buildMergeDiff({ source, target });
       const seen: string[] = [];
       const restore = recordQueries(seen);
       try {
-        await mergedLineTexts(source, target);
+        await applyMerge({
+          decision: {
+            answers: {},
+            bookings: {},
+            money: {},
+            pii: {},
+            version: diff.version,
+          },
+          diff,
+          source,
+          target,
+        });
       } finally {
         restore();
       }

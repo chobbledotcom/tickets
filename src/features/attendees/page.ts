@@ -245,11 +245,7 @@ export const logisticsPanel = (submitted?: SubmittedLogistics) =>
 const actionsPanel = postPanelPart(
   (entity: CustomerMoneyRecord, ctx) =>
     combinePageParts({
-      merge: mergePanelPart(
-        entity.attendee,
-        entity.existing,
-        ctx.query.get("token"),
-      ),
+      merge: mergePanelPart(entity.attendee, ctx.query.get("token")),
       paymentMove: paymentMovePart([entity.attendee.id]),
     }),
   ({ merge, paymentMove }, entity: CustomerMoneyRecord, ctx) => [

@@ -3,20 +3,15 @@
  */
 
 import { ledgerLegs, saleLeg } from "#accounting/projection-sql.ts";
-import { hmacHash, hmacHashSync } from "#crypto/hashing.ts";
+import { hmacHash } from "#crypto/hashing.ts";
 import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
-import {
-  type ListingAttendeeRow,
-  SUBSCRIPTION_PLAN_COLUMNS,
-} from "#db/attendee-types.ts";
+import { SUBSCRIPTION_PLAN_COLUMNS } from "#db/attendee-types.ts";
 import {
   knownPart,
   type PagePart,
   pageExists,
   pageRows,
-  primaryPageRows,
   projectPageRows,
-  projectPart,
   readPart,
 } from "#db/fill-together.ts";
 import { columnFrom } from "#db/query.ts";
@@ -27,7 +22,6 @@ import {
   greaterThan,
   hasIdsToRead,
   type IdFilter,
-  type NonEmptyIds,
   type ValuesStatement,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
@@ -44,7 +38,6 @@ import {
 import { fieldById, unique } from "#fp";
 import type { AttendeeSort } from "#shared/attendees/list-controls.ts";
 import { CRYPTO_CONCURRENCY, mapConcurrent } from "#shared/concurrency.ts";
-import { groupToMapForKeys } from "#shared/fp/records.ts";
 import type { PagedRows } from "#shared/paged-read.ts";
 import type { Attendee } from "#types";
 import { ATTENDEE_KIND } from "./kind.ts";
@@ -60,7 +53,6 @@ import {
   bookingRow,
   type GetAttendeesQuery,
   getAttendees,
-  IS_ATTENDEE_KIND,
   pricePaidFromLedger,
   refundedFromLedger,
   refundedRowOf,
@@ -96,42 +88,6 @@ export const listingAttendeeRowColumnsFrom = (
 
 export const LISTING_ATTENDEE_ROW_COLS =
   listingAttendeeRowColumnsFrom("listing_attendees");
-
-const mergeBookingsStatement = <Row>(
-  select: SqlStatement,
-  where: SqlStatement,
-) =>
-  typedSql<RowsStatement<Row>>(
-    sql`SELECT ${select} FROM listing_attendees WHERE ${where}
-        ORDER BY start_at, listing_id`,
-  );
-
-export const mergeBookingsByIdsPart = (
-  attendeeIds: NonEmptyIds,
-): PagePart<Map<number, ListingAttendeeRow[]>> =>
-  projectPart(
-    primaryPageRows(
-      mergeBookingsStatement<ListingAttendeeRow & { attendee_id: number }>(
-        sql`attendee_id, ${LISTING_ATTENDEE_ROW_COLS}`,
-        sql`attendee_id IN (${sqlList(attendeeIds)})`,
-      ),
-    ),
-    groupToMapForKeys(
-      attendeeIds,
-      (row) => row.attendee_id,
-      ({ attendee_id: _attendeeId, ...booking }) => booking,
-    ),
-  );
-
-/** A token-addressed source's bookings, so the first page batch can name it. */
-export const mergeBookingsByTokenPart = (token: string) =>
-  primaryPageRows(
-    mergeBookingsStatement<ListingAttendeeRow>(
-      LISTING_ATTENDEE_ROW_COLS,
-      sql`attendee_id = (SELECT attendee.id FROM attendees AS attendee
-        WHERE attendee.ticket_token_index = ${hmacHashSync(token)} AND ${IS_ATTENDEE_KIND})`,
-    ),
-  );
 
 /**
  * The fields the browsing tables (the dashboard's newest attendees and the

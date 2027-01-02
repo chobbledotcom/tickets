@@ -9,7 +9,7 @@ import {
   type BookingSlotValues,
   slotOfRow,
 } from "#db/attendees/booking-slot.ts";
-import { map, mapNotNullish } from "#fp";
+import { mapNotNullish } from "#fp";
 import {
   CONTACT_INFO_FIELDS,
   type ContactInfoKey,
@@ -111,47 +111,6 @@ export const nonConflictAnswerLabel = (
     ),
     from: "source",
   };
-};
-
-const joinMapped =
-  <T>(fn: (item: T) => string) =>
-  (items: T[]): string =>
-    map(fn)(items).join(",");
-
-const joinAnswerEntries = joinMapped(
-  ([qid, aid]: readonly [number, number]) => `${qid}=${aid}`,
-);
-
-const joinBookingKeys = joinMapped(rowBookingKey);
-
-const joinSideAnswers = (
-  answerItems: AttendeeMergeDiffAnswerItem[],
-  key: "targetAnswerId" | "sourceAnswerId",
-): string => {
-  const entries = mapNotNullish((item: AttendeeMergeDiffAnswerItem) => {
-    const answerId = item[key];
-    return answerId === null ? null : ([item.questionId, answerId] as const);
-  })(answerItems);
-  return joinAnswerEntries(entries);
-};
-
-/** Compute a version string from diff inputs to detect stale previews. */
-export const computeVersion = (
-  targetId: number,
-  sourceId: number,
-  answerItems: AttendeeMergeDiffAnswerItem[],
-  targetBookings: ListingAttendeeRow[],
-  sourceBookings: ListingAttendeeRow[],
-): string => {
-  const parts = [
-    `t:${targetId}`,
-    `s:${sourceId}`,
-    `ta:${joinSideAnswers(answerItems, "targetAnswerId")}`,
-    `sa:${joinSideAnswers(answerItems, "sourceAnswerId")}`,
-    `tb:${joinBookingKeys(targetBookings)}`,
-    `sb:${joinBookingKeys(sourceBookings)}`,
-  ];
-  return parts.join("|");
 };
 
 /** Compare all choices, even if the listing no longer asks the question. */

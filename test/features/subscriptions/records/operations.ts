@@ -41,6 +41,7 @@ import {
 import type {
   AttendeeMergeDecisionInput,
   AttendeeMergeValidationResult,
+  ReviewedCustomer,
 } from "#features/attendees/merge-types.ts";
 import {
   liveBookingOfAttendees,
@@ -233,13 +234,14 @@ const desiredLine = (
 });
 
 const merge = async (input: RecordScenario): Promise<MergeStage> => {
+  const customers = await queryAllPrimary<ReviewedCustomer>(
+    sql`SELECT id, pii_blob, status_id, email_pending, webhooks_pending
+          FROM attendees WHERE id IN (1, 2)`,
+  );
+  const customer = (id: number) => customers.find((row) => row.id === id)!;
   const diff = await buildAttendeeMergeDiff({
-    sourceBookings: (await loadExistingLines(1)).map((line) => line.booking),
-    sourceId: 1,
-    sourcePii: pii,
-    targetBookings: (await loadExistingLines(2)).map((line) => line.booking),
-    targetId: 2,
-    targetPii: pii,
+    sourcePii: { ...customer(1), ...pii },
+    targetPii: { ...customer(2), ...pii },
   });
   const takeSource =
     input.operation === "merge-take-source" ||

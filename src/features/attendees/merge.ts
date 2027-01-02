@@ -4,10 +4,7 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import { decryptAttendeeOrNull } from "#db/attendees/pii.ts";
-import {
-  getAttendeeRaw,
-  mergeBookingsByIdsPart,
-} from "#db/attendees/queries.ts";
+import { getAttendeeRaw } from "#db/attendees/queries.ts";
 import { updateAttendeePII } from "#db/attendees/update.ts";
 import type { TxScope } from "#db/client.ts";
 import { syncAttendeeContactTokens } from "#db/contact-tokens.ts";
@@ -19,16 +16,15 @@ import {
 } from "#features/http/entity.ts";
 import { errorRedirect, redirect } from "#features/http/response.ts";
 import { formGuardAt } from "#features/http/route-gates.ts";
-import { filter, map, pipe, requiredMapValue } from "#fp";
+import { filter, map, pipe } from "#fp";
 import { t } from "#i18n";
 import { contactInfoFrom } from "#shared/contact/info.ts";
 import type { FormParams } from "#shared/forms/data.ts";
 import type { ParamsRoute } from "#shared/response/steps.ts";
 import type { Attendee } from "#types";
 import { validateAttendeeMergeDecision } from "./merge-diff-rules.ts";
-import { applyAttendeeMerge } from "./merge-engine.ts";
+import { applyAttendeeMerge, buildAttendeeMergeDiff } from "./merge-engine.ts";
 import {
-  buildMergeDiffFor,
   type MergeSourceLookup,
   mergeSourcePart,
   parseMergeDecisionForm,
@@ -232,14 +228,10 @@ export const handleMergePost: ParamsRoute<AttendeeRouteParams> = mergeHandler(
     const input = await validateMergePostInput(target.id, form);
     if (!input.ok) return input.response;
     const { source, sourceToken } = input;
-    const bookingsByAttendee = await readPart(
-      mergeBookingsByIdsPart([target.id, source.id]),
-    );
-    const bookings = {
-      sourceBookings: requiredMapValue(bookingsByAttendee, source.id),
-      targetBookings: requiredMapValue(bookingsByAttendee, target.id),
-    };
-    const diff = await buildMergeDiffFor(target, source, bookings);
+    const diff = await buildAttendeeMergeDiff({
+      sourcePii: source,
+      targetPii: target,
+    });
     const decision = parseMergeDecisionForm(form, diff);
     // Show the current preview with the reason that the merge stopped.
     const mergePanel = `/admin/attendees/${target.id}/actions?token=${encodeURIComponent(
