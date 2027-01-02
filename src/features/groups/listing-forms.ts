@@ -211,8 +211,8 @@ const confirmRemoveListings = async ({
 export const groupRemoveListingsRoutes = guardedDestinationRoutes({
   groupRemoveListings: {
     get: ({ pageGuard }) =>
-      createIdEntityHandler(getGroupById)(pageGuard)(
-        (group, _session, request) => renderRemoveListingsPage(group, request),
+      createIdEntityHandler(getGroupById)(pageGuard)((group, request) =>
+        renderRemoveListingsPage(group, request),
       ),
     post: ({ formPolicy }) =>
       createVerifiedFormRoute<{ id: number }, Group>({

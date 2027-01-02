@@ -15,6 +15,7 @@ import { htmlResponse } from "#features/http/response.ts";
 import { pageGuardRun } from "#features/http/route-gates.ts";
 import type { TypedRouteHandler } from "#features/http/router.ts";
 import { apiDocs } from "#shared/admin-api-example/index.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import { adminPattern } from "#shared/admin-surface/index.ts";
 import { getFlash, setFlashContext } from "#shared/flash/context.ts";
 import { writeAccessFor } from "#shared/records/write-access.ts";
@@ -67,9 +68,9 @@ const apiKeyPage: EntityPage<ApiKeyDisplay> = defineEntityPage({
 const handleApiDocsGet: TypedRouteHandler<"GET /admin/api-keys/docs"> = (
   request,
 ) =>
-  pageGuardRun("/admin/api-keys/docs", request, (session) => {
+  pageGuardRun("/admin/api-keys/docs", request, () => {
     const docs = apiDocs({
-      access: writeAccessFor(session.adminLevel),
+      access: writeAccessFor(currentAdminSurface().adminLevel),
       features: settingsRead.features,
     });
     return htmlResponse(adminApiDocsPage(docs.public, docs.admin));

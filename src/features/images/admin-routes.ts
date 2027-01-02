@@ -86,7 +86,7 @@ const handleImageCreatePost = (
     ),
   );
 
-const handleImageEditGet = imageGet(async (image, _session, request) => {
+const handleImageEditGet = imageGet(async (image, request) => {
   if (image.deletePending)
     return adminRedirect(
       "imageDelete",

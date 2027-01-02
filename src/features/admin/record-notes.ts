@@ -241,7 +241,7 @@ export const recordNoteFeature = <Record extends { id: number }>(
   const noteGetHandler = noteEntityHandler(deleteAuth.requireSession);
 
   const deleteGet: RecordNoteHandlers["deleteGet"] = (request, id, noteId) =>
-    noteGetHandler(async (note, _session, request, _params) => {
+    noteGetHandler(async (note, request, _params) => {
       await addPageImageUrls([note.note]);
       return htmlResponse(
         adminNoteDeletePage({

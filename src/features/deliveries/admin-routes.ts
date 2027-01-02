@@ -147,7 +147,8 @@ const loadLegLookups = async (legs: AgentRunLeg[]): Promise<LegLookups> => {
 
 /** Handle GET /admin/deliveries. The date scope is the module header's agent
  * pin for agents and the calendar picker for staff. */
-const handleDeliveriesGet = deliveryPage(async (session, request) => {
+const handleDeliveriesGet = deliveryPage(async (request) => {
+  const session = requireRequestSession();
   const staff = isStaffRole(session.adminLevel);
   const today = todayDateInTz(settingsRead.timezone);
   // Only staff can open a different date. An agent's date and month params

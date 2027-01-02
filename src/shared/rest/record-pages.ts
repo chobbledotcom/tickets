@@ -20,11 +20,7 @@ import {
   pageRoutes,
   type RouteTable,
 } from "#features/admin/route-tables.ts";
-import {
-  type AuthSession,
-  authPage,
-  type SessionGuard,
-} from "#features/auth/index.ts";
+import { authPage, type SessionGuard } from "#features/auth/index.ts";
 import type { IdRouteHandler } from "#features/http/entity.ts";
 import {
   errorRedirect,
@@ -162,11 +158,11 @@ export type RecordPagesConfig<
 /** The gates the six standard routes run, each from the route it guards. */
 type RecordGates = {
   create: FormGuard;
-  delete: SessionGuard<AuthSession>;
+  delete: SessionGuard;
   deleteForm: FormGuard;
   edit: FormGuard | null;
-  list: SessionGuard<AuthSession>;
-  new: SessionGuard<AuthSession> | null;
+  list: SessionGuard;
+  new: SessionGuard | null;
 };
 
 const recordGates = (

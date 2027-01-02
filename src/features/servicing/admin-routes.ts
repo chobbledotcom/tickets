@@ -8,7 +8,6 @@ import {
 } from "#db/listings/records.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import type { AuthSession } from "#features/auth/index.ts";
 import {
   createEntityHandler,
   createIdEntityHandler,
@@ -33,7 +32,6 @@ import {
   selectedListingQuantities,
   selectedStartDate,
 } from "#shared/order/select.ts";
-import { requireRequestSession } from "#shared/session/context.ts";
 import { parsePositiveMinorUnits } from "#shared/validation/money.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import { type ServicingCostRecord, servicingCostsPart } from "./cost-legs.ts";
@@ -77,10 +75,7 @@ const createPrefillFromRequest = (request: Request): ServicingPrefill => {
   };
 };
 
-const renderCreate = async (
-  _session: AuthSession,
-  request: Request,
-): Promise<string> =>
+const renderCreate = async (request: Request): Promise<string> =>
   renderServicingPage({
     event: null,
     listings: listingsForServicingEdit(await getAllListings()),
@@ -241,7 +236,7 @@ const servicingNewPost =
         if (!(err instanceof ServicingInputError)) throw err;
         setFlashContext({ error: err.message });
         return htmlResponse(
-          await renderCreate(requireRequestSession(), request),
+          await renderCreate(request),
           SERVICING_REFUSED_STATUS.invalid,
         );
       }

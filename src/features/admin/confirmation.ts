@@ -8,7 +8,6 @@ import {
   readWhenPresent,
 } from "#db/fill-together.ts";
 import {
-  type AuthSession,
   formGuard,
   formPolicyFor,
   type Guard,
@@ -135,7 +134,7 @@ export const verifiedDelete =
 /** An explicit guard pair. Without one, both guards derive from the route
  * declaration at the handler's own path. */
 export type AuthOption = {
-  requireSession: SessionGuard<AuthSession>;
+  requireSession: SessionGuard;
   withForm: FormGuard;
 };
 

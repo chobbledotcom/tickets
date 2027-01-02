@@ -110,7 +110,7 @@ const InvoiceNewQuerySchema = v.object({
 });
 
 const handleInvoiceNewGet: TypedRouteHandler<"GET /admin/invoices/new"> =
-  authPageAt("invoiceNew")(async (_session, request) => {
+  authPageAt("invoiceNew")(async (request) => {
     const { attendee: attendeeId } = readSearchParams(
       request,
       InvoiceNewQuerySchema,

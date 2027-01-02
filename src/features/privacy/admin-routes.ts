@@ -82,30 +82,28 @@ const paymentWorkCursor = (request: Request) => {
   return {};
 };
 
-const privacyGetRoute = authResponsePageRoute(PRIVACY_PATH)(
-  async (_session, request) => {
-    const refundCursor = new URL(request.url).searchParams.get("refund_after");
-    const refundAfter =
-      refundCursor === null
-        ? undefined
-        : await readProviderRefundCursor(refundCursor);
-    if (refundAfter === null) {
-      return htmlResponse(t("privacy.refunds.invalid_cursor"), 400);
-    }
-    const queues = await readPage({
-      paymentWorkPage: orphanPaymentWorkPart(paymentWorkCursor(request)),
-      providerRefundCases: providerRefundCasesPart(refundAfter),
-      purgeableOrphanCount: purgeableOrphanCountPart(nowIso()),
-    });
-    return htmlResponse(
-      adminPrivacyPage({
-        ...queues,
-        autoPurgeOrphans: settings.autoPurgeOrphans,
-        orphanRetention: settings.orphanPurgeRetention,
-      }),
-    );
-  },
-);
+const privacyGetRoute = authResponsePageRoute(PRIVACY_PATH)(async (request) => {
+  const refundCursor = new URL(request.url).searchParams.get("refund_after");
+  const refundAfter =
+    refundCursor === null
+      ? undefined
+      : await readProviderRefundCursor(refundCursor);
+  if (refundAfter === null) {
+    return htmlResponse(t("privacy.refunds.invalid_cursor"), 400);
+  }
+  const queues = await readPage({
+    paymentWorkPage: orphanPaymentWorkPart(paymentWorkCursor(request)),
+    providerRefundCases: providerRefundCasesPart(refundAfter),
+    purgeableOrphanCount: purgeableOrphanCountPart(nowIso()),
+  });
+  return htmlResponse(
+    adminPrivacyPage({
+      ...queues,
+      autoPurgeOrphans: settings.autoPurgeOrphans,
+      orphanRetention: settings.orphanPurgeRetention,
+    }),
+  );
+});
 
 type RefundCaseRoute = (
   request: Request,

@@ -43,7 +43,7 @@ import {
   filterByAttributes,
   selectedAttributeFiltersFromRequest,
 } from "#features/attributes/filter.ts";
-import { type AuthSession, withSession } from "#features/auth/index.ts";
+import { withSession } from "#features/auth/index.ts";
 import { groupMembersPart } from "#features/groups/filter.ts";
 import { activeHolidaysPart } from "#features/holidays/db.ts";
 import {
@@ -216,15 +216,14 @@ const listingIndex = async (
 /** Editors land on this page, so it is gated to content roles (staff +
  * editor). The template renders role-aware columns and links, so editors see
  * no financials or forbidden detail links. */
-const renderAdminListings = async (
-  session: AuthSession,
-  request: Request,
-): Promise<string> => {
+const renderAdminListings = async (request: Request): Promise<string> => {
   const { attributeContext, groupId, groups, shownListings, unbookableIds } =
     await listingIndex(request, true);
   return adminListingsPage(
     shownListings,
-    session.adminLevel === "editor" ? undefined : settings.listingColumnLayout,
+    currentAdminSurface().adminLevel === "editor"
+      ? undefined
+      : settings.listingColumnLayout,
     attributeContext,
     unbookableIds,
     { activeGroupId: groupId, groups },

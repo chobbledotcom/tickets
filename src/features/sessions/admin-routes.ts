@@ -17,9 +17,9 @@ import { adminSessionsPage } from "./templates.tsx";
  * Handle GET /admin/sessions
  */
 const handleAdminSessionsGet: TypedRouteHandler<"GET /admin/sessions"> =
-  authPageAt("/admin/sessions")(async (session) => {
+  authPageAt("/admin/sessions")(async () => {
     const sessions = await getAllSessions();
-    const tokenHash = await hashSessionToken(session.token);
+    const tokenHash = await hashSessionToken(requireRequestSession().token);
     return adminSessionsPage(sessions, tokenHash);
   });
 

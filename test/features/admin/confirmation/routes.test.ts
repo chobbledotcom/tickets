@@ -13,7 +13,6 @@ import {
   createConfirmedHandlers,
   createVerifiedFormRoute,
 } from "#features/admin/confirmation.ts";
-import type { AuthSession } from "#features/auth/index.ts";
 import { setFlashContext } from "#shared/flash/context.ts";
 import { FormParams } from "#shared/forms/data.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
@@ -389,7 +388,7 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
         auth: {
           requireSession: async (request, handler) => {
             calls.push(`session:${request.url}`);
-            return handler({} as AuthSession);
+            return handler();
           },
           withForm: async (request, handler) => {
             calls.push(`form:${request.url}`);

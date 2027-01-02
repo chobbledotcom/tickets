@@ -301,7 +301,7 @@ const stockItemRoutes = defineAdminRoutes({
     stockItemListingDetach: { post: itemListingForms.detach },
     stockItems: {
       get: ({ responsePage }) =>
-        responsePage((_session, request) => renderStockItemsList(request)),
+        responsePage((request) => renderStockItemsList(request)),
     },
   }),
 });

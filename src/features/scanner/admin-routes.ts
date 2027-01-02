@@ -52,7 +52,7 @@ const handleScannerGet: IdRouteHandler = listingWithCountHandler(
 /** Handle GET /admin/groups/:id/scanner - render the group scanner page */
 const handleGroupScannerGet: IdRouteHandler = createIdEntityHandler(
   loadGroupDoor,
-)(pageGuardAt("groupScanner"))((door, _session, _request, { id }) =>
+)(pageGuardAt("groupScanner"))((door, _request, { id }) =>
   htmlResponse(
     adminScannerPage(
       door,
