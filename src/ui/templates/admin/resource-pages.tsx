@@ -141,15 +141,18 @@ export const writableNameColumn = <TEntity,>(
 });
 
 /** A "Name" column whose text links to the row's admin route when the
- *  viewer's surface allows it, and shows bare text otherwise. */
+ *  viewer's surface allows it, and shows bare text otherwise. Pass `gate`
+ *  when the target route is a read-page shell around an edit-only view. */
 export const destinationNameColumn = <
   Id extends AdminRecordDestinationId,
   TEntity extends { id: number; name: string },
 >(
   route: Id,
+  gate?: AdminDestinationId,
 ): TableColumn<TEntity> =>
   translatedTableColumn("common.name", (entity) => (
     <SurfaceLink
+      gate={gate}
       params={{ id: entity.id } as AdminPathParams<Id>}
       route={route}
     >

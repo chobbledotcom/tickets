@@ -128,9 +128,24 @@ describe("admin resource page factory", () => {
         String(column.cell(entity, undefined, 0, [entity])),
       ),
     ).toBe("Widget &amp; One");
+    const gated = destinationNameColumn<"status", SyntheticResource>(
+      "status",
+      "statusEdit",
+    );
+    expect(
+      withOwnerRole(() => String(gated.cell(entity, undefined, 0, [entity]))),
+    ).toBe('<a href="/admin/settings/statuses/17">Widget &amp; One</a>');
+    expect(
+      withAdminRole("agent", () =>
+        String(gated.cell(entity, undefined, 0, [entity])),
+      ),
+    ).toBe("Widget &amp; One");
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
     expect(
       withOwnerRole(() => String(column.cell(entity, undefined, 0, [entity]))),
+    ).toBe("Widget &amp; One");
+    expect(
+      withOwnerRole(() => String(gated.cell(entity, undefined, 0, [entity]))),
     ).toBe("Widget &amp; One");
   });
 
