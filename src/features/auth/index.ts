@@ -159,9 +159,6 @@ const requireRolesOr =
     return isResponse(result) ? result : enterAdminSurface(result, handler);
   };
 
-/** Require a content-editing session (staff or editor). */
-export const requireContentOr = requireRolesOr(CONTENT_ADMIN_LEVELS);
-
 /** Require a delivery-run-sheet session (staff or agent). */
 export const requireDeliveryOr = requireRolesOr(DELIVERY_ADMIN_LEVELS);
 
@@ -227,9 +224,6 @@ export const authPage =
     authResponsePage(requireSession)(async (request) =>
       htmlResponse(await render(request)),
     );
-
-/** Content-editing GET page (staff or editor). */
-export const contentPage = authPage(requireContentOr);
 
 /** Delivery-run-sheet GET page (staff or agent). */
 export const deliveryPage = authPage(requireDeliveryOr);

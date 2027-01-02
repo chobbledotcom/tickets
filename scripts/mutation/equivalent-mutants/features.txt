@@ -3,7 +3,7 @@
 src/features/catalog-transfer/bundle.ts::idAt~0f3p3n9  Inserted id missing → "" audited:1ihddh3 # Each plan adds one INSERT. A successful batch returns one result per statement in order. insertedRowId returns a positive id or throws before idAt. Each slice has its plan's length, and each index comes from that plan's map.
 src/features/catalog-transfer/bundle.ts::writeBundle.slugAt~0o6narl  Bundle slug missing → "" audited:1ihddh3 # freshSlugs returns a dense array of listingCount + groupCount entries or throws. Listing indices cover the first listingCount entries. Group indices start at listingCount and end before the array length. Neither lookup can miss.
 
-src/features/auth/index.ts::recordPageGuardFor~01c7xvj  ?? → || audited:00lpfk2 # audience is undefined or a readonly AdminLevel array; every array is truthy, and both operators send undefined to the route audience
+src/features/auth/index.ts::recordPageGuardFor~01c7xvj  ?? → || audited:0o1j3ro # audience is undefined or a readonly AdminLevel array; every array is truthy, and both operators send undefined to the route audience
 
 src/features/http/response.ts::maybeStashForm.source~05i3xv9  ?? → || audited:0alv5k0 # Explicit forms are URLSearchParams objects or undefined. Captured forms are FormParams objects or null. Every present object is truthy.
 src/features/http/response.ts::redirect.u~19lyeo7  ?? → || audited:0alv5k0 # localDestinationUrlOrNull returns a URL object or null. Both operators keep every URL and use the default only for null.
@@ -110,7 +110,7 @@ src/features/listings/edit.ts::resolveErrorTemplateId~1v3vh1c  ?? → || audited
 src/features/listings/switch.ts::wouldBeStartDates.bookableDays~1cjnzpk ??→||  audited:0k6r30c   # input.bookableDays is a string array or undefined, and an array is always truthy, even when empty
 src/features/listings/switch.ts::wouldBeStartDates.durationDays~17u5l16 ??→||  audited:0k6r30c   # input.durationDays is undefined or a whole number the durationDays field validates to 1 or more, so it is never falsy
 src/features/listings/switch.ts::AssignProbe.constructor~1e9p7fd  the assign probe always rolls back → "" audited:0k6r30c # probeAssignDates catches every AssignProbe by instanceof and returns only its fits, so no caller can read the message
-src/features/auth/index.ts::cookieSessionOrFailure~1y4flpo  ?? → || audited:00lpfk2 # getAuthenticatedSession gives back an AuthSession object or null, and objects are always truthy
+src/features/auth/index.ts::cookieSessionOrFailure~1y4flpo  ?? → || audited:0o1j3ro # getAuthenticatedSession gives back an AuthSession object or null, and objects are always truthy
 src/features/auth/body.ts::parseCsrfBody.err~0lmzdfk   → "mutated" audited:0szx1ok # the fallback is only reached when the header is absent, and every value that is not a signed token fails verification the same way
 src/features/auth/body.ts::parseCsrfBody~091hnp4  ?? → || audited:0szx1ok # err is a Response object or null, and objects are always truthy
 src/features/auth/body.ts::parseCsrfBody.err~0z5gl2h →"mutated"  audited:0szx1ok   # the fallback is only reached when the field is absent, and every value that is not a signed token fails verification the same way
