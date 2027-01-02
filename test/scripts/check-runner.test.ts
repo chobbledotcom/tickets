@@ -237,7 +237,7 @@ describe("the per-file check registry runner", () => {
       const pass = await runCli("--all");
       expect(pass.code).toBe(0);
       expect(pass.errors).toEqual([]);
-      expect(pass.out).toHaveLength(12);
+      expect(pass.out).toHaveLength(13);
 
       writeFile(
         "src/bad.ts",

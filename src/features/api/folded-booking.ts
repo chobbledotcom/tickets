@@ -27,6 +27,7 @@ import { requiredMapValue, sumOf } from "#fp";
 import type { CheckoutItem } from "#payment/index.ts";
 import { priceCheckout } from "#shared/checkout/pricing.ts";
 import { mergeListingFields } from "#shared/listings/fields.ts";
+import { apiFaultText, paramFault } from "#shared/param-faults.ts";
 import { firstOf } from "#shared/required-value.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { type ContactInfo, isPaidListing, type ListingWithCount } from "#types";
@@ -64,13 +65,27 @@ export const resolveParentChildChoices = (
   );
   const unknown = selections.find((s) => !childBySlug.has(s.slug));
   if (unknown) {
-    return errorResult(`'${unknown.slug}' is not a child of this listing.`);
+    return errorResult(
+      apiFaultText(
+        paramFault(
+          "child",
+          "",
+          `'${unknown.slug}' is not a child of this listing.`,
+        ),
+      ),
+    );
   }
   const bySlug = Map.groupBy(selections, (selection) => selection.slug);
   const conflict = [...bySlug].find(([, group]) => hasPriceConflict(group));
   if (conflict) {
     return errorResult(
-      `Conflicting prices for '${conflict[0]}'. Send one entry per child with a single price.`,
+      apiFaultText(
+        paramFault(
+          "child",
+          "",
+          `Conflicting prices for '${conflict[0]}'. Send one entry per child with a single price.`,
+        ),
+      ),
     );
   }
   return okResult(

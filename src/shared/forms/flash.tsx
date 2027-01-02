@@ -4,7 +4,11 @@ import {
   flashConsumed,
   getFlash,
 } from "#shared/flash/context.ts";
-import { type FlashFields, hasFlashMessage } from "#shared/flash/fields.ts";
+import {
+  type FlashFields,
+  flashMessage,
+  hasFlashMessage,
+} from "#shared/flash/fields.ts";
 import { ErrorAlert } from "#templates/components/error.tsx";
 
 const FLASH_TONES = ["success", "warning", "info"] as const;
@@ -20,7 +24,9 @@ export const Flash = (fields: FlashFields): JSX.Element => {
           </div>
         ) : null,
       )}
-      {fields.error ? <ErrorAlert>{fields.error}</ErrorAlert> : null}
+      {fields.error ? (
+        <ErrorAlert>{flashMessage(fields.error)}</ErrorAlert>
+      ) : null}
     </>
   );
 };

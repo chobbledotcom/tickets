@@ -55,6 +55,7 @@
   "questions.edit_answer.modifier_none": "No price modifier",
   "questions.edit_answer.modifier_hint": "Applies an \"answer\"-triggered modifier whenever a buyer picks this answer. Create one on the Modifiers page first.",
   "questions.edit_answer.save": "Save answer",
+  "questions.answer.invalid": "Invalid answer for: {name}",
   "questions.answer.delete.heading": "Delete answer",
   "questions.answer.delete.warning": "This will permanently delete the answer \"{name}\" from the question \"{parent}\" and remove all customer responses for it.",
   "questions.answer.delete.prompt": "To delete this answer, type its text \"{name}\" into the box below:",

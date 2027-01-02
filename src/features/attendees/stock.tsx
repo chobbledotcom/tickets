@@ -17,6 +17,7 @@ import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import { adminPath } from "#shared/admin-surface/index.ts";
 import { getFlash, getFlashFormId } from "#shared/flash/context.ts";
+import { flashMessage } from "#shared/flash/fields.ts";
 import { requestFlash } from "#shared/forms/flash.tsx";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { itemAt } from "#shared/required-value.ts";
@@ -235,7 +236,7 @@ const bookingWork = (
           tabindex="-1"
         >
           {heading}
-          {error && <ErrorAlert>{error}</ErrorAlert>}
+          {error && <ErrorAlert>{flashMessage(error)}</ErrorAlert>}
         </div>
         {bookingChoices(
           path,
@@ -287,7 +288,7 @@ export const AttendeeStockPanel = ({
   <div class="record-sheet-document stock-work">
     <Panel title={t("stock.booking.heading")}>
       {error && availability.kind !== "results" && (
-        <ErrorAlert>{error}</ErrorAlert>
+        <ErrorAlert>{flashMessage(error)}</ErrorAlert>
       )}
       {!error && availability.kind === "invalid" && (
         <ErrorAlert>{t("stock.booking.invalid")}</ErrorAlert>

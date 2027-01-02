@@ -2,6 +2,7 @@
 import type { LossOrderView, LossPagePreview } from "#db/stock/loss.ts";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface/index.ts";
+import { flashMessage } from "#shared/flash/fields.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import type { LossAffectedRange } from "#shared/stock/loss-impact.ts";
 import { UNIT_TRACKING_MODE } from "#shared/stock/primitives.ts";
@@ -86,7 +87,7 @@ export const lossReview = (
   const holdsHref = `${adminPath("stockItem", { id: preview.stockItemId })}#holds`;
   return (
     <Panel title={t("stock.loss.heading")}>
-      {error && <ErrorAlert>{error}</ErrorAlert>}
+      {error && <ErrorAlert>{flashMessage(error)}</ErrorAlert>}
       <p class="small">
         <strong>{t("stock.booking.column")}:</strong>{" "}
         {preview.booking.listingName} (

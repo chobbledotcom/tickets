@@ -53,6 +53,7 @@ import {
   ctxStandInNames,
   standInNameFor,
 } from "#shared/packages/privacy.ts";
+import { apiFaultText, paramFault } from "#shared/param-faults.ts";
 import {
   errorResult,
   okResult,
@@ -212,7 +213,15 @@ const resolveMemberChildChoices = (
 ): Result<readonly [number, ReadonlyMap<number, ChildChoice>]> => {
   const member = ctx.listings.find((e) => e.listing.slug === parentSlug);
   if (!member) {
-    return errorResult(`'${parentSlug}' is not a member of this package.`);
+    return errorResult(
+      apiFaultText(
+        paramFault(
+          "parent",
+          "",
+          `'${parentSlug}' is not a member of this package.`,
+        ),
+      ),
+    );
   }
   const choices = resolveParentChildChoices(ctx, member.listing.id, perParent);
   return choices.ok ? okResult([member.listing.id, choices.value]) : choices;

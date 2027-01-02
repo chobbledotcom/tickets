@@ -218,11 +218,23 @@ const waitForRevision = async (
   if (final.kind === "done") return final.result;
   if (final.kind === "unreadable") {
     return errorResult(
-      `Deno revision ${initial.id} could not be read: ${final.error}`,
+      apiFaultText(
+        paramFault(
+          "revision",
+          "",
+          `Deno revision ${initial.id} could not be read: ${final.error}`,
+        ),
+      ),
     );
   }
   return errorResult(
-    `Deno revision ${initial.id} did not finish within ${REVISION_POLL_BACKOFF_MS.length} seconds`,
+    apiFaultText(
+      paramFault(
+        "revision",
+        "",
+        `Deno revision ${initial.id} did not finish within ${REVISION_POLL_BACKOFF_MS.length} seconds`,
+      ),
+    ),
   );
 };
 

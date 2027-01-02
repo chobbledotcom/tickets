@@ -12,6 +12,7 @@ import {
   PRIVATE_NO_STORE,
   PUBLIC_PAGE_HEADERS,
 } from "#shared/cache/headers.ts";
+import { apiFaultText, paramFault } from "#shared/param-faults.ts";
 import {
   errorResult,
   type Outcome,
@@ -306,12 +307,24 @@ const checkUnmanagedRule = (
   const label = ruleLabel(rule);
   if (rule.Enabled && !isScriptLink(rule)) {
     return errorResult(
-      `Pull zone ${id}: cannot apply the cache policy with active rule "${label}". Review the rule in Bunny. Disable it only if this site no longer needs it.`,
+      apiFaultText(
+        paramFault(
+          "cachePolicy",
+          "",
+          `Pull zone ${id}: cannot apply the cache policy with active rule "${label}". Review the rule in Bunny. Disable it only if this site no longer needs it.`,
+        ),
+      ),
     );
   }
   if (wanted.some((entry) => entry.OrderIndex === rule.OrderIndex)) {
     return errorResult(
-      `Pull zone ${id}: rule "${label}" uses cache rule position ${rule.OrderIndex}. Choose a different position for it in Bunny.`,
+      apiFaultText(
+        paramFault(
+          "cachePolicy",
+          "",
+          `Pull zone ${id}: rule "${label}" uses cache rule position ${rule.OrderIndex}. Choose a different position for it in Bunny.`,
+        ),
+      ),
     );
   }
   return okResult(undefined);
@@ -328,7 +341,13 @@ const preflight = (
     if (name !== null && wanted.some((entry) => entry.Description === name)) {
       if (rule.ReadOnly || !rule.Guid || managed.has(name)) {
         return errorResult(
-          `Pull zone ${id}: expected one editable rule with an ID for "${name}". Review its Edge Rules in Bunny.`,
+          apiFaultText(
+            paramFault(
+              "cachePolicy",
+              "",
+              `Pull zone ${id}: expected one editable rule with an ID for "${name}". Review its Edge Rules in Bunny.`,
+            ),
+          ),
         );
       }
       // single-assignment-ignore: Index each managed rule once for the update.

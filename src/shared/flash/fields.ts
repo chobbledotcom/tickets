@@ -13,3 +13,8 @@ export type FlashFields = { [K in FlashLevel]?: string | undefined };
 /** Whether a flash bag holds at least one non-empty message. */
 export const hasFlashMessage = (fields: FlashFields): boolean =>
   FLASH_LEVELS.some((level) => Boolean(fields[level]));
+
+/** The words of a flash message, which the caller wrote with `t`. This step
+ *  names the boundary for a template so a page never prints a parser's
+ *  sentence. */
+export const flashMessage = (message: string): string => message;
