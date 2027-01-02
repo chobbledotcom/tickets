@@ -8,7 +8,6 @@
  * that is not a field list — the attendee-status checkboxes — still fits.
  */
 
-import { siteAllowsAdminPost } from "#features/app/action-availability.ts";
 import type { GuideSectionId } from "#features/guide/anchors.ts";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
@@ -39,6 +38,7 @@ import { ActionButton } from "#templates/components/actions.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { FormSections } from "#templates/components/aggregate-sections.tsx";
 import { HeadedContent } from "#templates/components/prose-heading.tsx";
+import { SurfaceLink } from "#templates/components/surface-link.tsx";
 import {
   translatedTableColumn,
   translatedTableHeader,
@@ -140,23 +140,22 @@ export const writableNameColumn = <TEntity,>(
   header: translatedTableHeader("common.name"),
 });
 
-/** A "Name" column whose text links to the row's edit page at `route`. The
- *  edit page refuses read-only mode, so that mode shows bare text. */
-export const editNameColumn = <
+/** A "Name" column whose text links to the row's admin route when the
+ *  viewer's surface allows it, and shows bare text otherwise. */
+export const destinationNameColumn = <
   Id extends AdminRecordDestinationId,
   TEntity extends { id: number; name: string },
 >(
   route: Id,
 ): TableColumn<TEntity> =>
-  translatedTableColumn("common.name", (entity) =>
-    !siteAllowsAdminPost(route) ? (
-      entity.name
-    ) : (
-      <a href={adminPath(route, { id: entity.id } as AdminPathParams<Id>)}>
-        {entity.name}
-      </a>
-    ),
-  );
+  translatedTableColumn("common.name", (entity) => (
+    <SurfaceLink
+      params={{ id: entity.id } as AdminPathParams<Id>}
+      route={route}
+    >
+      {entity.name}
+    </SurfaceLink>
+  ));
 
 /** A table column whose link opens a row's admin page even in read-only mode. */
 export const recordLinkColumn = <TEntity, Id extends AdminRecordDestinationId>(

@@ -4,13 +4,15 @@
 
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
+import {
+  currentAdminSurface,
+  currentSurfaceAllows,
+} from "#shared/admin-surface/context.ts";
 import { adminPath } from "#shared/admin-surface/index.ts";
 import { renderFields } from "#shared/forms/rendering.tsx";
 import { idSet } from "#shared/fp/records.ts";
 import { LAZY_THUMBNAIL_FROM } from "#shared/images/picker.ts";
 import { getImageProxyUrl } from "#shared/images/proxy-url.ts";
-import { isReadOnly } from "#shared/read-only-mode.ts";
-import { isStorageEnabled } from "#shared/storage/config.ts";
 import type {
   ReorderColumnOptions,
   TableColumn,
@@ -26,7 +28,7 @@ import {
   type AdminResourcePages,
   catalogParagraph,
   defineRecordPages,
-  editNameColumn,
+  destinationNameColumn,
 } from "#templates/admin/resource-pages.tsx";
 import {
   ActionButton,
@@ -43,6 +45,7 @@ import {
   type ItemLinks,
   itemLinkGridLabels,
 } from "#templates/components/item-link-checkboxes.tsx";
+import { SurfaceLink } from "#templates/components/surface-link.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import type { Image } from "#types";
@@ -78,7 +81,7 @@ const imageColumns: readonly TableColumn<Image>[] = [
     "images.column.thumbnail",
     (image, _context, position) => thumbnail(image, position),
   ),
-  editNameColumn("imageEdit"),
+  destinationNameColumn("imageEdit"),
   translatedTableColumn("images.field.alt_text", (image) => image.altText),
 ];
 
@@ -94,11 +97,13 @@ const imageGridItem = (image: Image, position: number): JSX.Element => {
       <li class="image-library-item">
         {name}
         <p>{t("images.delete.pending")}</p>
-        {isReadOnly() ? null : (
-          <a href={adminPath("imageDelete", { id: image.id })}>
-            {t("images.delete.retry")}
-          </a>
-        )}
+        <SurfaceLink
+          fallback="hide"
+          params={{ id: image.id }}
+          route="imageDelete"
+        >
+          {t("images.delete.retry")}
+        </SurfaceLink>
       </li>
     );
   }
@@ -106,12 +111,7 @@ const imageGridItem = (image: Image, position: number): JSX.Element => {
   const picture = thumbnail(image, position);
   return (
     <li class="image-library-item">
-      {isReadOnly() ? (
-        <>
-          {name}
-          {picture}
-        </>
-      ) : (
+      {currentSurfaceAllows("imageEdit") ? (
         <a
           class="image-library-open"
           data-image-edit-id={String(image.id)}
@@ -121,6 +121,11 @@ const imageGridItem = (image: Image, position: number): JSX.Element => {
           {name}
           {picture}
         </a>
+      ) : (
+        <>
+          {name}
+          {picture}
+        </>
       )}
       {image.altText === "" ? null : (
         <p class="image-library-alt" tabindex="0">
@@ -179,15 +184,18 @@ export const getImagePages = (): Pick<AdminResourcePages<Image>, "listPage"> =>
       empty: catalogParagraph("images.empty"),
       guide: true,
       render: imageGrid,
-      ...(isStorageEnabled() ? {} : { unavailable: storageDisabledNotice() }),
+      ...(currentAdminSurface().storage
+        ? {}
+        : { unavailable: storageDisabledNotice() }),
     },
   });
 
 export const adminImageNewPage = (): string =>
   renderAdminPageSpec({
-    body: isStorageEnabled()
-      ? imageUploadForm("/admin/images", "save", t("images.new.submit"))
-      : storageDisabledNotice(),
+    body: () =>
+      currentAdminSurface().storage
+        ? imageUploadForm("/admin/images", "save", t("images.new.submit"))
+        : storageDisabledNotice(),
     route: "images",
     title: t("images.new.heading"),
   });
@@ -241,7 +249,7 @@ export const imageEditBody = ({
       />
       {SaveChangesButton()}
     </AdminPostForm>
-    {isReadOnly() ? null : imageDeleteZone(image)}
+    {currentSurfaceAllows("imageDelete") ? imageDeleteZone(image) : null}
   </>
 );
 
@@ -295,7 +303,7 @@ export const ItemImagesPanel = ({
   allImages,
   reorder,
 }: ItemImagePanelProps): JSX.Element => {
-  if (!isStorageEnabled()) {
+  if (!currentAdminSurface().storage) {
     return storageDisabledNotice();
   }
   const selectedIds = idSet(linkedImages);
