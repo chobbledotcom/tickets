@@ -67,10 +67,7 @@ const literalText = (node: ProgramNode | undefined): string | null => {
   }
   if (expression.type !== "TemplateLiteral") return null;
   return (expression.quasis as ProgramNode[])
-    .map((quasi) => {
-      const value = quasi.value as { cooked?: string | null };
-      return value.cooked ?? "";
-    })
+    .map((quasi) => (quasi.value as { cooked: string }).cooked)
     .join("");
 };
 
@@ -133,7 +130,6 @@ const isFalseProperty = (node: ProgramNode): boolean => {
 
 /** The initializer of an object property named `error`, or undefined. */
 const errorPropertyValue = (node: ProgramNode): ProgramNode | undefined => {
-  if (node.type !== "ObjectExpression") return;
   const property = (node.properties as ProgramNode[]).find(
     (candidate) =>
       candidate.type === "Property" &&

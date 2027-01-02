@@ -24,8 +24,9 @@ describe("check-result-sentences rules", () => {
     const source = [
       'const a = errorResult("lines is required");',
       `const b = errorResult(${templateOf(".freeText must be text")});`,
+      'const c = errorResult("wrapped" as const);',
     ].join("\n");
-    expectFindings(source, [1, 2], "result-sentence");
+    expectFindings(source, [1, 2, 3], "result-sentence");
     assertStringIncludes(
       findIssues("parse.ts", source)[0]?.fix ?? "",
       "paramFault",
@@ -38,6 +39,7 @@ describe("check-result-sentences rules", () => {
       'const b = errorResult(refuse("notFound"));',
       'const c = errorResult(t("images.storage_off"));',
       "const d = errorResult(refusal);",
+      "const e = errorResult();",
     ].join("\n");
     expect(findIssues("parse.ts", source)).toEqual([]);
   });
@@ -51,12 +53,16 @@ describe("check-result-sentences rules", () => {
     const source = [
       'const a = { error: "Please select a ticket", ok: false };',
       "const b = {\n  ok: false,\n  error: `Price exceeds the maximum`,\n};",
+      'const c = { ...base, ok: false, error: "bad value" };',
     ].join("\n");
-    expectFindings(source, [1, 2], "result-sentence");
+    expectFindings(source, [1, 2, 6], "result-sentence");
   });
 
-  it("allows a hand-written result that holds a code", () => {
-    const source = 'const a = { error: "notFound", ok: false };';
+  it("allows a hand-written result that holds a code or no error", () => {
+    const source = [
+      'const a = { error: "notFound", ok: false };',
+      "const b = { ok: false };",
+    ].join("\n");
     expect(findIssues("form.ts", source)).toEqual([]);
   });
 
@@ -75,6 +81,7 @@ describe("check-result-sentences rules", () => {
       "const b = <ErrorAlert>{lineFaultText(line)}</ErrorAlert>;",
       "const c = <div>{error}</div>;",
       "const d = <ErrorAlert>{data.saveError}</ErrorAlert>;",
+      "const e = <ErrorAlert>Plain text</ErrorAlert>;",
     ].join("\n");
     expect(findIssues("page.tsx", source)).toEqual([]);
   });
